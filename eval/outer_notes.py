@@ -30,7 +30,11 @@ import torch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "train"))
+from seq import decoding  # noqa: E402
+from seq.bar_checks import ReadingChecks  # noqa: E402
+from seq.decoding import Decoding  # noqa: E402
 from seq.data import samples, split_names  # noqa: E402
+from seq.meter import bar_of  # noqa: E402
 from seq.ottava import OCTAVES_OF_TOKEN  # noqa: E402
 from seq.vocab import Vocab  # noqa: E402
 from train_seq import VOCABULARY, as_lmx, meter_starts, with_staves  # noqa: E402
@@ -119,11 +123,18 @@ def report(rows: list[dict]) -> None:
             print(f"   {kind:<14} {notes[kind, True] / max(1, n):>6.1%} wrong of {n}")
 
 
+def label_meter_checks(model, vocab: Vocab, tokens: torch.Tensor, how: Decoding) -> list[ReadingChecks] | None:
+    """Reading checks (seq.bar_checks) with each crop's bar as its label shows it, as a meter prefix gives it
+    (on pages, seq_pages takes it from the systems read before)."""
+    return how.checks(vocab.tokens, model.label_form, [bar_of(as_lmx(model, vocab, label[1:])) for label in tokens.tolist()])
+
+
 def read(args) -> list[dict]:
     """args.data: the set's directory, a subdirectory per source and staff_positions beside them."""
     device = torch.device(args.device)
     vocab = Vocab.load(VOCABULARY)
     model = load_model(args.checkpoint, device)
+    how = decoding.from_arguments(args)
     rows = []
     for source in args.sources:
         root = args.data / source
@@ -136,7 +147,9 @@ def read(args) -> list[dict]:
         with torch.no_grad():
             for images, widths, tokens in loader:
                 with torch.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
-                    predicted = model.generate(images.to(device), widths, starts=meter_starts(tokens, vocab), beam=args.beam)
+                    predicted = model.generate(images.to(device), widths, starts=meter_starts(tokens, vocab), beam=how.beam,
+                                               checks=label_meter_checks(model, vocab, tokens, how),
+                                               branch_on=how.branch_on(vocab.tokens))
                 for sample, p, g in zip(items[done:], predicted, tokens.tolist()):
                     rows.append({"source": source, "name": str(sample.image.relative_to(root).with_suffix("")),
                                  "reading": as_lmx(model, vocab, p), "label": as_lmx(model, vocab, g[1:])})
@@ -154,7 +167,7 @@ def main() -> None:
     ap.add_argument("--sources", nargs="+", default=SOURCES, help="the set's subdirectories to read")
     ap.add_argument("--limit", type=int, help="the first N crops of each source only (a quick check)")
     ap.add_argument("--device", default="cuda", choices=["cuda", "cpu"])
-    ap.add_argument("--beam", type=int, default=1, help="readings kept side by side (beam search); 1: greedy")
+    decoding.add_arguments(ap)
     args = ap.parse_args()
     if args.report:
         rows = [json.loads(line) for line in args.report.open()]

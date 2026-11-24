@@ -47,6 +47,8 @@ from synthetic_benchmark import f1_counts, unseen_scores, split_scores
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "train"))
+from seq import decoding  # noqa: E402
+from seq.decoding import Decoding  # noqa: E402
 from seq.data import collate, scale_to_height, to_tensor  # noqa: E402
 from seq.lmx_tuplets import ALL_RULES, PageRule, bar_at_end, bar_fill, written_bar  # noqa: E402
 from seq.meter import meter_tokens  # noqa: E402
@@ -196,9 +198,9 @@ def model_input(model, crop: Crop):
 
 
 def transcribe(model, vocab: Vocab, crops: list[Crop], device, batch: int,
-               bars: list[Fraction | None] | None = None, beam: int = 1) -> list[str]:
-    """LMX of each crop; widest together, so a batch pads little. bars: each crop's meter in force,
-    for a model that reads one (seq.meter); beam: readings kept side by side (1: greedy)."""
+               bars: list[Fraction | None] | None = None, how: Decoding = Decoding()) -> list[str]:
+    """LMX of each crop; widest together, so a batch pads little. bars: each crop's meter in force, for a
+    model that reads one (seq.meter) and for the reading checks (seq.bar_checks)."""
     batched = (collate_staves if isinstance(model, StaffSeq2Seq) else collate_systems if model.interline_scaled
                else collate)
     order = sorted(range(len(crops)), key=lambda i: crops[i].image.shape[1] / crops[i].image.shape[0])
@@ -207,9 +209,12 @@ def transcribe(model, vocab: Vocab, crops: list[Crop], device, batch: int,
     for start in range(0, len(order), batch):
         chosen = order[start:start + batch]
         images, widths, _ = batched([(model_input(model, crops[i]), empty) for i in chosen])
-        starts = [vocab.encode(" ".join(meter_tokens(bars[i])))[1:-1] if bars and bars[i] else [] for i in chosen]
+        bars_here = [bars[i] if bars else None for i in chosen]
+        starts = [vocab.encode(" ".join(meter_tokens(bar)))[1:-1] if bar and model.meter_context else [] for bar in bars_here]
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            predicted = model.generate(images.to(device), widths, starts=starts, beam=beam)
+            predicted = model.generate(images.to(device), widths, starts=starts, beam=how.beam,
+                                       checks=how.checks(vocab.tokens, model.label_form, bars_here),
+                                       branch_on=how.branch_on(vocab.tokens))
         for i, tokens in zip(chosen, predicted):
             out[i] = as_lmx(model, vocab, tokens)
     return out
@@ -227,18 +232,19 @@ def meters_in_force(lmx_of_systems: list[str]) -> list[Fraction | None]:
 
 
 def best_readings(model, vocab: Vocab, pages: list[np.ndarray], systems: list[SystemCrop], wanted, device,
-                  batch: int, beam: int = 1) -> list[str]:
+                  batch: int, how: Decoding = Decoding()) -> list[str]:
     """LMX of each wanted system: of its reading at each crop height, the one that fills its
     bars best, the earlier height among equals. Neighbours bound a crop, wanted or not."""
     def read(bars=None) -> list[str]:
         readings = []
         for ratio in CROP_HEIGHT_RATIOS:
             crops = [c for s, c in zip(systems, page_crops(pages, systems, ratio)) if wanted(s)]
-            readings.append(transcribe(model, vocab, crops, device, batch, bars, beam))
+            readings.append(transcribe(model, vocab, crops, device, batch, bars, how))
         return [max(reads, key=lambda lmx: bar_fill(sounding(lmx))) for reads in zip(*readings)]
     chosen = read()
-    # A model that reads the meter reads again, given what the first reading found in force.
-    return read(meters_in_force(chosen)) if model.meter_context else chosen
+    # A model that reads the meter, or a beam checking bars against it, reads again given what the first reading
+    # found in force.
+    return read(meters_in_force(chosen)) if model.meter_context or how.check_weight else chosen
 
 
 def measure_count(musicxml: str) -> int:
@@ -309,7 +315,7 @@ def transcribe_pages(args, model, vocab, device) -> None:
     for image in sorted(args.pages.glob("*.png")):
         layout, pages = layout_of(args, [image], args.out / "work" / image.stem)
         systems = piano_systems(layout, page_scales(layout))
-        lmx = best_readings(model, vocab, pages, systems, lambda _: True, device, args.batch, args.beam)
+        lmx = best_readings(model, vocab, pages, systems, lambda _: True, device, args.batch, decoding.from_arguments(args))
         (args.out / f"{image.stem}.lmx.json").write_text(json.dumps(lmx))
         (args.out / f"{image.stem}.musicxml").write_text(joined_musicxml(lmx))
         print(image.stem, f"{len(systems)} systems", flush=True)
@@ -321,7 +327,7 @@ def transcribe_score(args, model, vocab, device) -> None:
     with tempfile.TemporaryDirectory() as work:
         layout, pages = layout_of(args, args.inputs, Path(work))
         systems = piano_systems(layout, page_scales(layout))
-        lmx = best_readings(model, vocab, pages, systems, lambda _: True, device, args.batch, args.beam)
+        lmx = best_readings(model, vocab, pages, systems, lambda _: True, device, args.batch, decoding.from_arguments(args))
     args.out.write_text(joined_musicxml(lmx))
     print(f"{len(systems)} systems: {args.out}")
 
@@ -343,7 +349,7 @@ def bench_mutopia(args, model, vocab, device) -> dict[str, Counter]:
         name = Path(piece).name
         layout, pages = layout_of(args, [MUTOPIA / "pieces" / f"{name}-a4.pdf"], args.out / "work" / name)
         systems = piano_systems(layout, page_scales(layout))
-        lmx = best_readings(model, vocab, pages, systems, lambda _: True, device, args.batch, args.beam)
+        lmx = best_readings(model, vocab, pages, systems, lambda _: True, device, args.batch, decoding.from_arguments(args))
         source = (MUTOPIA / "repo" / "ftp" / piece / f"{name}.ly").read_text(errors="replace")
         truth = midi_events(MUTOPIA / "pieces" / f"{name}.mid", pickup_quarters(source))
         results[piece] = score(truth, joined_events(lmx, args.out / "work" / name / "systems"))
@@ -361,7 +367,7 @@ def bench_rendered(args, model, vocab, device) -> dict[str, Counter]:
             continue
         layout, pages = layout_of(args, [page], args.out / "work" / page.stem)
         systems = piano_systems(layout, page_scales(layout))
-        lmx = best_readings(model, vocab, pages, systems, lambda _: True, device, args.batch, args.beam)
+        lmx = best_readings(model, vocab, pages, systems, lambda _: True, device, args.batch, decoding.from_arguments(args))
         truth = [e for e in parse_musicxml(score_path) if e.measure < int(measures.read_text())]
         correct, predicted, gold = f1_counts(truth, joined_events(lmx, args.out / "work" / page.stem / "systems"))
         results[score_path.name] = Counter(correct=correct, pred=predicted, missed=gold - correct)
@@ -390,7 +396,7 @@ class OlimpicSong:
 
     def read(self, args, model, vocab, device) -> list[tuple[SystemCrop, str]]:
         """Each annotated system with its LMX, in reading order."""
-        lmx = best_readings(model, vocab, self.pages, self.systems, self.annotated, device, args.batch, args.beam)
+        lmx = best_readings(model, vocab, self.pages, self.systems, self.annotated, device, args.batch, decoding.from_arguments(args))
         return list(zip(filter(self.annotated, self.systems), lmx))
 
 
@@ -438,7 +444,7 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--split", choices=["dev", "test"], default="dev")
     ap.add_argument("--batch", type=int, default=16)
-    ap.add_argument("--beam", type=int, default=1, help="readings kept side by side (beam search); 1: greedy")
+    decoding.add_arguments(ap)
     args = ap.parse_args()
     device = torch.device("cuda")
     vocab = Vocab.load(VOCABULARY)

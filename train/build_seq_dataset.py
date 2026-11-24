@@ -21,6 +21,14 @@ Otherwise one system in five with tuplets hides every number (the first may stay
 score, then by place in a run of like groups), or often, the same rule with far more scores hiding. --varied-tuplet-looks sets each score's printed numbers its own way: above
 or below, bracketed or not, 3 or 3:2, some far from their notes, small, or in an arc (TODO 3c).
 
+With --split-triplets only systems with triplet figures are taken, and some notes of each of their groups are
+moved to the other staff (seq.split_triplets: one beamed group across the hands, as Mendelssohn writes a triplet
+accompaniment), their numbers hidden as --unmarked-tuplets hides them; the label follows the print.
+
+With --interlocking only systems with runs of sixteenths are taken, and a run a bar is split between two voices
+whose notes alternate, each holding hidden rests where the other plays, on one staff or across the two
+(seq.interlocking: Czerny's and Mendelssohn's figures); the label follows the print.
+
 With --thick-beams beams are drawn heavier, as on old plates and in copyists' hands, where
 a single beam can be as thick as a printed double one. A model that only ever saw thin
 beams counts them by thickness and reads such eighths as 16ths.
@@ -68,6 +76,8 @@ from omr.pieces import pdmx_license_conflicts
 from omr.render import FONTS, SVG_NS, UNITS_PER_INTERLINE_PER_UNIT, layout_svg
 from seq.staff_positions import Staves, staff_count
 from seq.joined_bars import with_bars_joined
+from seq.interlocking import interlocked
+from seq.split_triplets import split_triplets
 from seq.note_x import head_x
 from seq.ottava import TOKEN_ATTRIBUTE, move_octaves, notes_under_ottavas, written_part
 from seq.barlines import barline_tokens_of, with_barline_tokens
@@ -146,6 +156,8 @@ class Style:
     round_heads: bool = False
     marks: bool = False
     joined_bars: bool = False  # some bars drawn as one, the label keeping them (seq.joined_bars)
+    split_triplets: bool = False  # triplet groups split across the staves, numbers hidden (seq.split_triplets)
+    interlocking: bool = False  # sixteenth runs split between two alternating voices (seq.interlocking)
 
 
 def is_training_score(source: str, conflicts: set[str]) -> bool:
@@ -787,8 +799,12 @@ def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool
         try:
             if style.marks:
                 add_marks(system.part, rng)
+            if style.split_triplets and not split_triplets(system.part, rng):
+                continue  # no triplet figure to split: the set holds split figures only
+            if style.interlocking and not interlocked(system.part, rng):
+                continue  # no run of sixteenths to split
             draw_some_meters_as_symbols(system.part, rng)
-            draw_tuplet_numbers(system.part, unmarked_tuplets, tuplets, rng)
+            draw_tuplet_numbers(system.part, unmarked_tuplets or style.split_triplets, tuplets, rng)
             lmx = linearize(system.part)
             drawn, neighbours = (with_neighbours(in_order, in_order.index(system)) if open_at_an_edge(lmx)
                                  else (system.part, None))
@@ -836,6 +852,12 @@ def main() -> None:
     ap.add_argument("--varied-tuplet-looks", action="store_true", help="set printed tuplet numbers in varied ways")
     ap.add_argument("--joined-bars", action="store_true",
                     help="draw some bars of each system as one, the label keeping them (seq.joined_bars)")
+    ap.add_argument("--split-triplets", action="store_true",
+                    help="systems with triplet figures only, some notes of each group moved to the other staff and "
+                         "numbers hidden (seq.split_triplets)")
+    ap.add_argument("--interlocking", action="store_true",
+                    help="systems with runs of sixteenths only, a run a bar split between two alternating voices "
+                         "(seq.interlocking)")
     ap.add_argument("--note-x", action="store_true",
                     help="write each label head's x across its crop (<sample>.x.json, seq.note_x) where the drawing "
                          "holds the label's measures only")
@@ -844,7 +866,8 @@ def main() -> None:
     hung_log = args.out / "hung.txt"
     hung = set(hung_log.read_text().split("\n")) if hung_log.exists() else set()
     conflicts = pdmx_license_conflicts(DATA / "raw" / "pdmx")
-    style = Style(args.thick_beams, args.round_heads, args.marks, args.joined_bars)
+    style = Style(args.thick_beams, args.round_heads, args.marks, args.joined_bars, args.split_triplets,
+                  args.interlocking)
     drawing = TupletDrawing(args.tuplet_hiding, args.varied_tuplet_looks)
     jobs = [(i, s, args.out, args.systems_per_score, args.unmarked_tuplets, style, drawing, args.note_x)
             for i, s in enumerate(sources)

@@ -77,9 +77,13 @@ class Voice:
     skipped: Fraction = Fraction(0)  # forwards
     measure_rest: bool = False
     events: list[Event] = field(default_factory=list)
+    start: Fraction = Fraction(0)  # in the bar: a voice can enter late, after a backup short of the bar's start
 
     def total(self) -> Fraction:
         return self.skipped + sum((n.length for n in self.notes if n.advances), Fraction(0))
+
+    def end(self) -> Fraction:
+        return self.start + self.total()
 
     def beam_groups(self) -> dict[int, list[Note]]:
         return self.grouped_by(lambda note: note.beam_group)
@@ -162,8 +166,8 @@ def parse_measure(tokens: list[str], start: int, end: int) -> list[Voice]:
             length, tuplet_at = length_at(tokens, i)
             if head == "backup":
                 voices.append(voice)
-                voice = Voice()
                 time, staff, name = time - length, None, None
+                voice = Voice(start=time)
             elif head == "forward":
                 voice.skipped += length
                 voice.events.append(Event("forward", time, False, staff, name))

@@ -25,11 +25,28 @@
 #     one feature (tuplets, two voices, dense chords, or none), two systems a piece from each
 #     engraver, about a tenth of the mix. (bars and bars_musescore, of 2026-11-19, were its first
 #     design, a tuplet in 96% of bars: not used.)
+#   - <set>_split_triplets_v3: the Verovio sets of hidden_often's scores (those holding a tuplet), systems with triplet
+#     figures only, some notes of each group moved to the other staff and the numbers hidden (--split-triplets,
+#     seq.split_triplets): one beamed triplet across the hands, as Mendelssohn's Op. 38 and Op. 85 write their
+#     accompaniments, 0.09% of the other sets' crops (EXPERIMENTS.md, "Why tuplets inside multi-voice bars fail",
+#     2026-11-23). MuseScore's builder has no such option: no MuseScore set. A note moves only where it stands at most
+#     two ledger lines off the other staff under the clef in force there (seq.staff_place), and none that carries a slur.
+#     Not used: <set>_split_triplets (moves by absolute pitch, notes 6-8 ledger lines out under the other clef) and
+#     <set>_split_triplets_v2 (slurred notes moved: Verovio drew the slurs as loops across the system).
+#   - <set>_interlocking_v3: the Verovio sets of all the render scores, systems with runs of sixteenths only, a run a bar
+#     split between two voices whose notes alternate, each holding hidden rests where the other plays, on one staff
+#     or across the two (--interlocking, seq.interlocking): Czerny Op. 821 p046's and Mendelssohn Op. 53 p017's
+#     figures, 0.05% of the other sets' bars (EXPERIMENTS.md, "Interlocking voices in training", 2026-11-23).
+#     Moves across the staves follow seq.staff_place's rule, and notes that shared a beam group with a split run lose
+#     their beams rather than keep a dangling one. Not used: <set>_interlocking (moves by absolute pitch, notes 6-8
+#     ledger lines out) and <set>_interlocking_v2 (26.7% of crops with a beam end the print cannot draw; its build was
+#     stopped part way, so its styles mix both versions of the code).
 # Each set's options are the baseline's, so a set differs from its baseline by its option alone
 # (checked 2026-11-19: the builders reproduce the 2026-11-13 sets file for file). Staff positions
 # go to $data/staff_positions_v2, where the runs take them. Check crops by eye before training
 # (docs/TRAINING_DATA_CHECKS.md). Safe to stop and run again: the builders skip finished scores.
 # usage: build_tuplet_experiments.sh [engraver_hiding] [tuplet_looks] [features] [hidden_often] [joined_bars]
+#        [split_triplets] [interlocking]
 #   (default: the first three)
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
@@ -95,6 +112,24 @@ joined_bars_sets() {
   staff_positions "$crops/pdmx_$suffix" "$crops/beams_$suffix" "$crops/round_$suffix" "$crops/marks_$suffix" \
     "$crops/features_$suffix"
 }
+# hidden_often's Verovio sets with triplet groups split across the staves (hidden_often_sets writes the score list).
+split_triplets_sets() {
+  local tuplet_scores="$data/render_scores_with_tuplets.txt" suffix=split_triplets_v3
+  verovio "$tuplet_scores" "pdmx_$suffix" --split-triplets
+  verovio "$tuplet_scores" "beams_$suffix" --systems-per-score 2 --thick-beams --split-triplets
+  verovio "$tuplet_scores" "round_$suffix" --systems-per-score 2 --thick-beams --round-heads --split-triplets
+  verovio "$tuplet_scores" "marks_$suffix" --systems-per-score 2 --thick-beams --marks --split-triplets
+  staff_positions "$crops/pdmx_$suffix" "$crops/beams_$suffix" "$crops/round_$suffix" "$crops/marks_$suffix"
+}
+# The baseline's Verovio sets with runs of sixteenths interlocked between two voices.
+interlocking_sets() {
+  local scores="$NW_DATA/render_scores.txt" suffix=interlocking_v3
+  verovio "$scores" "pdmx_$suffix" --interlocking
+  verovio "$scores" "beams_$suffix" --systems-per-score 2 --thick-beams --interlocking
+  verovio "$scores" "round_$suffix" --systems-per-score 2 --thick-beams --round-heads --interlocking
+  verovio "$scores" "marks_$suffix" --systems-per-score 2 --thick-beams --marks --interlocking
+  staff_positions "$crops/pdmx_$suffix" "$crops/beams_$suffix" "$crops/round_$suffix" "$crops/marks_$suffix"
+}
 experiments=("$@")
 [ ${#experiments[@]} -gt 0 ] || experiments=(engraver_hiding tuplet_looks features)
 for name in "${experiments[@]}"; do
@@ -104,6 +139,8 @@ for name in "${experiments[@]}"; do
     features) synthetic_sets ;;
     hidden_often) hidden_often_sets ;;
     joined_bars) joined_bars_sets ;;
+    split_triplets) split_triplets_sets ;;
+    interlocking) interlocking_sets ;;
     *) echo "unknown experiment: $name" >&2; exit 2 ;;
   esac
 done

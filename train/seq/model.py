@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import torch
 from torch import nn
 
+from .bar_checks import ReadingChecks
 from .beat_clock import FEATURES as CLOCK_FEATURES, BeatClock
 from .label_form import LabelForm
 from .staves import STAFF_INTERLINES
@@ -107,14 +108,20 @@ class _TokenDecoder(nn.Module):
 
     @torch.no_grad()
     def generate(self, images, widths, max_tokens: int | None = None,
-                 starts: list[list[int]] | None = None, beam: int = 1) -> list[list[int]]:
+                 starts: list[list[int]] | None = None, beam: int = 1,
+                 checks: list[ReadingChecks | None] | None = None,
+                 branch_on: torch.Tensor | None = None) -> list[list[int]]:
         """Each sequence after <bos> and its start tokens (a context the model reads, such as
         seq.meter's), which are returned with it: greedy, or the best of `beam` readings kept
-        side by side (beam search), one crop at a time."""
+        side by side (beam search), one crop at a time, each charged by its checks (seq.bar_checks),
+        branching only on the tokens branch_on marks if given (seq.decoding)."""
         memory, padding = self.encode(images, widths)
         if beam > 1:
-            return [self._beam_from(memory[i:i + 1], padding[i:i + 1], max_tokens, starts[i] if starts else [], beam)
+            return [self._beam_from(memory[i:i + 1], padding[i:i + 1], max_tokens, starts[i] if starts else [], beam,
+                                    checks[i] if checks else None, branch_on)
                     for i in range(memory.shape[0])]
+        if checks and any(checks):
+            raise ValueError("reading checks need a beam (beam > 1): greedy decoding keeps no branch to fall back on")
         if not starts or len({len(s) for s in starts}) == 1:
             return self._generate_from(memory, padding, max_tokens, starts)
         out: list[list[int]] = [[] for _ in starts]  # one decoding batch per length of start tokens
@@ -125,16 +132,21 @@ class _TokenDecoder(nn.Module):
                 out[i] = tokens
         return out
 
-    def _beam_from(self, memory, padding, max_tokens, start: list[int], width: int) -> list[int]:
-        return self.beam_readings(memory, padding, max_tokens, start, width)[0]
+    def _beam_from(self, memory, padding, max_tokens, start: list[int], width: int,
+                   checks: ReadingChecks | None = None, branch_on: torch.Tensor | None = None) -> list[int]:
+        return self.beam_readings(memory, padding, max_tokens, start, width, checks, branch_on)[0]
 
-    def beam_readings(self, memory, padding, max_tokens, start: list[int], width: int) -> list[list[int]]:
+    def beam_readings(self, memory, padding, max_tokens, start: list[int], width: int,
+                      checks: ReadingChecks | None = None, branch_on: torch.Tensor | None = None) -> list[list[int]]:
         """Readings of one crop, the best mean log-probability per token first, among `width` kept
         at each step; a reading that ends stops there, and the search when twice `width` have ended.
         Stopping at `width` ended let short readings win by finishing first: one that leaves out the
         tuplet ratios is shorter, and on OLiMPiC dev the search returned readings worse by its own
         mean than ones still running (2026-11-23: 353 ratio tokens on 20 crops against the label's
-        661; 566 stopping at twice `width`, 568 at four times)."""
+        661; 566 stopping at twice `width`, 568 at four times). With checks, each branch is charged as it
+        breaks one (seq.bar_checks), among the best 2 * `width` continuations, before `width` are kept.
+        With branch_on (a mask over the vocabulary), a branch continues with its likeliest token or a token
+        the mask marks, never another."""
         prefix = [BOS] + start
         live, ended = [(prefix, 0.0)], []
         while live and len(live[0][0]) < (max_tokens or self.max_tokens) and len(ended) < 2 * width:
@@ -142,12 +154,17 @@ class _TokenDecoder(nn.Module):
             n = len(live)
             logits = self.decode(tokens, memory.expand(n, -1, -1), padding.expand(n, -1))[:, -1].float()
             scores = torch.tensor([score for _, score in live], device=memory.device)[:, None] + logits.log_softmax(-1)
-            top = scores.flatten().topk(width)
-            live = []
+            if branch_on is not None:
+                scores = only_likeliest_or_marked(scores, branch_on.to(scores.device))
+            top = scores.flatten().topk(min(2 * width, int(scores.isfinite().sum())))
+            continuations = []
             for score, index in zip(top.values.tolist(), top.indices.tolist()):
                 which, token = divmod(index, scores.shape[1])
                 seq = tokens[which].tolist() + [token]
-                (ended if token == EOS else live).append((seq, score))
+                continuations.append((seq, score - checks.charge(seq[len(prefix):]) if checks else score))
+            live = []
+            for seq, score in sorted(continuations, key=lambda kept: -kept[1])[:width]:
+                (ended if seq[-1] == EOS else live).append((seq, score))
         ranked = sorted(ended or live, key=lambda kept: -kept[1] / (len(kept[0]) - len(prefix)))
         return [seq[1:] for seq, _ in ranked]
 
@@ -163,6 +180,14 @@ class _TokenDecoder(nn.Module):
             if done.all():
                 break
         return [t[1:].tolist() for t in tokens]
+
+
+def only_likeliest_or_marked(scores: torch.Tensor, marked: torch.Tensor) -> torch.Tensor:
+    """scores (branches, vocabulary) with every token but each branch's likeliest and the marked ones at -inf.
+    marked may run past the model's vocabulary: the vocabulary file grew after older models were trained."""
+    keep = marked[None, :scores.shape[1]].expand_as(scores).clone()
+    keep[torch.arange(scores.shape[0]), scores.argmax(-1)] = True
+    return scores.masked_fill(~keep, float("-inf"))
 
 
 class RowRotaryEncoderLayer(nn.Module):

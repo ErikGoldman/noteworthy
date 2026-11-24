@@ -1,11 +1,157 @@
 # To do
 
-Status as of 2026-11-22. The reader is Seq2Seq; StaffSeq2Seq was retired on 2026-11-15
+Status as of 2026-11-23 (the list just below); the Priority 1 notes after it are as of 2026-11-22. The reader is Seq2Seq; StaffSeq2Seq was retired on 2026-11-15
 (EXPERIMENTS.md, "(l): Seq2Seq matched to T7"), and its own experiment list is in git history
 (`TODO_STAFF_MODEL.md` before this commit). Results and evidence are in `EXPERIMENTS.md`. The
 list from before the staff model (seq512 to seq516, 2026-11-06 onward) is
 `docs/history/TODO_2026-11-06.md`: its standing rules and decisions are below; its other open
 items have not been re-checked since.
+
+## Next, from 2026-11-23 (by priority)
+
+Where things stand (EXPERIMENTS.md, from "Beam search fixed" on): decoding moved readings where training did not.
+Best so far: the referee (keep_filled, count_fill) with dpo_control at beam 4 first and four greedy readers
+(engraver, seeds 0, 2, 1) after it: Polish 4.67, Spec 5 6.77, pooled 5.72. One model read twice (beam 4, then beam 4
+with the bar checks as second reader): Polish 5.04, Spec 5 7.48. dpo_control at beam 4 alone: 6.51 pooled. What is
+left (best recipe): multi-voice bars 34% of Polish's cost and 47% of Spec 5's, two thirds of it in bars with a tuplet
+inside a voice; Spec 5's tuplet-only cost is cadenza runs on a few pages. Closed: the beat clock, the position head,
+interleaving, the bar checks inside the beam, seed 0's checked page run, beam-4 reads of all five readers.
+
+### In flight (night of 2026-11-23, local GPU; runs/night_2026-11-23)
+
+1. **The engraver run at beam 4 as second reader: done 2026-11-24, no gain** (EXPERIMENTS.md, "The engraver run at
+   beam 4 as second reader"): Polish +0.17, Spec 5 -0.14, pooled 5.93 against 5.91. Seeds not read at beam 4.
+2. **The timing-only beam: done 2026-11-24, not adopted** (EXPERIMENTS.md, "The timing-only beam on crops"): at
+   widths 4 and 8 no better than the full beam 4 on OLiMPiC dev v2 scans (hidden-number bars 54.3 / 54.5 against 57.3).
+3. **The inner-voice tuplet specialist: done 2026-11-24, not adopted** (EXPERIMENTS.md, "The inner-voice tuplet
+   specialist": second reader after dpo_control at beam 4 -0.29 / -0.50, weaker than the greedy engraver there; nothing
+   on the best five; no kind of tuplet bar improves on both sets: the third case below). Was: (`inner_tuplets.sh`, after 1): (l) + 1,500 steps on about 3,500 existing crops
+   with a hidden-number tuplet inside a voice of a 2+ voice staff (runs/analysis_2026-11-23/inner_tuplet_inventory),
+   and as many two-voice PDMX crops. Scored alone, as second reader after dpo_control at beam 4, and as a sixth reader
+   in the best five, with its multi-voice cost broken out. Expect at most the two thirds of multi-voice cost that sits
+   in tuplet bars (EXPERIMENTS.md, "Correction to 'the earlier error is likely the inner voice's tuplet'"). If it
+   helps, a second seed before adopting.
+   **Read its result by kind of tuplet bar** (item 6a's classes, `runs/analysis_2026-11-23/tuplet_voice_failures/`:
+   rest-opening groups, groups split across the staves, single-staff groups in a voice), then (decided with the user,
+   2026-11-23):
+   - *Rest-opening bars improve, split bars stay wrong* (the expected case: split groups are 3.6% of its crops):
+     **build a rendered set of triplets split across the staves**: PDMX pieces with a triplet accompaniment in one
+     staff, alternate notes moved to the other staff as Op. 38 and Op. 85 write it, numbers hidden, drawn by Verovio;
+     a specialist on it, scored as item 3 was. Split groups are 0.09% of training crops (288 of 318,463), so
+     hiding numbers in existing pieces cannot supply them.
+   - *It helps on every kind but looks data-starved* (gains grow with more steps, or the hidden-number bars still
+     lag): **scale it up**: re-render every PDMX piece with a tuplet in a multi-voice staff with all numbers hidden
+     (a few CPU-hours), several times its 3,500 crops, and fine-tune again. Its false tuplets do not matter: the
+     referee keeps only bars that add up.
+   - *It helps nowhere*: the data-gap reading is wrong for these bars; back to item 6d's probe (fed probability of the
+     ratio, first fed error) before building anything.
+
+4b. **Specialists on the two new rendered sets** (in flight, `new_set_specialists.sh`, after item 3): split triplets
+   across the staves (`*_split_triplets_v3`, 6,976 crops) and interlocking voices (`*_interlocking_v3`, 15,295 crops),
+   built 2026-11-23 by `train/seq/split_triplets.py` and `train/seq/interlocking.py` (`build_seq_dataset.py
+   --split-triplets / --interlocking`, `scripts/build_tuplet_experiments.sh split_triplets interlocking`), checked by
+   eye (v1 and v2 had notes many ledger lines off the staff, dangling beams, looping slurs: not to be trained on).
+   Known: their source scores carry more far-off notes than the baseline (a note 3+ ledger lines out in 49-65% of crops
+   against 33%); the interlocking set's new voice stops after its run (bar fill 0.90). Each scored alone, as second
+   reader after dpo_control at beam 4, and sixth in the best five.
+   **Split triplets, scored 2026-11-24 03:22** (EXPERIMENTS.md): second after beam 4 pooled -0.57 [-0.89, -0.29]
+   (as good as the engraver there); sixth in the best five Polish +0.01, Spec 5 -0.25 [-0.63, -0.02], pooled -0.12
+   [-0.30, +0.00], just short of the rule. Split bars improve on both sets (Polish -34%, Spec 5 -18%); single-staff
+   tuplet bars get worse. Next if the user agrees: a second seed (or 3,000 steps) to see whether the pooled interval
+   clears 0, and the split set folded into the main mix at its natural rate times ~20.
+   **Seed 1 (05:32) replicates**: split bars better on both sets again (-43% / -22%), second reader pooled -0.56
+   [-0.88, -0.27], sixth -0.07 [-0.19, +0.00]. Proposed next: the split set in the main mix (a 100k run, Vast).
+   **Interlocking, scored 2026-11-24 04:30**: alone much worse (pooled +3.52), nothing as a second or sixth reader,
+   and worse on Op. 53 p017 (258 -> 380). Not adopted; item 9 waits on a look at whether the rendered set resembles
+   the dev pages' texture.
+
+### Next, in order
+
+4. **Record the night's results; commit** the beam stopping fix, `train/seq/bar_checks.py`, `train/seq/decoding.py`,
+   their tests, and the eval scripts' `Decoding` options (asking the user first). Uncommitted code is growing.
+5. **A learned chooser for the referee, per bar: checked 2026-11-23, not adopted** (EXPERIMENTS.md, "The learned
+   chooser's first checks"). A perfect chooser leaves 1.4-1.6 a set beyond count_fill, mostly in bars where 2+
+   readings add up. Agreement between readers loses (they share mistakes). The models' log-probabilities separate
+   right from wrong in those bars (AUC 0.65-0.67), but every rule and the linear chooser held out by edition help one
+   set and not the other: summed log-probability Polish -0.31 [-0.57, -0.09], Spec 5 +0.44; per token -0.17 / 0.00.
+   Left open, if wanted: features of what a bar holds (tuplet ratios, voices, rests against the meter), or readers that
+   differ in kind (item 3's specialist) rather than in seed, then 5d again.
+6. **Diagnose why tuplets inside multi-voice bars fail** (the user, 2026-11-23). Multi-voice tuplet bars carry 66% of
+   multi-voice cost (4.4× per head, 5× rarer in training) and item 3 (`inner_tuplets.sh`) tests the data-gap hypothesis,
+   but we do not yet know *which* link in the chain breaks (dropped ratio vs. `backup`/voice serialization vs. polyphonic
+   clutter vs. `imply_tuplets` missing rest-opening triplets). Four cheap checks, cheapest first:
+   a. **Failure-mode & voice-order breakdown on the 612 dev bars** (CPU, ~30 min, saved readings +
+      `runs/analysis_2026-11-23/multivoice_features/{polish,spec5}.jsonl`). Classify each failing multi-voice tuplet bar
+      into: (i) right notes/pitches/values with only the ratio missing — and why `imply_tuplets` did not rescue it (e.g.,
+      rest-opening triplets like eighth rest + two eighths, mixed note values, or cross-staff groups, which could be a
+      nearly free deterministic fix); (ii) inner voice dropped outright vs. notes shifted; (iii) voice 1 vs. voice 2+
+      (after `backup`) failure rate, to test whether LMX's voice-serialization / `backup` transition is the culprit.
+   b. **By-eye printed-vs-hidden & texture check on ~30 failing bars** (15 min; half from the top 5 pages — Op. 38
+      pp. 005–007 alone hold nearly half of Spec 5's tuplet-voice cost — half sampled from the other 58 pages). The
+      feature script could not tell printed from hidden tuplet numbers in the parsed gold: check what fraction print `3`,
+      hide it after beat 1, or hide it everywhere, and how many are rest-opening or cross-staff accompaniment triplets.
+   c. **Controlled 2×2 ablation on rendered bars** (no training, ~10 min GPU). Take ~100–200 held-out rendered bars with
+      a tuplet inside a 2-voice staff and evaluate `(l)` and `dpo_control` on four versions of the *exact same* bars:
+      (tuplet voice alone vs. both voices) × (number printed vs. number hidden). Separates the hidden-number penalty, the
+      polyphony/`backup` penalty, and their interaction with no edition confounds.
+   d. **Teacher-forced first-error probe specifically on multi-voice tuplet bars** (~10 min GPU; extending
+      `runs/analysis_2026-11-23/multivoice_probe/probe.py`, whose OLiMPiC sample only had 69 tuplet bars and did not break
+      them out). Measure `P(3in2 | gold prefix)` and locate the *first* teacher-forced error (`backup`/voice switch vs.
+      first inner-voice rest vs. the `3in2` token itself). Low `P(3in2)` points to a data/representation gap; an earlier
+      error at `backup`/voice entry points to an autoregressive cascade that tuplet fine-tuning alone will not fix.
+   **6a-b done 2026-11-23** (EXPERIMENTS.md, "Why tuplets inside multi-voice bars fail"): the costly failures drop the
+   ratio *and* lose notes (Spec 5 75% of this cost), in hidden-number triplets split across the staves (Op. 38, Op. 85)
+   or opening with a rest (Trente études, Op. 53, 138300); not the voice switch (first and later voices fail alike).
+   Split groups are 0.09% of training crops (288 of 318,463); rest-opening ones are common in item 3's crops. Next if
+   item 3 helps only on rest-opening bars: **a rendered set of triplet accompaniments split across the staves, numbers
+   hidden** (a triplet figure whose notes alternate between the hands, as Op. 38's; MusicXML from PDMX pieces with
+   triplet accompaniment, alternate notes moved to the other staff, drawn by Verovio), then a specialist on it.
+   RUNS_OF_THREE (off by the user's call, 2026-11-20) would touch a third of the cost; not scored, not re-enabled.
+   **6c-d done 2026-11-23/24** (EXPERIMENTS.md, "Tuplets inside a voice, teacher-forced" to "The per-bar probe on the
+   hidden set"): on held-out rendered systems with the numbers drawn, a tuplet inside a voice is read right 44.6% (one-
+   voice 92.3%; two voices without a tuplet 70.9-72.7%): polyphony costs by itself and compounds with a tuplet. The
+   hidden-tuplet fine-tune (dpo_control) lifts hidden one-voice tuplets 50 -> 76% and leaves printed tuplets inside a
+   voice at 44.6%: what is left is the polyphony. A busy other voice is worst (hidden, other voice in short notes: 5%).
+   Errors are made in the bar (failing bars fed the label: 5-8% read right), not carried in. Untested: the tuplet voice
+   rendered alone (6c's other half).
+7. **The release recipe** (for the user, once 1-3 and 5a-b are in): one model read twice (cheap, 6.26 pooled) or the
+   multi-reader referee (5.61-5.72 pooled, about five reads a page), and whether the published system may read
+   more than once at all (held for the user since 2026-11-21).
+   **Third sets, 2026-11-24 03:43** (EXPERIMENTS.md, "Release candidates on two more sets"): the five-reader referee
+   beats dpo_control at beam 4 alone on OLiMPiC (+0.006 F1 [+0.001, +0.011], 25 songs) and Mutopia (+0.004
+   [+0.000, +0.009], 10 pieces); on Mutopia beam 4 alone is the weakest single reader. Recommendation: the five.
+8. **Distill the ensemble into one model** (after 5 and 7 settle which readers): read unlabeled scans with the chosen
+   referee and fine-tune one model on the refereed readings, so one read carries the ensemble's gain. The way to
+   keep the gain if the release must read once.
+9. **The multi-voice cost outside tuplet bars: interlocking voices** (EXPERIMENTS.md, "Multi-voice cost outside
+   tuplet bars" and "Interlocking voices in training"). 35% of that cost is three pages (Op. 53 p017, Czerny p046,
+   p049) of one texture: a sixteenth figure whose notes alternate between two voices (or the two hands), each voice
+   full of hidden rests; the reader keeps one voice and drops the other. 0.05% of training's bars. If worth it: a
+   rendered set of the texture (two voices alternating notes and hidden rests, within a staff and across staves),
+   then a specialist fine-tune as item 3's. Narrow: three pages of Spec 5, none of Polish's top pages. The rest of
+   this cost is spread (on OLiMPiC dev v2: pitch, voice structure, lengths, marks).
+
+10. **Two voices without a tuplet** (EXPERIMENTS.md, "Two voices without a tuplet" and "Two-voice failures by kind"): read
+   right 64-73% against 95% for one voice, on scans and renders alike, and fed the label the model still errs in 93-95%
+   of the failing bars. Not convention (costs nothing on the dev sets) and not cascades. A first look (40 bars, 6 seen
+   in the image) puts dropped short inner voices first, then late voices at the wrong onset, then chord against second
+   voice. Judged against the images (40 bars): 25 reading errors (dropped short inner voices 7, late voices at the wrong
+   onset 5 lead), 7 OLiMPiC label errors (undrawn dots, wrong pitches, duplicate notes), 7 convention. Next: count the
+   dropped-inner-voice kind on the dev sets' cost (the feature analysis found late entry no predictor there) before
+   building a set of short inner voices; and an OLiMPiC label check against the print (its labels bias crop-level
+   measures, and its training labels likely carry the same errors).
+
+### Done 2026-11-23
+
+- The bar checks as a second reader (EXPERIMENTS.md, "The bar checks as a second reader"): Polish -0.19, Spec 5 -0.32
+  against beam 4 alone; added to the best five -0.05 / -0.18, not significant.
+- Five checks from saved readings; Spec 5 by cause; the best recipe's cost by kind; multi-voice features and the
+  teacher-forced probe (EXPERIMENTS.md, from "Five checks from saved readings").
+
+Held: no more engraver-hiding seeds unless it is chosen as the base model; the fine-tune from (l) gets the same gain
+for 25 minutes. Polish's own pitch and plain-bar timing (concentrated on 087, 093, 065, 051, 083; varying by seed;
+absent from Spec 5) wait. Spec 5's cadenza runs (Czerny Op. 821 p038 and a few pages like it) wait: rare and bound
+to a few editions.
 
 ## Priority 1: counting beats and recognizing tuplets (the user, 2026-11-20)
 

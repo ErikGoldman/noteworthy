@@ -58,5 +58,25 @@ class BeamSearch(unittest.TestCase):
         self.assertEqual(Scripted({}, otherwise={A: 0.9, B: 0.1})._beam_from(*NO_MEMORY, 4, [], 2), [A, A, A])
 
 
+class TimingBranches(unittest.TestCase):
+    """branch_on: a branch continues with its likeliest token or a marked one, never another (seq.decoding)."""
+
+    def test_an_unmarked_alternative_is_never_taken(self):
+        # B would win the full beam (TRAP); unmarked, only the likeliest A is followed, as greedy would
+        marked = torch.zeros(VOCAB, dtype=torch.bool)
+        self.assertEqual(Scripted(TRAP)._beam_from(*NO_MEMORY, None, [], 2, branch_on=marked)[:3], [A, C, EOS])
+
+    def test_a_marked_alternative_is_taken(self):
+        marked = torch.zeros(VOCAB, dtype=torch.bool)
+        marked[B] = True
+        self.assertEqual(Scripted(TRAP)._beam_from(*NO_MEMORY, None, [], 2, branch_on=marked), [B, EOS])
+
+    def test_fewer_candidates_than_the_beam_wants(self):
+        # one live branch with nothing marked: one continuation a step, no -inf readings kept
+        marked = torch.zeros(VOCAB, dtype=torch.bool)
+        readings = Scripted(TRAP).beam_readings(*NO_MEMORY, None, [], 4, branch_on=marked)
+        self.assertEqual(readings, [[A, C, EOS]])
+
+
 if __name__ == "__main__":
     unittest.main()
