@@ -7874,3 +7874,27 @@ again worse (Polish 347 -> 532), rest-opening mixed (Polish 279 -> 229, Spec 5 2
 split set teaches split triplets, and the fine-tune costs other tuplet bars. As a sixth reader both seeds sit just
 short of the rule (upper bound +0.00). The way to keep the gain without the cost is the set in the main training mix,
 not a specialist.
+
+## Multi-voice work moves to MULTI_VOICE.md (2026-11-24, the user)
+
+From here on every multi-voice result (voices on a staff: dropped, merged or misplaced voices, tuplets inside a voice,
+interlocking voices, the voice-entry probe) is logged in `MULTI_VOICE.md`, which also summarizes every earlier
+multi-voice result from this log. Other work stays here.
+
+## The metric is OMR-NED with --voicing (2026-11-24, the user)
+
+From now on every score reported or decided on (dev sets, A/B tests, adoption, benchmarks, cost breakdowns) is
+`eval/omr_ned.py --voicing`, with the set's usual flags. The authors' default pools a bar's notes and pairs them by pitch
+and onset: a note in the wrong voice costs nothing, and one wrong length is charged again for every later note it
+shifts. `--voicing` compares each voice as a sequence (voices paired at least cost, their numbers ignored), so wrong
+grouping is charged and a shift once. The default stays only as a labelled internal diagnostic; this reverses the
+2026-11-17 decision that `--voicing` was a diagnostic. Every number above this section is the default metric: rescore
+both sides before comparing against one. `scripts/benchmark_pages.sh` and the cost breakdowns do not pass `--voicing`
+yet.
+
+## Marks work moves to MARKS.md (2026-11-24, the user)
+
+From here on every result on marks (slurs, ties, beams, articulations, grace notes, ottavas) is logged in `MARKS.md`,
+which also summarizes the earlier mark results from this log. Its first entry: marks under `--voicing` (31% of
+Polish's cost, 23% of Spec 5's) and ties and slurs matched arc by arc, with a page-assembly bug found
+(`pair_slurs` crosses two voices' slurs on one staff).

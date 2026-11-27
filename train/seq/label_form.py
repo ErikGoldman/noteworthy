@@ -36,6 +36,9 @@ graces take none (they share their note's onset or take no time); a voice's onse
 whole-bar rest, whose length is not written, and where a position is past the cap or off the grid.
 Readings have the tokens taken out first.
 
+neutral_arcs: an arc that closes inside the crop starts with `arc:start`, and only its stop says tie or slur
+(seq.neutral_arcs): the reader no longer names an arc before writing the note that decides it.
+
 positions: every run of backups and of gaps (forwards, rests not drawn) becomes one `at:P`, the
 position in the bar, in quarters, where the next event starts (TODO step 3a): an onset the decoder
 already knows from the other voices, where a forward's length is a sum it must work out and gets
@@ -56,6 +59,7 @@ from dataclasses import asdict, dataclass
 from fractions import Fraction
 
 from .bar_voices import voices_written
+from .neutral_arcs import with_arc_kinds, with_neutral_starts
 from .lmx_tuplets import LENGTHS, PITCH, length_at
 
 VOICE_COUNT_CAP = 4
@@ -84,6 +88,7 @@ class LabelForm:
     clock: bool = False
     onsets: bool = False
     interleaved: bool = False  # each bar's voices in time order (with_interleaving); implies canonical_gaps
+    neutral_arcs: bool = False  # an arc closed in the crop starts `arc:start`, its stop says tie or slur (seq.neutral_arcs)
 
     def __post_init__(self):
         if self.interleaved and not self.canonical_gaps:
@@ -94,7 +99,7 @@ class LabelForm:
         """From a checkpoint's args (older ones lack the options: plain LMX)."""
         return cls(voice_counts=options.get("voice_counts", False), canonical_gaps=options.get("canonical_gaps", False),
                    clock=options.get("clock", False), onsets=options.get("onsets", False),
-                   interleaved=options.get("interleaved", False))
+                   interleaved=options.get("interleaved", False), neutral_arcs=options.get("neutral_arcs", False))
 
     def options(self) -> dict:
         return asdict(self)
@@ -108,9 +113,14 @@ class LabelForm:
             lmx = with_voice_counts(lmx)
         if self.clock:
             lmx = with_clock(lmx)
-        return with_onsets(lmx) if self.onsets else lmx
+        if self.onsets:
+            lmx = with_onsets(lmx)
+        return with_neutral_starts(lmx) if self.neutral_arcs else lmx
 
     def reading(self, lmx: str) -> str:
+        """A neutral start no stop took is read as a slur; seq.neutral_arcs.with_arc_kinds counts them for a report."""
+        if self.neutral_arcs:
+            lmx = with_arc_kinds(lmx)[0]
         if self.onsets:
             lmx = without_onsets(lmx)
         if self.clock:

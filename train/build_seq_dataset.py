@@ -699,6 +699,18 @@ def rasterized(svg: bytes) -> np.ndarray:
                         cv2.IMREAD_GRAYSCALE)
 
 
+@dataclass(frozen=True)
+class DrawnSystem:
+    """A rendered system: the crop, its staves, its label heads' x (see render_system), and the SVG it
+    was rasterized from with where the crop's top-left corner falls in that raster (row, column), so that
+    anything else drawn from the same SVG lines up with the crop."""
+    image: np.ndarray
+    staves: Staves | None
+    x: list[float | None] | None
+    svg: bytes
+    origin: tuple[int, int]
+
+
 def render_system(tk: verovio.toolkit, musicxml: str, rng: random.Random, style: Style = Style(),
                   line: int | None = None, look: TupletLook = PLAIN_LOOK, label_part: ET.Element | None = None
                   ) -> tuple[np.ndarray, Staves | None, list[float | None] | None] | None:
@@ -707,6 +719,14 @@ def render_system(tk: verovio.toolkit, musicxml: str, rng: random.Random, style:
     written from, drawn as it is) each label head's x across the crop (seq.note_x.head_x). With line,
     the score holds neighbouring measures on lines of their own (with_neighbours), and only that line is
     drawn."""
+    drawn = drawn_system(tk, musicxml, rng, style, line, look, label_part)
+    return None if drawn is None else (drawn.image, drawn.staves, drawn.x)
+
+
+def drawn_system(tk: verovio.toolkit, musicxml: str, rng: random.Random, style: Style = Style(),
+                 line: int | None = None, look: TupletLook = PLAIN_LOOK, label_part: ET.Element | None = None
+                 ) -> DrawnSystem | None:
+    """render_system's drawing, with the SVG and the crop's place in its raster."""
     options = engraving_options(rng)
     if style.marks:
         options |= ottava_options(rng)
@@ -747,7 +767,8 @@ def render_system(tk: verovio.toolkit, musicxml: str, rng: random.Random, style:
     in_crop = staves and Staves(tuple(c - ys.min() + m[0] for c in staves.centres), staves.interline)
     x = (head_x(label_part, tk.getMEI(), svg, xs.min() - m[2], crop.shape[1] + m[2] + m[3])
          if label_part is not None else None)
-    return cv2.copyMakeBorder(crop, m[0], m[1], m[2], m[3], cv2.BORDER_CONSTANT, value=255), in_crop, x
+    image = cv2.copyMakeBorder(crop, m[0], m[1], m[2], m[3], cv2.BORDER_CONSTANT, value=255)
+    return DrawnSystem(image, in_crop, x, svg, (int(ys.min()) - m[0], int(xs.min()) - m[2]))
 
 
 def write_sample(stem: Path, image: np.ndarray, staves: Staves, x: list[float | None] | None, lmx: str) -> None:

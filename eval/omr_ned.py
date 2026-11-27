@@ -2,7 +2,7 @@
 
 usage: omr_ned.py PREDICTIONS GOLD --out RESULTS.json [--pred-format kern|musicxml]
                   [--gold-format kern|musicxml] [--jobs N] [--ambiguous-marks] [--either-ottava]
-                  [--either-display] [--whole-page-alignment] [--voicing] [--either-voices]
+                  [--either-display] [--whole-page-alignment] [--pooled-voices] [--either-voices]
                   [--gold-print-fixes FILE]
 
 Runs in .venv-musicdiff (requirements-omr-ned.txt). PREDICTIONS and GOLD are directories of
@@ -30,19 +30,22 @@ pin a bar to the wrong copy, and every bar between then counts as deleted and in
 change that makes one more bar identical can then raise the score (Polish 017: 452 to 1,063 where
 the whole-page alignment goes 376 to 352). Never higher than the authors' number; slower.
 
---voicing is not OMR-NED: a diagnostic beside it (decided with the user, 2026-11-17). musicdiff's
+Voicing is the project's metric and the default here (the user, 2026-11-24; until then a --voicing
+diagnostic beside the authors' default, 2026-11-17). musicdiff's
 Voicing detail compares each bar voice by voice, each voice's notes as a sequence (voices paired
 at least cost, their numbers ignored), and a chord as one object. The authors' default pools a
 bar's notes and pairs them by pitch and onset, so it charges a note in the wrong voice nothing,
 and one early error in a bar again for every later note it shifts (each deleted and inserted);
 Voicing charges the wrong voice and the first error once (a voice's entry moved costs 1).
+--pooled-voices scores with the authors' default instead: an internal diagnostic only, never a
+reported or decided number.
 
 --either-voices allows the voice choices the print leaves open (2026-11-17, with the user; to be
 revisited): notes of one onset and length split across voices, which the print can draw as one
 chord (Polish 110 bar 8), and a shared note written in both voices (060 bar 25). Wherever either
 page splits notes of one onset and length across voices, both pages move all their notes at that
 place into one pooled voice, as one chord, each pitch once; so neither the split nor which voice
-the chord continues is charged. With --voicing, voices elsewhere are still compared; without it,
+the chord continues is charged. With Voicing, voices elsewhere are still compared; pooled,
 what remains is a doubled note counted once. Undercharges two voices the print does draw with
 opposite stems in one rhythm: the kern gold records no stems to tell them apart.
 
@@ -94,7 +97,7 @@ class Options:
     ambiguous_marks: bool = False
     whole_page_alignment: bool = False
     either_display: bool = False
-    voicing: bool = False
+    voicing: bool = True
     either_voices: bool = False
     gold_print_fixes: Path | None = None
 
@@ -354,8 +357,8 @@ def main() -> None:
                     help="tuplet numbers shown or hidden, and C or 4/4, cost the same")
     ap.add_argument("--whole-page-alignment", action="store_true",
                     help="align bars by edit cost over the whole page, not between runs of identical bars")
-    ap.add_argument("--voicing", action="store_true",
-                    help="not OMR-NED: compare voice by voice (musicdiff's Voicing detail), a diagnostic")
+    ap.add_argument("--pooled-voices", action="store_true",
+                    help="the authors' default (a bar's voices pooled), an internal diagnostic: not the project's metric")
     ap.add_argument("--either-voices", action="store_true",
                     help="notes of one onset and length split across voices or not, and a shared note once or twice, cost the same")
     ap.add_argument("--gold-print-fixes", type=Path,
@@ -363,7 +366,7 @@ def main() -> None:
     ap.add_argument("--jobs", type=int, default=4)
     args = ap.parse_args()
     golds = sorted(args.gold.glob("*" + SUFFIX[args.gold_format]))
-    options = Options(args.ambiguous_marks, args.whole_page_alignment, args.either_display, args.voicing, args.either_voices,
+    options = Options(args.ambiguous_marks, args.whole_page_alignment, args.either_display, not args.pooled_voices, args.either_voices,
                       args.gold_print_fixes)
     jobs = [(args.predictions / (g.stem + SUFFIX[args.pred_format]), g, args.pred_format, args.gold_format, options) for g in golds]
     from multiprocessing.pool import ThreadPool

@@ -1,0 +1,788 @@
+# Multiple voices on a staff: what we know
+
+Every multi-voice result: the summary sections at the top, gathered on 2026-11-24 from EXPERIMENTS.md (each result
+names the section it came from), and from then on **the log for all multi-voice work** ("Log", at the end: dated
+sections, newest last). Multi-voice results go here, not in EXPERIMENTS.md; the summary sections are kept current as
+results land. Read it as the state of the root-cause hunt: what is measured, what is ruled out, what is open.
+
+Terms. A *multi-voice bar* is a bar where one staff holds two or more voices. In LMX a staff's voices are written one
+after another: the first voice through the bar, then `backup` to the bar's start (or partway), then the next voice,
+whose late entry is a `forward` (or a hidden rest) of the gap's length. A *lane* is one such stretch between backups.
+"Fed" means teacher-forced: the label is given up to a point and the model's next choice is read.
+
+## The picture so far
+
+- **It is the largest cost.** Multi-voice bars carry about 45% of the best recipe's OMR-NED cost (Polish 34%, Spec 5
+  47%), against roughly a quarter to a third of the bars. Two-voice bars without any tuplet are read right 71-73% of the
+  time on clean renders against 95-96% for one voice.
+- **The labels are not the explanation on the dev sets.** Polish and Spec 5 gold are checked against the print; voice
+  assignment as such is 0.2% of the cost; the forward-against-hidden-rest convention costs nothing.
+- **The model sees the second voice.** Fed the right history, it opens the voice (`backup`) 86% of the time for voices
+  it drops on its own, its attention goes back to where the voice begins equally in bars it reads right and wrong, and
+  its first choice is the right note for 81% of the notes it loses reading freely.
+- **The losses happen in free reading, inside the bar.** Failing bars are rarely saved by feeding the label from the
+  bar's start (5-8%), so the error is not carried in from earlier bars; but within the bar, what the model wrote
+  before a note is what loses it.
+- **Placing a voice's entry is hard as such.** Fed the right history, the gap that opens a later voice is wrong 11% of
+  the time, ten times a note's length. Writing gaps one way (canonical gaps) moved voice-entry errors from 303 to 101
+  voices but did not improve pages over three seeds.
+- **Busy music hurts, visual crowding does not.** Notes per quarter raises cost per note (1.8x per doubling); heads
+  per interline of width lowers it (0.51x). The busier the other voice, the worse.
+- **Two specific textures are data gaps**: tuplets inside a voice (66% of the multi-voice cost on the dev sets; five
+  times rarer in training) and interlocking voices (35% of the remaining multi-voice cost; 0.05% of training bars).
+  A targeted set fixed one of them (split-staff triplets); the other's set did not resemble the real texture.
+- **Every change to the label form or training recipe aimed at voices has failed**: voice counts, scheduled sampling,
+  two-voice data weighted 4x, the meter, clock tokens, onset tokens, time-ordered (interleaved) labels. Only decoding
+  and selection help: beam search's largest gain is in multi-voice bars, and the referee adds to it.
+
+- **On clean two-voice renders, a second voice costs a few points per note at equal density, mostly in how notes are
+  grouped into voices** (Log 2026-11-24, the rerun). With grouping charged, as the metric (`--voicing`) charges it,
+  errors earlier in the bar (mostly grouping: notes in the other voice, two voices merged into a chord or swapped) are
+  the larger part for later voices; finding where a late voice comes in (a forward left out) is the next. Density
+  hurts one-voice staves as much. The probe's matching is still to be aligned with `--voicing`; scans and tuplet bars
+  are running.
+
+## How big, and where
+
+**Share of cost** (EXPERIMENTS.md "Five checks from saved readings", 2026-11-23; best recipe = referee over dpo_control
+at beam 4 and four greedy readers, keep_filled, count_fill):
+
+| error type | Polish | Spec 5 | pooled |
+|---|---|---|---|
+| lost or added, multi-voice bars | 21.3% | 25.4% | 24.7% |
+| timing, multi-voice bars | 12.8% | 21.6% | 19.9% |
+| tuplet-only bars | 7.8% | 28.2% | 24.5% |
+| lost or added, plain bars | 9.6% | 3.9% | 5.0% |
+| timing, plain bars | 12.1% | 3.1% | 4.8% |
+
+Earlier measures agree. 2026-11-15, (`l_system_150k`, Polish): note-level causes on two-voice staves were 36.5% of the
+cost on 38% of the notes, 1.8x per note; notes went missing there at four times the single-voice rate. On the
+voice-aware measure (2026-11-17), whole voices missing or invented were 13.2% of the cost.
+
+**Bars read right on clean held-out renders** (seed 0; "Two voices without a tuplet", 2026-11-23):
+
+| bar kind | numbers drawn | numbers hidden |
+|---|---|---|
+| one voice, no tuplet | 96.3% (511) | 95.3% |
+| two voices, no tuplet | **70.9%** [61.9, 80.6] (158) | **72.7%** |
+| one-voice tuplet | 92.3% (366) | 50.3% (dpo_control 76.0%) |
+| tuplet inside a voice | **44.6%** (130) | 28.1% (dpo_control 38.0%) |
+
+Polyphony costs 25 points by itself; a tuplet inside it costs 26 more, against 4 in one voice. The hidden-number
+fine-tune (dpo_control) closes most of the hiding penalty for lone tuplets and none of the polyphony penalty: tuplets
+inside a voice stay at 44.6% with the numbers drawn.
+
+**OLiMPiC dev scans**: two-voice bars without a tuplet 63.8% right (1,764 bars). Older (l)-family runs: bars with a
+two-voice staff 59-63% against 85-89% without (spec 4 class, "Spec 4 on OLiMPiC", 2026-11-18).
+
+## What goes wrong in the failing bars
+
+**By eye, 40 failing OLiMPiC two-voice bars against the images** ("Two-voice failures by kind", 2026-11-24): 25 real
+reading errors, 7 OLiMPiC label errors (a dot the print does not draw, a wrong pitch, an undrawn duplicate note), 7
+convention only, 1 neither. The real ones: a short inner voice dropped (7: stem-down figures of 1-3 notes entering
+mid-bar under a melody or chords), a voice entering at the wrong onset (5), chord against voice confusions, a length,
+a restructured passage.
+
+**By kind of difference** (OLiMPiC dev, seed 0, 639 wrong two-voice bars without a tuplet): pitches differ 38%,
+onsets differ 28%, the reading has fewer voices 20%, same onsets but other lengths 18%, written another way with the
+same music 10%, a voice merged into chords 3%. Scored with OMR-NED, about half of the "written another way" and "other
+lengths" bars cost nothing: the rhythm test overstates two-voice failure.
+
+**What becomes of a dropped voice** ("Polyphony: three experiments", 2026-11-15): of the 8.5% of later voices the
+greedy reading drops, 36% are merged (all notes written in the other voice), 22% partly, 42% lost. What predicts a drop:
+entering after a silence (20% dropped against 5%), being short (one note 12%, four or more 2%). With canonical gaps
+(p): dropped 7.1% against 8.6%, and of those lost outright 26% against 42%.
+
+**Earlier symptom lists** (2026-11-15, Polish and OLiMPiC): of notes and rests lost on two-voice staves, 61% are in the
+second voice, 46% are rests, 70% after the first beat; an inner voice's entry placed an eighth early (Polish 096 bar 4:
+a half rest then D-flat 4 read as a one-beat gap, every later note shifted); a low second voice below the staff dropped
+whole (012 bars 20-21); oom-pah bass merged into one voice (022 bars 12-14).
+
+**Where the dev sets' multi-voice cost sits** ("What predicts their cost", "Multi-voice cost outside tuplet bars",
+2026-11-23; 2,500 staff-bars with 2+ voices, Poisson fit, ratio of cost per gold note with the feature):
+- A tuplet inside a voice: 25% of the bars, **66% of the cost**, 4.4x [2.4, 8.5]. In training 4.5% of multi-voice
+  bars (hidden number 1.5%), five times rarer than in dev.
+- 3+ voices: 3.4x, but 2% of bars, 6% of cost.
+- Notes per quarter: 1.8x per doubling. **Visual density (heads per interline): 0.51x**: denser engraving costs less
+  per note. Busy music, not crowding.
+- No effect distinguishable from none: a voice entering late, rests in an inner voice, shared heads, ties and held
+  notes, chords in the inner voice, grace notes, far pitches.
+- Outside tuplet bars: half the cost on 8 pages; Op. 53 p017 21%, Czerny Op. 821 p046 9%, p049 5%, one texture:
+  **interlocking voices** (a sixteenth figure alternating between two voices, each full of hidden rests).
+
+**Tuplets inside a voice, by kind** ("Why tuplets inside multi-voice bars fail", 2026-11-23): in Spec 5's costliest
+bars the ratio and notes are both wrong (75% of their cost), a voice is dropped in 53 of 84, and the group holds a
+hidden rest (a note drawn on the other staff) in 57. By eye 14 of 15 print no 3: triplets split across the staves (7)
+or opening with a rest (7). Not a group of 3, 5 or 6 equal notes, so neither the model nor the page rules see a group.
+Failure rate does not depend on whether the tuplet is in the first voice or a later one (Spec 5 54% / 51%).
+
+## Hypotheses, tested
+
+| hypothesis | test | result | where |
+|---|---|---|---|
+| The model doesn't see the second voice | fed, probability of the `backup` that opens a voice it drops freely | chosen for 86% (median p 0.90); 98% of kept ones | Polyphony: three experiments, 2026-11-15 |
+| Attention doesn't go back to the voice's start | cross-attention peak at a later voice's first event | lands within 0.15 bar 91% in bars read right, 92% in bars read wrong | Two voices on a staff, 2026-11-15 |
+| Lost notes are unknown to the model | fed up to each note lost freely | first choice right 80.9%, top 4 94.0% (OLiMPiC, 1,122 notes) | Multi-voice bars, the teacher-forced probe, 2026-11-23 |
+| Errors are carried in from earlier bars | failing bars, fed the label from the bar's start | read right only 4.8-8.0%: made inside the bar | Two voices without a tuplet, 2026-11-23 |
+| The entry gap is hard arithmetic | fed, first choice at each duration | notes 99.2%, forwards inside a voice 92.2%, the forward opening a later voice 89.0% (109) | Polyphony: three experiments, 2026-11-15 |
+| Second-voice rests treated as optional (OLiMPiC hides them) | rests kept per engraving source | kept 93-99% everywhere; only Polish drops them, where the gold was wrong (192 rests fixed) | Two voices on a staff, 2026-11-15 |
+| Real engraving lays voices out differently | the same 615 OLiMPiC systems drawn by Verovio | two-voice bars 66.0% against 65.3% on MuseScore scans: as hard on clean renders | Polyphony: three experiments, 2026-11-15 |
+| Polish's textures are rare in training | texture mix per source | training has Polish's mix (held, late, together, independent); only the amount differs (28% of staff-bars against 14-20%) | Polyphony: three experiments, 2026-11-15 |
+| Visual crowding | Poisson fit on dev cost | heads per interline 0.51x: no | What predicts their cost, 2026-11-23 |
+| The gap convention (forward against hidden rest) | best recipe's pages with every forward as a hidden rest | Polish +0.00, Spec 5 -0.00 | Two voices without a tuplet, 2026-11-23 |
+
+## Changes tried
+
+| change | result | where |
+|---|---|---|
+| (n) scheduled sampling, a quarter of its own readings | drops more voices (9.7% against 8.6%); Polish worse | (m) and (n), 2026-11-15 |
+| (o) `voices:N` per staff after each `measure` | drops as many (8.3%); Polish mixed | (o) and (p), 2026-11-15 |
+| (p) canonical gaps (`backup:bar`, gaps spelled one way) | voices dropped 8.6 -> 7.1%, entry misplacements 303 -> 101 voices; one seed Polish -0.33; **three seeds -0.13 [-0.62, +0.36], not adopted** | (o) and (p), 2026-11-15; "Step 2: (l) and (p) over three seeds", 2026-11-17 |
+| 3b: two-voice systems repeated 4x in the mix | Polish 5.97 against 6.20, under the 0.50 needed; no class effect over three seeds | Where the run-to-run noise comes from, 2026-11-19 |
+| The meter as context (m) | Polish worse (7.63 against 7.18) | (m) and (n), 2026-11-15 |
+| Clock tokens (quarter reached) | starts the model counting (3-4x refusals of overfull bars) but no reading gain; OLiMPiC pages worse | Clock tokens, 2026-11-20 |
+| Onset tokens (`beat:N sub:P/Q` before each event) | seed 0's gain was noise; not adopted | Onsets, seed 1, 2026-11-20 |
+| Interleaved labels (voices in time order) | 10k fine-tune Polish +2.97; from scratch +0.85 n.s., two-voice bars down (50.7 against 55.0 spec 4); dropped 2026-11-22 | Interleaving and the position head, 2026-11-22 |
+| Beam search (width 4) | largest gain in multi-voice bars: lost or added 1,780 -> 1,179 (Polish), 9,253 -> 7,189 (Spec 5) | Five checks from saved readings, 2026-11-23 |
+| Timing-only beam | no better than the full beam | The timing-only beam on crops, 2026-11-23 |
+| Referee over several readers | covers some bars; 45% / 30% of failing multi-voice bars have a right reading among eight readers, 7-9% count-selectable: **mostly a knowledge gap, not selection** | Multi-voice bars: covered by any reading?, 2026-11-23 |
+| Learned chooser | likelihood AUC 0.65-0.67, no rule helps both sets | The learned chooser's first checks, 2026-11-23 |
+| Inner-tuplet specialist (fine-tune on tuplets inside a voice) | real second reader (-0.29 / -0.50), no kind of tuplet bar improves on both sets | The inner-voice tuplet specialist, 2026-11-24 |
+| Split-staff triplet specialist | **its target bars improve on both sets, two seeds** (Polish -34 / -43%, Spec 5 -18 / -22%); other tuplet bars worse; sixth reader pooled -0.12 / -0.07, just short | Split-triplet specialist, 2026-11-24 |
+| Interlocking-voice specialist | much worse alone (pooled +3.52); worse on Op. 53 p017 itself | Interlocking-voice specialist, 2026-11-24 |
+
+## Measurement notes
+
+- **The metric is OMR-NED with `--voicing`** (the user, 2026-11-24; EXPERIMENTS.md): wrong grouping into voices is
+  charged (voice numbers are not), and a wrong length once rather than for every note it shifts. Every cost share in
+  this file before 2026-11-24 is the authors' default and is to be measured again.
+- **Dev gold is checked.** Polish: whole-page review (2026-11-17), 192 unprinted rests on split staves hidden
+  (2026-11-15), 85 print fixes. Spec 5: retranscribed and audited, about 0.8% of staff-bars wrong; 284 print fixes.
+- **OLiMPiC labels are not**: 7 of 40 failing two-voice bars were label errors. Crop-level OLiMPiC measures carry that
+  noise; held-out renders (exact labels) are the clean check.
+- **The rhythm test (`eval/cause_bars.py`) compares rhythm only**, and counts voice order and gap spelling against a
+  reading that OMR-NED would not charge: it overstates two-voice failure.
+- **Voice assignment** ("right note, wrong voice") is 0.2% of the best recipe's cost; OMR-NED pairs voices in the
+  cheapest order.
+- **Seeds vary**: spec 4's two-voice class has signal/noise about 3 between 60k and 100k; three seeds spread about 2.5
+  points on it.
+
+## Open questions and next experiments
+
+1. **What the wrong gaps are.** From the probe's switch rows: for later voices whose gap the model gets wrong, the
+   chosen against the true onset; whether it lands on an onset of the other voice, a beat off, or the bar's start; by
+   whether a tuplet is in the bar. Cheap: one more pass writing the chosen gap.
+2. **What derails a later voice.** For later lanes lost free but exact under switch: the free reading's first
+   departure in the bar, by token kind and lane (a wrong length in the first voice? an extra or missing backup?), and
+   whether beam search already recovers these.
+3. **One voice against two at equal density.** Run the probe on a set with dense one-voice staves (Polish or Spec 5
+   dev crops, or one-voice renders) so the busyness comparison has both sides.
+4. **Sparse two-voice staves** (1-4 notes, 85-89% exact; lost and other-voice): check 30 by eye on renders, where the
+   labels are exact.
+5. **Late voices after many other-voice notes on scans** (68% and 44% exact at 5-8 and 9+; lost 11-18% even when told
+   where the voice starts): the one place the model seems not to see the notes. Look at them by eye; if real, a
+   notehead-count check per bar from the segmenter or position head as a referee rule.
+6. Targeted data where the texture is rare and can be rendered faithfully (split triplets worked; short inner voices
+   entering mid-bar are the next candidate, after measuring how rare they are and checking the renders by eye).
+
+## Log
+
+Dated sections, newest last. Each also updates the summary above where it changes the picture.
+
+### 2026-11-24: the voice-entry probe (dpo_control)
+
+**Withdrawn: a bug.** LMX writes `staff:` and `voice:` only where they change and at a lane's first note; the probe
+read each note's own tokens and defaulted to 1, so most notes counted as staff 1. Piano bars with one voice a staff
+counted as multi-voice (hence the near-absence of one-voice staves), the left hand's voice counted as a "later lane",
+and the busyness features mixed the two staves. The tables below are kept as they were; the rerun with staves carried
+forward is the next section.
+
+`runs/analysis_2026-11-23/voice_entry_probe/` (`probe.py`, `tally.py`; rows in `dpo_control.jsonl`, tables in
+`dpo_control.tally.txt`). dpo_control greedy, on OLiMPiC dev v2 scans (1,421 crops; labels not checked) and the two
+held-out rendered tuplet sets (278 with numbers drawn, 271 hidden; labels exact). Every note of every bar is matched
+against the reading by staff, pitch and onset: *exact*; *other voice* (exact but in another voice); *misplaced* (right
+pitch, other onset); *misread* (other pitch at its onset); *lost*. Each later lane of a multi-voice bar is also read
+fed: *switch*, the label up to the lane's backup (the model writes the backup, the gap and the notes); *entry*, the
+label up to the lane's first note (it is told where the voice starts). Free minus switch is derailment by the bar's
+earlier tokens; switch to entry is placing the entry; what entry still loses is seeing (lost) or timing inside the
+voice (misplaced). 11-16 crops per set were left out where the reading's lanes or bars did not pair with the label's.
+
+**By the lane's place** (notes of the fed lane and later lanes; % exact, then misplaced / lost):
+
+| set | first lane, free | later from bar start: free / switch / entry | later, comes in late: free / switch / entry |
+|---|---|---|---|
+| OLiMPiC scans | 89.3 (9.8 / 0.4) | 89.9 / 95.7 / 96.7 | **81.0 / 85.5 / 95.1** (lost 5.5 / 5.5 / 1.4) |
+| renders, drawn | 98.1 (1.5 / 0.1) | 94.7 / 96.2 / 97.0 | **84.1 / 88.1 / 93.9** (lost 4.7 / 7.0 / 2.2) |
+| renders, hidden | 95.9 (3.8 / 0.2) | 90.1 / 95.3 / 96.1 | **76.7 / 84.9 / 88.7** (misplaced 18.8 / 9.1 / 8.5) |
+
+- A voice that comes in late is the weak spot on all three sets (about 1,000-4,800 notes per cell).
+- For late voices, derailment (free to switch) is worth 4.5 / 4.0 / 8.2 points and placing (switch to entry) 9.6 /
+  5.8 / 3.8. Both matter; placing is the larger on scans, derailment on hidden tuplets. Lost notes are mostly a gap
+  problem: on OLiMPiC 5.5% lost under switch, 1.4% under entry.
+- For later voices from the bar's start, derailment is most of it (5.8 / 1.5 / 5.2) and placing about 1 point.
+- Told where the voice starts, little is lost (1.0-2.2%): the notes are seen. On hidden tuplets 8.5% stays misplaced:
+  timing inside the voice, the tuplet problem, not the entry.
+- The model rarely invents notes: 0.2-0.7% added in multi-voice bars.
+- Caveat: one wrong length misplaces every later note of its lane, so *misplaced* counts notes, not decisions. OLiMPiC's
+  first lanes at 9.8% misplaced against 1.5-3.8% on renders is the scan gap plus unchecked labels.
+
+**Busyness, one lane against two** (free, bars without a tuplet, % exact per note by the staff's notes in the bar):
+
+| staff's notes | OLiMPiC: one lane / 2+ | drawn: one / 2+ | hidden: one / 2+ |
+|---|---|---|---|
+| 1-4 | 94.8 / **85.4** | 94.8 / **88.2** | 95.7 / **88.7** |
+| 5-8 | 94.0 / 94.4 | 100 / 98.1 | 100 / 99.2 |
+| 9-12 | 72.6 (292 notes) / 93.3 | 100 / 96.4 | 100 / 97.6 |
+| 13-16 | - / 92.6 | - / 96.1 | - / 97.7 |
+| 17-24 | 100 (36) / 85.3 | - / 97.6 | - / 97.4 |
+| 25+ | - / 82.4 | - / 94.3 | - / 96.3 |
+
+- On renders two-lane staves do not get worse with density (96-98% from 5 to 24 notes). The decline on OLiMPiC (94 to
+  82%, mostly misplaced) is scan-specific.
+- At 5-12 notes two lanes cost 1-4 points against one on renders; above 12 these sets have no one-lane staves, so the
+  equal-density comparison is not answered (next experiment 3).
+- Sparse two-lane staves (1-4 notes) are the worst per note on every set: other voice 2.3-5.3%, lost 2.9-5.2%.
+
+**The other voice's activity** (2+ lane staves, no tuplet; by the other lanes' onsets since the note's own lane's last
+note; OLiMPiC, the renders have too few cases above 2):
+
+| other onsets since | mid-lane, free | lane opens, free | lane opens, entry |
+|---|---|---|---|
+| 0 | 86.5 | 95.1 | 94.4 |
+| 1 | 89.5 | 86.0 | 93.0 |
+| 2 | 91.4 | 82.3 | 88.1 |
+| 3-4 | 94.5 | 90.6 | 93.8 |
+| 5-8 | 92.4 | **68.2** (lost 20.9) | 82.1 (lost 11.3) |
+| 9+ | - | **43.8** (lost 37.5; 32 notes) | 79.5 (lost 18.2; 44 notes) |
+
+- Notes in the middle of a voice are not hurt by the other voice's notes in between (0 is the worst bucket: long
+  runs of one voice on dense scans).
+- The opening note of a voice is hurt, and badly after five or more of the other voice's onsets, mostly lost. Told
+  where the voice starts it still loses 11-18% of them: the one place the model seems not to see notes. Small counts
+  on unchecked labels; to check by eye (next experiment 5). On renders the openings stay at 90-99%.
+
+**What it says.** The "busy music" result narrows: on clean renders density itself does not hurt two-voice staves;
+what hurts is a voice that comes in after the bar's start, split about evenly between choosing its gap and being
+thrown off by the bar's earlier tokens; the notes are seen. The next measures are what the wrong gaps are and what
+the first departure is in derailed bars.
+
+### 2026-11-24: the voice-entry probe, rerun with staves carried forward (two-voice renders)
+
+Fixed probe (`staff:`/`voice:` carried through each lane, a clef's own `staff:` skipped); dpo_control greedy on spec
+4's two-voice render set (`data/cause_sets/held_out_2026-11-19c/two_voices`, clean; 1,437 systems from unseen PDMX
+scores, labels exact; 21 left out where lanes or bars did not pair). Rows `dpo_control_fixed.jsonl`, tables
+`two_voices.tally.txt` and `two_voices.gaps.txt` (`gap_and_departure.py`: where switch puts a voice's first note, and
+the free reading's first departure from the label in derailed lanes). The tuplet renders and OLiMPiC are rerunning
+(`dpo_control_fixed_rest.jsonl`). The chords set was dropped: the two-voice set already holds 37k notes on one-voice
+staves at every density.
+
+**Scored as the default scorer scores** (superseded the same day: the metric is now `--voicing`, which does charge grouping; see the note after this entry). OMR-NED (the authors' default) pools a bar's notes and pairs them by pitch and onset,
+so a note in the wrong voice costs nothing (`eval/omr_ned.py`, `--voicing` is the diagnostic that charges it). Below,
+*right* = exact or exact in another voice; *exact* also needs the voice.
+
+| % of notes | first lane | later, from bar start: free / switch / entry | later, comes in late: free / switch / entry |
+|---|---|---|---|
+| right (any voice) | 95.8 | 95.2 / 97.7 / 98.4 | 93.8 / 94.6 / 97.4 |
+| exact (voice too) | 94.4 | 91.1 / 97.0 / 97.7 | 89.6 / 93.8 / 97.3 |
+| notes | 14,017 | 24,438 / 24,719 / 24,718 | 7,471 / 7,525 / 7,530 |
+
+- Counting voices, "derailment" (free to switch) looks like 6 points; scored, it is 2.5 for voices from the bar's start
+  and 0.8 for late voices. The rest is notes landing in another voice: free, 4.1-4.2% of later-lane notes.
+- Placing a late voice (switch to entry) is 2.8 points scored, mostly notes lost (3.7% under switch, 1.4% under entry).
+  For voices from the bar's start it is 0.7.
+- Over all later-lane notes: earlier tokens 2.1 points, placing 1.2, what is still wrong when told where the voice
+  starts 1.6-2.6 (misplaced 0.8-0.9, lost 0.7-1.4). The first lane itself loses 4.2 (misplaced 3.7).
+
+**One voice against two at equal density** (free, bars without a tuplet, % right in any voice; exact in brackets):
+
+| staff's notes | one lane | 2+ lanes |
+|---|---|---|
+| 1-4 | 99.1 (98.6) | 97.9 (93.2) |
+| 5-8 | 97.9 (97.3) | 97.5 (93.0) |
+| 9-12 | 97.6 (97.3) | 95.4 (90.7) |
+| 13-16 | 94.8 (94.5) | 94.4 (88.9) |
+| 17-24 | 89.0 (89.0) | 86.0 (81.1) |
+| 25+ | 80.1 (80.1) | 80.2 (69.6) |
+
+Density costs both alike (98 to 80 from the sparsest to the densest); a second voice costs 0.4-3 points on top, scored.
+Notes counted, 6,807-16,963 per one-lane bin and 2,210-11,816 per two-lane bin up to 16 notes; 312-4,574 above.
+
+**Where switch puts a late voice's first note** (1,943 late lanes without a tuplet): right 93.3%; voice not written
+2.0%; at the bar's start 1.5%; on the other staff 1.5%; on another lane's onset 1.0%; elsewhere 0.6%. Wrong offsets
+are mostly early (-2, -1, -1/2 quarters: 64%). The common spelling: the gap's `forward` left out (`backup quarter
+forward half` read `backup quarter`). With a tuplet in the bar (113 lanes): right 85.0%, voice not written 8.8%.
+Voices from the bar's start: right 98.1% (4,857 lanes).
+
+**What derails a later voice** (420 lanes free not all exact, switch all exact; counted with voices, so it includes
+voice-only errors): the first departure is in an earlier lane 89%, the lane's own gap 6%, its own notes 5%. Token
+kinds: pitch for pitch 27% (often two voices' notes written in the other order or merged into one chord), a forward
+read as a note 15%, a length 12%, a hidden triplet the model adds to a short bar (`staff:1 -> 3in2`) 8%, a voice
+number 8% (`voice:7 -> voice:6`).
+
+**The other voice's activity**: notes opening a lane after 5-8 of the other lane's onsets are 77% right free and
+76% when told where the lane starts (75 and 116 notes), against 98% after none: few such notes, but the one place
+being told the entry does not help. Middle-of-lane notes do not drop until 5-8 others (72%, 32 notes).
+
+**What it says, so far (clean renders).** Once voice assignment is left out, as the scorer leaves it out, a second
+voice costs a few points per note at equal density and density hurts one-voice staves as much. The multi-voice share
+of cost comes largely from multi-voice bars being denser, plus: late voices whose forward is left out, earlier lanes'
+errors (wrong lengths, gaps read as notes) carrying into later lanes, and tuplet bars. To check: the same on scans and
+tuplet bars (running); and per bar with OMR-NED itself, not per note.
+
+**Correction, same day: the metric is `--voicing`.** The paragraphs above read "a note in the wrong voice is free" as
+the scorer's view; that is the authors' default, which is no longer our metric. Under `--voicing` grouping is charged
+(voice numbers are not), so the probe's *exact* column is the nearer view, apart from voice numbers: voice-number-only
+differences (`voice:7 -> voice:6`, 5% of derailed lanes) count against *exact* but not against the metric. The probe is
+to match lanes the way `--voicing` pairs voices (least cost, numbers ignored) before its split is read as the metric's.
+On *exact*: earlier tokens are 6 points for later voices from the bar's start and 4 for late ones, placing 0.7 and 3.5,
+and a second voice costs 4-11 points per note at equal density (one lane against 2+: 98.6/93.2, 97.3/93.0, 97.3/90.7,
+94.5/88.9, 89.0/81.1, 80.1/69.6).
+
+### 2026-11-25: the voice-entry probe on OLiMPiC scans and the tuplet renders; the same music drawn four ways
+
+**The probe, finished** (`runs/analysis_2026-11-23/voice_entry_probe/dpo_control_fixed_rest.jsonl`, the same rows as the
+tail of `dpo_control_fixed.jsonl`; `tally.py`, `gap_and_departure.py`). Counted with voices (exact = same staff, pitch,
+onset and voice), so these are the probe's own measure, not Voicing's lane ranks.
+
+| % of notes exact | first lane, free | later from bar start: free / switch / entry | later, late: free / switch / entry |
+|---|---|---|---|
+| OLiMPiC dev v2 scans (1,421 crops) | 88.6 | 82.9 / 91.5 / 92.6 | 71.6 / 82.2 / 94.3 |
+| renders, tuplet numbers drawn (278) | 92.7 | 81.4 / 89.3 / 90.5 | 79.1 / 87.1 / 93.3 |
+| renders, tuplet numbers hidden (271) | 92.8 | 78.5 / 89.6 / 91.0 | 72.7 / 83.4 / 88.4 |
+
+- On scans a late voice loses the most to *where it comes in*: told the entry, its notes go from 82.2% (switch) to 94.3%.
+  A late voice's first note is placed right 79.9% of the time (761 lanes), against 96.7% for voices from the bar's start; the
+  wrong ones are early by half a beat or a beat (49%) or put at the bar's start (8.1%). Common spelling: `backup quarter rest
+  voice:6 eighth staff:2 rest 32nd` read `backup quarter` (a hidden rest's gap left out).
+- Derailed later voices (free not all exact, switch all exact; 422 on scans): the first departure is in an *earlier* lane 86%
+  (renders 85-87%): a later voice is mostly lost to errors made before it starts.
+- One lane against two, bars without a tuplet, scans: 2+ lanes lose 3-12 points against one lane at the same density
+  up to 16 notes; above that the one-lane bars are as bad (17-24 notes: 68.5% one lane, 77.2% 2+ lanes).
+
+**The same music drawn four ways** (`runs/analysis_2026-11-25/arc_pairs/voice_bars.py`; OLiMPiC dev systems read by dpo_control
+as Verovio renders, MuseScore renders, MuseScore degraded and real scans; a bar right when every note has its staff, pitch and
+onset, and its voice by rank on the staff as Voicing ranks them; bars where every reading's bar count agrees; intervals over songs):
+
+| | multi-voice bars (2,004), notes right | in their voices | one-voice bars (3,223), right |
+|---|---|---|---|
+| Verovio | 72.5% | 68.2% [62.8, 73.6] | |
+| MuseScore | 74.5% | 68.7% [63.0, 74.2] | 87.9% [83.5, 91.8] |
+| MuseScore, degraded | 74.2% | 68.4% [62.6, 74.0] | |
+| real scan | 67.6% | 62.2% [56.7, 67.4] | 84.3% [79.9, 88.1] |
+
+**Multi-voice is mostly the music, not the print**: on clean renders 31% of multi-voice bars are wrong in their voices against
+12% of one-voice bars; the scan adds 6.5 points to the first and 3.5 to the second. Engraver and synthetic degradation add
+nothing (as for arcs). So the multi-voice root causes stay those found on clean renders: density, where a late voice comes in,
+and errors in earlier lanes that carry into later ones. The print's own share (6.5 points) is not taken apart yet.
+
+**The print's share taken apart** (`voice_scan_gap.py`): bars right in their voices on the MuseScore twin and wrong on the scan,
+by the first kind of error that applies. Multi-voice bars (2,011): 248 (12.3 points); pitch wrong at a right onset 46%, a note at a
+wrong onset 25%, notes missing 13%, added 7%, **notes right but in the wrong voice 6% (0.7 points)**. One-voice bars (3,223): 259
+(8.0 points), the same mix (47 / 36 / 11 / 6%, voice 1%). The scan's extra cost on multi-voice bars is the same pitch and timing
+reading the scan costs everywhere, on bars that hold more notes; it is not voice structure. Voice structure fails on the music,
+clean or scanned.
+
+### 2026-11-25 (night): which music, and why: unprinted gaps
+
+`runs/analysis_2026-11-25/arc_pairs/voice_bars.py`, `voice_gap/decompose.py`; dpo_control greedy; a multi-voice bar right when every
+note has its staff, pitch, onset and voice by rank.
+
+**Same renderer, different music**: our two-voice test renders (PDMX music, Verovio) 85.7% [80.6, 90.3] of multi-voice bars right (chord
+set 83.3%), OLiMPiC music in Verovio 68.2%: the music costs 17.5 points, against the real print's 6.5. Not density (median 9 notes on the
+busiest staff in both; 17% and 23% at 13+).
+
+**The probe's situations do not explain it** (notes on multi-voice staves, renders against OLiMPiC scans): OLiMPiC's mix of first and later
+lanes, late entries, density, tuplets and lane counts at the renders' rates gives 90.6%, the renders' own 90.5%: the gap is within each
+situation (late voices 89.2% to 71.1%, from the bar's start 89.7 to 81.3, first lanes 93.4 to 87.1), mostly notes at a wrong onset
+(misplaced 3.9% to 9.3%).
+
+**Unprinted gaps** (a bar where a voice's gap is a hidden rest or a forward, against bars whose rests are all printed):
+
+| | gap unprinted: share, right | all rests printed: right |
+|---|---|---|
+| our two-voice renders | 11%, 42.4% | 91.1% |
+| OLiMPiC, Verovio | 32%, 49.7% | 76.4% |
+| OLiMPiC, MuseScore | 32%, 51.2% | 76.3% |
+| OLiMPiC, scan | 32%, 46.7% | 69.4% |
+
+A bar with an unprinted voice gap is right about half the time in every set; OLiMPiC has three times as many. At the renders' rates
+OLiMPiC's mix would read 75.5%: **the share of unprinted gaps explains about 10 of the 17.5 points the music costs**; bars with every rest
+printed lose another 15 points (91 to 76) for reasons not yet named. This fits the probe: a late voice's entry misplaced, its
+common spelling a hidden rest's gap left out. Next: what in the all-printed OLiMPiC bars differs, and a set of training bars with
+unprinted gaps (the dropped-inner-voice and late-entry kinds) against a control.
+
+### 2026-11-26 (night): the all-printed bars, and beam search on derailment
+
+`runs/analysis_2026-11-25/arc_pairs/printed_bars.py`, `derail_beam.py`; dpo_control, Verovio renders of OLiMPiC's music against our two-voice renders.
+
+**Textures do not explain the all-printed gap** (91.1% right on our renders, 76.4% on OLiMPiC's music): OLiMPiC is about 15 points worse in every
+feature group (chords in a voice, dots, ties, accidentals, clef changes, density, sixteenths), and at our renders' rates OLiMPiC's mix of six features
+would read 93.8%, against its own 78.5%. **What the failing bars are** (by the first that applies; points of all all-printed multi-voice bars):
+
+| | our renders (1,118 bars) | OLiMPiC music (1,389) |
+|---|---|---|
+| wrong | 8.9% | 23.6% |
+| the reader adds tuplets the label does not have | 1.7 | **7.6** |
+| notes right, voices in another order | 2.5 | 2.6 |
+| notes right, grouped differently | 1.0 | 1.0 |
+| the label has tuplets the reader drops | 0.2 | 0.7 |
+| other (pitch, onset) | 3.6 | 11.4 |
+
+- **Invented tuplets: about 6 of the 15 points.** dpo_control (tuned on hidden-number tuplets) reads plain groups in OLiMPiC's music as hidden
+  triplets (one looked at: six plain eighths in 3/4 written 3in2). A cost of the hidden-tuplet tuning on music it was not tuned for, to weigh on the dev sets.
+- Voice order is not an OLiMPiC label quirk: the same 2.5 points on our renders.
+- About 8 points (pitch and onset) are not yet taken apart.
+
+**Beam 4 and derailment** (500 paired scans, Voicing ranks): of the multi-voice bars greedy gets wrong in the first voice and a later one (129), beam 4
+gets 5 right; where only a later voice is wrong, 15 of 58; only the first, 8 of 30; it breaks 11 of the 399 greedy gets right. **Derailment persists
+past beam search**: the first voice has to be read right, search does not undo it.
+
+**Hidden voice gaps in training: no gain** (`runs/analysis_2026-11-25/hidden_gaps/`). PDMX systems whose later voices' rests are hidden with probability
+0.6 (2,739 of 11,327 systems hold one) against the same systems with every rest printed; long fine-tunes of dpo_control (8,000 steps at 1.5e-4, with the
+OLiMPiC written v2 training set). Multi-voice bars right in their voices, hidden against printed, paired over songs:
+
+| | gap unprinted | all printed |
+|---|---|---|
+| OLiMPiC, Verovio | 56.0 to 56.6%, +0.6 [-2.1, +3.2] | 80.9 to 82.8%, +1.9 [-0.4, +5.1] |
+| OLiMPiC, scans | 52.4 to 53.9%, +1.5 [-0.9, +3.8] | 74.1 to 74.6%, +0.5 [-1.3, +2.2] |
+
+One-voice bars on scans 86.0 to 86.7%. Against dpo_control both arms gain about 6 points on both kinds of bar: the fine-tune itself, not the hidden
+rests. **More examples of unprinted gaps do not teach the reader to place voices across them**; the cause named on 2026-11-25 stands, the data fix does
+not. Its seed-1 runs were dropped (nothing to confirm); the dev-set reads of both arms go on.
+
+**The rest of the all-printed gap is timing, around rests and voice switches** (same bars, tuplets alike in label and reading): pitch or onset errors are
+11.4 points on OLiMPiC's music against 3.6 on our renders; in 65% of OLiMPiC's such bars a note has the right pitch at a wrong onset (pitch
+misreads: a step 8%, a third or more 22%, octaves 1%). Where those timing errors start (the first token that differs; 102 bars): a note written as a rest
+24%, the label's backup read as a note (the voice runs on past its switch) 20%, a printed rest dropped 12%, a length 7%. On our renders a length
+leads (5 of 20). So even with every rest printed, OLiMPiC's music trips the reader on **where a voice is silent and where it hands over**: the same family
+as the unprinted gaps (2026-11-25), which a hidden-rest data set did not fix. Taken together, for multi-voice bars on OLiMPiC's music against ours:
+unprinted gaps about 10 of the 17.5 points; in the printed bars, tuplets the reader invents about 6 of 15 and rests and voice switches about 7.
+Not yet known: why OLiMPiC's rests and switches are harder (its art-song textures, MuseScore's voice conventions such as a lower-staff voice on
+the upper staff, `voice:5 staff:1`, seen once in the examples).
+
+**Hidden gaps on the dev sets** (greedy readings of both arms, Voicing; `hidden_gaps/dev_*.edits.jsonl`): Polish -0.240 [-0.543, +0.062], Spec 5 -0.122
+[-0.431, +0.186], pooled -0.163 [-0.393, +0.065]. Not adopted (the interval reaches zero), in line with OLiMPiC. Spec 5's voice edits move (voices added
+-165, notes dropped -171, notes added +174): voices change but do not get better on balance.
+
+**The invented tuplets come from the hidden-tuplet tuning** (`arc_pairs/invented_tuplets.py`; l_system_100k, the model before it, read on the same Verovio
+renders of OLiMPiC's music): all-printed bars in which the reader writes more tuplet ratios than the label, multi-voice / one-voice: dpo_control
+7.7 / 8.6%, l_system 0.3 / 1.6% (on our own two-voice renders dpo_control 1.7 / 1.5%). Bars wrong: dpo_control 23.6 / 10.8%, l_system 17.7 / 4.8%;
+all multi-voice bars right in their voices 67.9% against 73.6% [68.2, 78.9]. **dpo_control's tuning on hidden-number tuplets makes it read plain
+groups as hidden triplets in music like OLiMPiC's art songs**: about 6 points of multi-voice bars and as many of one-voice bars, on both kinds alike, so a
+tuplet cost, not a voice cost. It was chosen for what it gains on Polish and Spec 5 (hidden tuplets); the trade is music-dependent. What to weigh:
+how often such music is in what the reader will meet, and whether a reader can keep the hidden-tuplet gain without the false triplets (the best
+recipe already refers dpo_control's reading against the l_system readers, which may hide part of this cost on the dev sets).
+
+**On scans too** (the same comparison, OLiMPiC scans): tuplets added in all-printed bars, multi-voice / one-voice, dpo_control 6.8 / 8.1%, l_system 0.7 / 1.3%;
+multi-voice bars right in their voices 62.3% against 67.3% [61.9, 72.2]. The hidden-tuplet tuning's cost holds on real print.
+
+### 2026-11-26 (night): assembly by search, from perfect symbols (the user's test bed)
+
+`runs/analysis_2026-11-26/assembly/` (`drawn.py`, `render_x.py`, `assemble.py`). OLiMPiC dev's 1,413 systems drawn by Verovio as training crops are;
+the assembler is given only what is drawn: each chord's and rest's x (Verovio's layout, `seq.note_x.head_x`), pitches, drawn length (type, dots, a
+tuplet's ratio only where its number is printed), stem, beam group, rest height; no voices, no onsets, nothing undrawn (hidden rests, forwards). Truth:
+voices and onsets from the same MusicXML; scored as Voicing ranks them (each staff's voices by order; ours upper first).
+
+Rules (first version, no learning): **times first, then voices.** Events of both staves grouped into columns by x; a column's time is where the earliest
+event still sounding ends; a staff whose events never share an x is one voice laid end to end; otherwise voices are seated in time order (an event takes a
+voice that has ended by its onset, preferring its beam group, then its stem). Where two neighbouring columns are within 0.02 of the width (one moment
+possibly drawn apart), both groupings are tried and the one whose voices fit the bar best is kept.
+
+| bars (with every drawn head placed; 671 bars with a drawn head unplaced left out) | right in their voices | right, any voice |
+|---|---|---|
+| one-voice, no hidden tuplet (2,965) | **100.0%** | 100.0% |
+| multi-voice, no hidden tuplet (1,587) | **70.1%** | 81.6% |
+| with a hidden tuplet (154) | 0% (not tried yet) | |
+
+For reference, the end-to-end reader on the same renders: 67.9% of multi-voice bars right in their voices (all bars, tuplets included).
+
+What the first versions showed:
+- A stem says nothing about the voice of a one-voice staff (a voice turns its stems with the pitch): splitting by stem first cost one-voice bars 28 points.
+- Given columns grouped right, the time rule is right in 98.8% of multi-voice bars; the drawn lengths are always the true ones. **The bottleneck is
+  which notes stand together**: 19% of multi-voice bars have a same-moment pair drawn apart (an accidental pushing a head, a rest beside a long note;
+  4.3% of same-onset pairs lie more than 0.003 of the width apart, while different-onset pairs almost never come that close), and no single tolerance
+  separates them. Taking x from the notehead glyph rather than the first glyph changed nothing: the offsets are Verovio's layout.
+- Unprinted gaps: 50% right (412 bars) against 75% for all-printed bars (1,175).
+
+Next for the test bed: x as soft evidence weighed against durations (a joint search over grouping and voices, not a tolerance); hidden-rest hypotheses
+where a voice enters late; tuplet hypotheses where a voice overfills; the 671 unplaced bars (a head Verovio drew that `head_x` did not match).
+
+**A learned grouping model** (the user's direction, 2026-11-26: context and attention for which notes sound together; `assembly/grouping_data.py`,
+`grouping_model.py`, `assemble_model3.py`). A transformer encoder (4 layers, width 128) over all drawn events of a bar, both staves (x, gaps to the
+neighbours, staff, rest, drawn length, dots, printed tuplet, chord size, pitch range, accidentals, stem, beam, bar length); heads: for every pair
+P(same moment) and P(same voice), for every event its onset (classes of 1/24 quarter). Trained on OLiMPiC's training systems drawn by Verovio (15,014
+systems, 52,077 bars, songs disjoint from dev; 16 epochs, a few minutes on the local GPU).
+
+Grouping alone (dev, bars whose grouping is exact): x within 0.003 of the width 90.8% (multi-voice 80.9%); the model **98.5% (multi-voice 96.9%)**.
+Through the assembler (columns from the model; times from the rule where every staff is one voice not overfilling the bar and the model sees one voice,
+else from the onset head; voices by seating guided by P(same voice)):
+
+| dev bars | rules only (night's first version) | with the model | the reader, same renders |
+|---|---|---|---|
+| one-voice, no hidden tuplet (2,964) | 100.0% | 98.8% | |
+| **multi-voice, no hidden tuplet (1,587)** | 70.1% (any voice 81.6%) | **79.4% (any voice 91.4%)** | 67.9% (all bars) |
+| one-voice / multi-voice with a hidden tuplet (114 / 40) | 0% | 34.2% / 37.5% | |
+
+Of the multi-voice bars still wrong (seating version of the same day): times 8.4%, notes grouped into other voices 8.8%, voices right but in another order
+than MuseScore's numbering 5.4% (a convention the scorer charges). From perfect symbols, the assembly already beats the end-to-end reader on multi-voice
+bars by about 11 points. Next tonight: a larger model trained longer with jittered positions; noise on the symbols (how good a detector must be);
+another engraver's layout (MuseScore's, from the same files).
+
+**The grouping model, larger and trained on jittered positions** (`grouper3.pt`: 6 layers, width 192, 30 epochs; each bar's positions moved by
+noise of 0, 0.0005, 0.001 or 0.002 of the width in training): grouping exact in 99.1% of dev bars (multi-voice 98.0%). Through the assembler, voices
+ordered by first onset (MuseScore's numbering: of the multi-voice bars wrong only in voice order, ordering by first onset matches 77 of 95, by height 2):
+
+| dev bars | rules only | first model | **larger, jittered** | the reader |
+|---|---|---|---|---|
+| multi-voice, no hidden tuplet (1,587) | 70.1% (81.6%) | 79.4% (91.4%) | **84.0% (any voice 95.3%)** | 67.9% |
+| one-voice, no hidden tuplet (2,964) | 100% | 98.8% | **99.0%** | |
+| with a hidden tuplet, multi / one-voice (40 / 114) | 0% | 37.5 / 34.2% | **50.0 / 48.2%** | |
+
+Multi-voice bars still wrong (before the order rule): voices grouped otherwise 6.2%, times 4.7%, order 6.0%.
+
+**Noise on the symbols** (`noise.py`; dev no-hidden-tuplet bars; multi-voice right in their voices, any voice in brackets; one-voice):
+
+| noise | first model | larger, jittered |
+|---|---|---|
+| none | 79.4 (91.4) / 98.8 | 83.1 (95.3) / 99.0 |
+| x moved, sd 0.0005 / 0.001 / 0.002 / 0.004 of the width | 74.4 / 74.7 / 73.4 / 64.0 | 78.0 / 78.3 / 77.7 / 73.0 |
+| 1% / 3% of symbols dropped | 72.8 / 58.7 | 76.1 / 61.6 (one-voice 90.6 / 75.9) |
+| 5% of stems flipped | 71.0 (90.7) | 77.6 (94.8) |
+| x 0.001 + 1% dropped + 5% stems | 57.5 (80.1) | 63.5 (84.9) / 89.6 |
+
+(A dropped symbol always costs its bar, its note then missing: those rows measure how many symbols a detector may miss.) What a detector must
+deliver for the assembly to keep its lead over the reader: positions within about 0.2% of the system's width, under about 1% of symbols missed.
+
+**Another engraver** (`musescore_x.py`: MuseScore's layout of the same files, notes only, so bars without rests): the Verovio-trained first model
+groups MuseScore's layout as well as Verovio's (multi-voice bars grouped exactly 97.9% against 97.3%; one-voice 99.7 / 99.8%); full assembly lower
+(72.7% against 79.3% of multi-voice bars), so the voice and time heads carry more of Verovio's layout than the grouping does.
+
+**Two more checks** (same night). *Seating by search* over the model's pairwise voice probabilities (`assemble_model3.py --search`: a seating costs
+-log P for pairs seated together and -log(1-P) for pairs apart, beam 16) does no better than the greedy seating (multi-voice 83.7% against 84.0%): the
+voice errors are in the model's probabilities, not in how they are used. *Engravers on the same bars* (`engravers.py`; 709 multi-voice and 1,668
+one-voice dev bars without rests, which both layouts place): the larger jittered model, trained on Verovio only, reads Verovio's layout 83.4% (any
+voice 95.2%) / 99.4% and MuseScore's 81.0% (94.9%) / 99.2%: training on jittered positions made it nearly engraver-independent.
+Running: the same model trained on two Verovio renderings of every training system (different random engraving options; `grouper4.pt`).
+
+**The bar's rules in a search** (the user's idea: a voice cannot overfill the bar; it may underfill, since unprinted gaps are common). Of the larger model's
+wrong bars, the share that breaks a rule (a voice overfilling, or two of its events overlapping): multi-voice 7.6% of bars (of 16.0% wrong), hidden-tuplet
+bars 27-33%. `assemble_model3.py --checked`: each column's 3 likeliest onsets, the 16 likeliest rising timings, each seated and checked, the likeliest
+that breaks no rule kept: multi-voice 84.0 to **84.4%** (any voice 95.3 to 95.8%), one-voice unchanged (99.0%), hidden-tuplet bars unchanged. Varying the
+seating as well in the search reached 84.7% (96.2%) but cost one-voice bars 0.9 points (98.1%), and its plumbing was not worth keeping: reverted. The
+rules catch the errors they can see, about half; but the timings and seatings the model offers rarely include the right one for those, so the gain is
+under a point. The remaining errors are mostly consistent with the rules (a wrong but legal reading), the model's ranking of alternatives being the
+limit. Hidden tuplets need ratio hypotheses (not tried).
+
+**Two renderings of every training system** (`grouper4.pt`: the same model, 20 epochs on 104,154 bars: each training system drawn twice with different
+random engraving options; jittered positions). Grouping exact 99.3% of dev bars (multi-voice 98.5%). Through the assembler (no checked search):
+multi-voice, no hidden tuplet **84.9% (any voice 96.7%)**; one-voice 99.2%; hidden-tuplet bars multi / one 50.0 / 49.1%. Engravers on the same bars:
+Verovio 83.9% (96.3%), **MuseScore 82.2% (96.1%)**. Noise: positions moved by 0.001 of the width 78.1% (94.2%), by 0.004 73.4% (86.5%); 5% of stems
+flipped 79.5% (96.2%). The second rendering adds about a point everywhere and closes most of the gap between engravers (1.7 points from 2.4).
+
+**Where the night leaves the assembly test bed** (OLiMPiC dev, Verovio renders, perfect symbols): one-voice bars 99%, multi-voice bars 85% in their
+voices and 97% in any voice, against the end-to-end reader's 68% on the same renders. What is left: voices grouped otherwise and the order of voices
+(most of the 12 points between any voice and their voices), hidden tuplets (about half right), and a detector to supply the symbols (positions within
+about 0.1-0.2% of the system's width, under 1% of symbols missed, keep most of the lead).
+
+**Beam-group features** (`grouper5.pt`: the same model with three more features per event: its beam group's size, its place in the group, whether the
+group's drawn lengths are all equal; trained the same way): multi-voice, no hidden tuplet **86.1% (any voice 97.5%)**; one-voice **99.9%**; hidden-tuplet
+bars multi / one **52.5 / 53.5%** (from 50.0 / 49.1); engravers on the same bars Verovio 85.0% (97.9%), MuseScore 84.2% (97.5%). Running: a rank head
+(each event's voice's place among its staff's voices as the file numbers them) to order voices, in place of "first to start, then higher".
+
+**A rank head for voice order** (`grouper6.pt`: the beam-group model plus a head giving each event's voice's place among its staff's voices, as the file
+numbers them; voices ordered by the mean expected place of their events). Same model, ordered by the rank head against "first to start, then higher":
+all dev multi-voice, no hidden tuplet 86.3 against 85.4%; with a hidden tuplet 65.0 against 52.5% (one-voice 57.0%); the same bars on Verovio's layout
+89.1 against 85.6%, on MuseScore's 82.5 against 82.7%. The rank head learns the numbering on the layout it was trained on and is neutral on another.
+Against the beam-group model the run itself grouped slightly worse (multi-voice bars grouped exactly 97.5 against 98.4%; any voice 96.8 against 97.5%):
+whether that is the head or the run is being checked with a second seed of the same model.
+
+**The rank-head model's second seed** (`grouper6_s1.pt`, the same data and settings, seed 1): grouping exact 99.5% (multi-voice 98.8%; seed 0 97.5%);
+multi-voice, no hidden tuplet **88.0% (any voice 98.2%)** (seed 0 86.3%, 96.8%); hidden-tuplet bars multi / one 62.5 / 53.5% (seed 0 65.0 / 57.0%);
+one-voice 99.8%; same bars Verovio 90.1%, MuseScore 83.4% (seed 0 89.1 / 82.5%). Seeds differ by about 1.5 points on multi-voice bars, so the
+differences between tonight's model variants (about a point each) are within run-to-run spread; the rank head's own effect, measured within one model
+(above), stands. Best tonight: multi-voice 86-88%, one-voice 99.8%, hidden-tuplet bars 53-65%; the end-to-end reader 67.9% on the same renders.
+
+**Hidden-tuplet bars, the time rule's mistake** (`grouper6_s1.pt`). Of the hidden-tuplet bars still wrong: 21% used the time rule where it does not
+hold (a voice whose hidden triplets do not overfill the bar looks like plain notes laid end to end), 21% had a later onset wrong in the model's own
+timing (the early triplet notes exact, one later note a beat off), the rest nearly all right. The rule is now used only where the model finds its
+timing about as likely as the model's own best (`rule_agrees`, within 8 of summed log-probability; margins 1 to 8 alike): one-voice hidden-tuplet
+bars **53.5 to 63.2%**, plain one-voice 99.7 to 99.6% (3 bars), multi-voice unchanged (88.0%; hidden-tuplet 62.5%).
+
+**Timings explained by durations** (`explained_timing`, default bonus 6): a beam over rising timings (each column's 3 likeliest onsets) with a bonus for
+every column whose time is where an earlier event ends at its drawn length or two thirds of it (an unprinted triplet). With `grouper6_s1.pt`, bonus 0 /
+1 / 3 / 6: multi-voice, no hidden tuplet 88.0 / 88.2 / 88.3 / **88.3%** (any voice 98.2 to 98.6%); hidden-tuplet multi 62.5 to **65.0%**, one-voice 63.2
+to **66.7%**; plain one-voice 99.6 to **99.8%**. Small gains everywhere, none lost.
+
+**Where the assembly test bed stands at the end of the night** (dev, Verovio renders of OLiMPiC's music, perfect symbols; `assemble_model3.py`
+with `grouper6_s1.pt`): one-voice bars 99.8%; multi-voice bars **88.3% in their voices (98.6% any voice)**; bars with a hidden tuplet 65-67%. The
+end-to-end reader on the same renders: 67.9% of multi-voice bars.
+
+**MuseScore's layout in training too** (`grouper7.pt`: the rank-head model, seed 1, trained on the two Verovio renderings plus OLiMPiC's training files
+in MuseScore's own layout, bars without rests, since MuseScore gives rests no position). Against `grouper6_s1.pt` (Verovio only, same seed), on the
+same 709 multi-voice dev bars: **MuseScore's layout 90.0% against 84.3%** (any voice 99.3 against 98.9%), Verovio's 90.7 against 90.6%. On all dev
+(Verovio): multi-voice 88.1% (any voice 98.5%), hidden-tuplet bars multi / one **67.5 / 74.6%** (from 65.0 / 66.7), one-voice 99.8%. A second engraver
+in training closes the engraver gap without cost to the first: the more layouts it learns, the less it depends on one.
+
+**Hidden-tuplet bars repeated in training** (`grouper8.pt`: `grouper7.pt`'s set-up with the 3,069 training bars that hold a hidden tuplet four times
+each): hidden-tuplet bars multi / one-voice 72.5 / 70.2% (`grouper7` 67.5 / 74.6%: 40 and 114 bars, so a few bars either way); multi-voice, no hidden
+tuplet 88.2% (88.1%); one-voice 99.7% (99.8%); engravers on the same bars 90.4 / 90.4% (90.7 / 90.0%). No clear change: within the spread between seeds
+and the few hidden-tuplet bars dev holds. Not adopted; `grouper7.pt` stays the best.
+
+**Other music: spec 4's two-voice renders** (unseen PDMX scores; `assembly/pdmx_test.py`: labels turned into MusicXML by the page assembly's own
+delinearizer, drawn by Verovio for positions; 1,437 systems). `grouper7.pt` was trained on OLiMPiC's music only. Multi-voice bars, no hidden tuplet (2,824):
+rules only 60.0% in their voices (any voice 85.9%); **the assembler 80.0% (any voice 95.6%)**; the end-to-end reader on these renders (2026-11-25,
+counted the same way though over its own bars) 85.7% (90.9%). One-voice bars: rules 99.9%, the assembler 98.4%. Of the assembler's multi-voice bars:
+times or notes wrong 4.4%, voices grouped otherwise 8.6%, voices right in another order 7.0%. **It reads time better than the reader on music it has
+not seen (95.6 against 90.9% any voice), and voices worse**: part ordering (PDMX labels number voices by their own convention, which the model
+did not learn), part grouping. Training on PDMX music too (renders with positions are cheap to make) is the obvious next step.
+
+**PDMX music in training too** (`grouper9.pt`: `grouper7.pt`'s data plus 15,000 PDMX training systems, 52,872 bars, delinearized and drawn by Verovio with
+positions; `pdmx_render_many.py`; seed 1). The PDMX two-voice test (unseen scores): multi-voice **89.2% in their voices (any voice 97.9%)**, from 80.0%
+(95.6%), against the end-to-end reader's 85.7% (90.9%); one-voice 99.6% (98.4%). OLiMPiC dev, no cost: multi-voice **89.2% (98.6%)** (88.1%), hidden-tuplet
+bars multi / one 82.5 / 67.5% (67.5 / 74.6%: 40 and 114 bars), one-voice 99.9%; engravers on the same bars Verovio 90.4%, MuseScore 89.6%.
+
+**The night's result** (perfect symbols): one assembler, trained on OLiMPiC and PDMX music and two engravers' layouts, gets **89% of multi-voice bars
+right in their voices on both kinds of music** (OLiMPiC 89.2%, PDMX 89.2%), 98-99% right in any voice, and 99.6-99.9% of one-voice bars. The end-to-end
+reader on the same renders: 67.9% (OLiMPiC), 85.7% (PDMX). Best model `grouper9.pt` with `assemble_model3.py` (defaults: the time rule only where the
+model agrees, timings explained by durations, voices seated by the model's voice odds and ordered by its rank head).
+
+**Hidden triplets as a rule: why it fails** (2026-11-26, `assembly/tuplet_hypothesis.py`). On dev's 171 hidden-tuplet bars the beams are clean: 760 of
+773 beam groups holding hidden-triplet notes are wholly triplet notes of one length (430 of 3, 169 of 2, 133 of 6). Rule "where a voice overfills,
+read the fewest beam groups of 3/6/2 equal notes as triplets", on the true voices: 86 of 244 voices right (48 of 171 bars). The rest: 88 voices do
+not overfill as drawn, because the same voice also has an unprinted gap (its true length is short of the bar), so the two hidden things cancel;
+66 have a rest inside the triplet (beamed pair plus a rest; the rule only took beamed notes). Nor is the beam pattern alone certain: in OLiMPiC's
+training files in x/4 and x/2 meters, of beam groups of 3 equal notes 806 are hidden triplets and 553 plain (off-beat eighths, sixteenths after a
+rest); of groups of 6, 80 and 188. A triplet is decided by where the group sits against the beat, which is the timing being solved for: hypotheses
+scored by the model (as `explained_timing` does with its two-thirds ends), not a rule.
+
+**One-voice hidden-tuplet failures, root causes** (`grouper9.pt`, `assembly/one_voice_tuplets.py`; 114 dev bars, 77 right, 37 wrong). **A test-bed
+bug first:** OLiMPiC's system files carry no time signature after a piece's first system (1,248 of dev's 1,413 systems) and `drawn.py` then assumes
+4/4; in 3,281 of the 4,752 bars of those systems the music does not fill a 4/4 bar. The truth scored against is unaffected; the bar length the
+assembler is given (the time rule, the overfill trigger, the model's bar-length feature) is wrong in most of dev, and in training too. The 37:
+- 22: the bar length given is wrong (songs in 2/4 and others told 4/4; e.g. 6801790, 12 of 12 bars wrong);
+- 14: a whole bar of continuous triplet eighths on both staves (12 notes in beamed threes, one song, 6474359), read as plain eighths running to
+  5 1/2 beats in a 4-beat bar. The bug makes this unlearnable: in OLiMPiC's training files, a staff of beamed threes that overfills a supposed
+  4-beat bar is hidden triplets 371 times and plain (a 12/8 or 6/4 bar given 4/4) 344 times;
+- 1: a model slip (a quarter after nine triplets placed at 10/3 instead of 3; the truth in its top 3).
+The rule check of the evening (`tuplet_hypothesis.py`: "88 voices do not overfill because of an unprinted gap") used the same bar lengths and
+is suspect for the same reason. Fix: carry the time signature from the song's earlier systems (a reader of the page sees it at the piece's
+start), rebuild training and dev features, retrain, and rerun every test-bed number.
+
+**The meter fix** (2026-11-26 morning). `drawn.py` now starts each system in the meter in force (`meter_at_start`): OLiMPiC systems take the
+last time signature of the song's earlier systems; PDMX systems a `<stem>.meter` file written by `pdmx_meters.py` (the first bar's time signature,
+else what the bars before the first one add up to; not `seq.meter.bar_of`, which takes the first time signature anywhere in the label). Bars whose
+music fills the bar: OLiMPiC dev 98.6% (from 38%), PDMX test 98.7% (from 72%), PDMX train 98.0% (from 74%); the rest are pickups, bars split at
+repeats, MuseScore's rounding of tuplet durations (17 bars short by 1/160 of a beat) and irregular bars. Systems still given 4/4: 15 of dev's 1,413
+(printed in every report). **Every test-bed number above this entry was measured with wrong bar lengths in most of dev and of training.**
+- Rules only, right bar lengths: multi-voice 73.5% (from 70.1%), one-voice 100%.
+- `grouper9.pt` (trained on wrong lengths) given right ones: no change (one-voice hidden-tuplet bars 67.5%): it had learned to ignore the length.
+- **`grouper10.pt`** (features rebuilt with right meters, `rebuild_meters.sh`, else as grouper9): OLiMPiC multi-voice 89.5% (any voice 99.2%),
+  hidden-tuplet bars multi / one **87.5 / 87.7%** (from 82.5 / 67.5%), one-voice 99.8%; PDMX multi-voice 89.1% (98.1%); same 709 bars Verovio 91.8%,
+  MuseScore 89.7%. Grouping exact 99.7% of bars (multi-voice 99.3%).
+
+**Counting, done right.** The earlier bar check (`--checked`, `breaks_a_rule`, since removed) measured notes at their drawn length, so hidden triplets (drawn
+eighths a third of a beat apart) looked like overlaps: the right answers were rejected (no gain, again, with right lengths). A check that a voice
+tiles the bar (each moment lasts its drawn length or two thirds of it, the last ending at the bar line; `--tiled`) gained 2 bars only: in all 12
+one-voice hidden-tuplet failures left, the truth tiles and the columns are right, but at some moment the true onset is not among the model's
+3 likeliest, so the search never offers it. **`counted_timing`** (now the default; `--no-counted` turns it off): where the model sees every staff
+as one voice, code builds the times by counting (a column starts where its staves' previous moments end; each moment lasts its drawn length or two
+thirds of it; every staff must end at the bar line) and the onset head only ranks the timings that count out; none count out (an unprinted gap,
+another tuplet) and the model's own times stand. With `grouper10.pt`: **one-voice hidden-tuplet bars 114 of 114 (100%)**, from 87.7%; plain
+one-voice 99.9%; multi-voice 89.4% and hidden-tuplet multi-voice 87.5% (unchanged; it applies to one-voice staves only); PDMX unchanged (89.1%);
+engravers 91.7 / 89.7%. The model proposes, code counts.
+
+**One-voice pickups and irregular bars** (`grouper10.pt`, counted timings). Of 66 one-voice bars whose music does not fill the bar (OLiMPiC dev
+49, PDMX test 17), 57 were already right: counting finds no timing, and the model's own times place pickups correctly. The 9 wrong: 6 have
+staves ending at different times (OLiMPiC 6218728, a cadenza-like bar, 12 against 8 beats; 5 PDMX bars with one staff overfull, 4 1/4 to 5
+beats against 4: errors in the scores); OLiMPiC 6218737, a 6 1/2-beat cadenza with an unprinted gap in the left hand; PDMX 006425 s3, where
+`pdmx_meters.py`'s estimate took a 1 1/2-beat first-bar fragment for the meter (the true timing was among the candidates; given 1 1/2 beats, the
+model preferred triplets). Accepting counted timings whose staves end together, short of the bar or past it, recovered none: reverted.
+
+**A simulated probabilistic detector, durations only** (`assembly/detector_sim.py`, `grouper10.pt`, OLiMPiC dev). Each drawn note or rest is
+read with a calibrated confidence (Beta, mean 1 - rate; right with that probability); the alternative is a plausible confusion (half, double, a dot
+added or lost). Locked-in: the top choice is fact. Lattice (`--lattice`): the counting search branches over both readings, adding the detector's
+log-probability to the model's. Counting now runs before the time rule (the rule accepted underfilling misreads before the lattice was asked;
+clean results unchanged). One-voice bars, no hidden tuplet (clean 99.9%):
+
+| durations misread | locked-in | lattice, rule first | **lattice, counting first** | share of the loss recovered |
+|---|---|---|---|---|
+| 2% | 95.5% | 97.1% | **98.4%** | 66% |
+| 5% | 89.9% | 94.0% | **96.4%** | 65% |
+| 10% | 81.4% | 88.5% | **91.8%** | 56% |
+
+One-voice hidden-tuplet bars: 89.5 to 87.7% at 2%, 78.1 to 77.2% at 5%, 65.8 to 76.3% at 10% (a misread length and an unprinted triplet can
+explain the same bar). Multi-voice bars unchanged at every rate: counting does not reach multi-voice staves yet. Not yet tried: the model given
+the detector's confidences as features and trained on noisy symbols; misses, spurious symbols, pitch.
+
+**The simulated detector's existence noise** (`detector_sim.with_existence_noise`, `grouper10.pt`, OLiMPiC dev). A share `rate` of true symbols
+is faint (P(exists) uniform in 0.1-0.9), and as many spurious single notes or rests (a common length, in a gap between two drawn neighbours) are
+added with P(exists) in the same range. Locked-in: the detector's threshold (0.5) decides. Lattice: in counting, each doubtful event (below 0.95)
+is there or not, scored log p or log(1 - p), up to 3 branching per moment; whether a staff is one voice is judged on the confident events only (a
+spurious event made the model see two voices in 96 of the 140 bars the first version lost at 2%); where counting cannot run, the bar is read
+again without the events below 0.5 (the first version let the model see them, and multi-voice bars fell below locked-in). Clean unchanged.
+
+| faint + spurious | one-voice, locked-in | **one-voice, lattice** | loss recovered | one-voice hidden-tuplet, locked / lattice | multi-voice, locked / lattice |
+|---|---|---|---|---|---|
+| 2% | 86.4% | **97.5%** | 82% | 75.4 / **91.2%** | 74.0 / 74.0% |
+| 5% | 71.2% | **95.1%** | 86% | 50.9 / **86.8%** | 57.5 / 57.7% |
+| 10% | 53.9% | **89.6%** | 78% | 25.4 / **76.3%** | 38.2 / 38.4% |
+
+Existence errors cost far more than misread durations (2% of symbols faint or spurious: one-voice 86.4% locked-in, against 95.5% for 2% of
+durations misread), and counting with keep-or-drop recovers most of it in one-voice staves. Multi-voice staves get nothing yet: counting per
+voice after seating is the next step for them, and the detector's P(exists) as a model feature (trained on noisy symbols) the one after.
+
+**Counting in each voice** (`counting_lanes`, now the default; `--no-count-voices` turns it off). Where a staff holds more than one voice,
+counting runs over voices (the model's same-voice groups among the confident events; a doubtful event joins the group it most likely shares
+a voice with): each voice's moments must tile the bar, and a column shared by voices starts where all of their previous moments end. Clean:
+OLiMPiC multi-voice 89.4% (unchanged), PDMX 89.2% (89.1%). It now covers 1,022 of 1,627 multi-voice dev bars: where every voice fills the bar,
+954 of 986 right (96.8%); the 605 it cannot count are nearly all bars where a voice has an unprinted gap (483 of 592 right, 81.6%, on the
+model's own times). Under the simulated detector: existence noise 5%, multi-voice **57.7 to 73.0%** (hidden-tuplet multi-voice 45 to 80%);
+duration noise 5%, 82.4 to 82.9%. **Gaps allowed in counting** (`--gap-penalty`: a voice's moment may start after its previous one ends, or a
+voice end early, at a fixed cost per gap; the column may then also start at the onset head's 3 likeliest times): penalties 2, 5, 10 leave
+multi-voice at 89.4% and cost one-voice hidden-tuplet bars (100% to 89.5-96.5%: gapped readings crowd triplet ones out of the beam). Off.
+
+**The grouping model trained on noisy symbols** (`grouper11.pt`: grouper10's data with the simulated detector applied per bar at 0, 2, 5 or 10%
+existence and duration noise, `grouping_data.py --noise`; P(exists) as a 22nd input feature, `FEATURES` now only grows at its end and
+`load_grouper` reads a checkpoint's own width; spurious events get no targets; seed 1, else as grouper10). Both with the lattice and the
+current defaults (counting in each voice), OLiMPiC dev, bars without a hidden tuplet, in their voices:
+
+| | one-voice, grouper10 | **one-voice, grouper11** | multi-voice, grouper10 | **multi-voice, grouper11** |
+|---|---|---|---|---|
+| clean | 99.9% | 99.8% | 89.4% | 89.0% |
+| existence noise 2% | 97.5% | **99.7%** | 82.1% | 82.4% |
+| existence noise 5% | 95.1% | **99.6%** | 73.0% | 75.6% |
+| existence noise 10% | 89.6% | **98.9%** | 61.0% | 67.2% |
+| durations misread 5% | 96.4% | **99.5%** | 82.9% | **88.3%** |
+| durations misread 10% | 91.8% | **99.0%** | 76.8% | **86.2%** |
+
+Hidden-tuplet bars, multi / one-voice: clean 87.5 / 100% for both; existence 5% 80.0 / 86.8 to 85.0 / 96.5%; durations 5% 80.0 / 77.2 to 85.0 /
+90.4%; existence 10% 67.5 / 76.3 to 80.0 / 93.0%. PDMX clean 88.9% multi-voice (grouper10 89.2%), one-voice 99.7%. **Caveat: grouper11 is tested
+with the simulator it was trained on**, so these are an upper bound for a real detector, whose mistakes will look different; the clean cost
+(0.4 points multi-voice) is within the seed spread. Multi-voice under existence noise is what remains weak (67% at 10%): a spurious or faint
+event in a staff with voice gaps, where counting cannot run.
+
+**The segmenter pipeline** (from 2026-11-26): the symbol detector, the bridge from detections to the assembler, and their end-to-end results are in SEGMENTER.md; the entries below are the multi-voice ones of that work.
+
+**A leak in the test bed: file order gave away voice order** (found through the detector bridge's oracle check, `detected_bars.py --oracle`:
+the true instances fed through the bridge, one-voice 99.0% against 100%, multi-voice in their voices 61.5% against 96.2% on 30 systems, every
+note and time right). The assembler's events came in file order (voice 1, then voice 2, then staff 2), `features` sorts by x and keeps that
+order among events at one x, and the gap features differ for the first of them: the model read voice order off it, which no image gives.
+With each bar's events shuffled (`assemble_model3.py` now shuffles by default; `--file-order` gives the old numbers), OLiMPiC dev, perfect
+symbols: multi-voice, no hidden tuplet, in their voices **89.4 to 69.9%** (grouper10), **88.7 to 71.6%** (grouper11); any voice unchanged
+(98.3, 98.2%); one-voice 99.7-99.8%; hidden-tuplet bars multi 75.0-77.5%, one-voice 98.2-99.1%. **Every multi-voice "in their voices" number
+above this entry was measured with the leak** (about 20 points); "any voice" and one-voice numbers stand. The honest multi-voice figure,
+about 70-72%, is level with the end-to-end reader's 67.9% on the same renders. ("Any voice", `assemble.plain`, compares each staff's notes
+and times with voices ignored altogether: it never measured voice grouping. A third measure now does: `assemble.unordered`, each staff's
+voices as sets, whatever their order. grouper11, shuffled, voices ordered stems-up-first then higher (`--order-by-stems`; OLiMPiC's first
+voice is the stem-up one in 94% of two-voice staves, the higher in 93%): multi-voice notes and times right 98.2%, **voices right up to order
+84.6%**, in their voices 77.3% (rank head 71.6%); with the leak, 98.7 / 92.6 / 89.0%: file order leaked voice membership too. Timing is
+solved; grouping notes into voices loses about 14 points and ordering them about 7.) Retraining with the leak removed from training as well (`shuffled_train.sh`: grouper11's recipe with each
+bar's events in a seeded random order; `grouper12.pt`).
+
+**grouper12: trained without the leak** (`shuffled_train.sh`: grouper11's recipe, each training bar's events in a seeded random order).
+Scored shuffled (the default now), OLiMPiC dev, multi-voice no hidden tuplet: in their voices **87.0%** (grouper11 71.6%), voices right up
+to order **93.8%**, notes and times 98.7%; hidden-tuplet multi 82.5 / 92.5 / 100%; one-voice 99.8%, one-voice hidden-tuplet 99.1%. PDMX:
+multi-voice 85.7 / 93.9 / 97.9% (grouper11 shuffled 73.0 / 87.4 / 97.7%), one-voice 99.7%. Under the simulated detector (lattice): existence
+5% multi 72.7 / 79.2 / 83.4%, one-voice 99.5%; durations 5% multi 85.5%, one-voice 99.4%, one-voice hidden-tuplet 89.5%. So the leak mostly
+hurt by teaching the models to lean on it: trained without it, the model reads voices from what is drawn, and the honest multi-voice
+figure is about 87% in order, 94% up to order (multi-voice is parked as its own project; single voice first).

@@ -259,6 +259,8 @@ def main() -> None:
     ap.add_argument("--interleaved", action="store_true",
                     help="labels give each bar's voices in time order, lane:K between them (seq.label_form, "
                          "with_interleaving); needs --canonical-gaps")
+    ap.add_argument("--neutral-arcs", action="store_true",
+                    help="an arc closed in the crop starts arc:start; its stop says tie or slur (seq.neutral_arcs)")
     ap.add_argument("--onsets", action="store_true",
                     help="labels give each onset's place in the bar before it, beat:N sub:P/Q (seq.label_form, onsets)")
     ap.add_argument("--clock-weight", type=float, default=1.0,
@@ -345,7 +347,7 @@ def main() -> None:
     if args.staff_samples_only and not args.interline_scale:
         train_items, dev_items = [s for s, _ in train_items], [s for s, _ in dev_items]
     form = LabelForm(voice_counts=args.voice_counts, canonical_gaps=args.canonical_gaps, clock=args.clock,
-                     onsets=args.onsets, interleaved=args.interleaved)
+                     onsets=args.onsets, interleaved=args.interleaved, neutral_arcs=args.neutral_arcs)
     if args.staves:
         dataset = lambda items, train: StaffDataset(items, vocab, train, args.max_tokens, outward=args.staff_outward,
                                                     meter_context=args.meter_context, jitter=args.staff_jitter,

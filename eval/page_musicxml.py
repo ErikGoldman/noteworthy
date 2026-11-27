@@ -16,25 +16,83 @@ from collections import Counter, defaultdict
 MAX_SLUR_NUMBER = 16  # MusicXML's number-level
 
 
+SlurMark = tuple[str, str, ET.Element, ET.Element]  # staff, voice, the <slur>, its <notations>
+
+
 def pair_slurs(part: ET.Element) -> None:
-    """Numbers slurs afresh, each stop closing the latest slur open on its own staff. A stop with
-    nothing open goes: its start is on an earlier page, and alone it would pair with a stranger."""
-    open_slurs = defaultdict(list)
-    free = list(range(1, MAX_SLUR_NUMBER + 1))
-    for note in part.iter("note"):
-        staff = note.findtext("staff", "1")
+    """Pairs each slur stop with a start and numbers the pairs; marks left without a partner go.
+    Within a system, a stop closes the latest slur open in its own voice, or failing that the latest
+    open on its staff (a slur from one voice to another). By voice first because a bar's notes come
+    voice by voice, not in time: by staff alone, two voices' slurs open at once took each other's
+    stops (Spec 5 p195: a tied pedal chord under a slurred inner voice). Over a system break, only
+    what each system left unpaired is matched: a start still open at a system's end closes with a
+    stop the next system could not pair, by staff alone, since the reader numbers voices afresh in
+    each system (Polish 062: phrase slurs from voice 2 into voice 1). A start with no such stop stays
+    open (a half arc, or a slur running on to the next page; music21 ignores it) and no longer closes
+    a stop further on, as it did by running on into later systems. A stray stop goes."""
+    partner_of: dict[ET.Element, ET.Element] = {}  # stop -> start
+    carried: list[SlurMark] = []
+    for notes in notes_by_system(part):
+        left_open, unpaired_stops = paired_within(notes, partner_of)
+        for staff, _, stop, notations in unpaired_stops:
+            start = take_latest(carried, staff)
+            if start is None:
+                notations.remove(stop)
+            else:
+                partner_of[stop] = start[2]
+        carried = left_open
+    number_slurs(part, partner_of)
+
+
+def notes_by_system(part: ET.Element) -> list[list[ET.Element]]:
+    systems: list[list[ET.Element]] = []
+    for measure in part.findall("measure"):
+        if not systems or starts_system(measure):
+            systems.append([])
+        systems[-1].extend(measure.iter("note"))
+    return systems
+
+
+def paired_within(notes: list[ET.Element], partner_of: dict) -> tuple[list[SlurMark], list[SlurMark]]:
+    """One system's slurs paired (into partner_of); the starts left open and the stops left unpaired."""
+    open_marks: list[SlurMark] = []
+    unpaired: list[SlurMark] = []
+    for note in notes:
+        staff, voice = note.findtext("staff", "1"), note.findtext("voice", "1")
         for notations in note.findall("notations"):
             for slur in sorted(notations.findall("slur"), key=lambda s: s.get("type") != "stop"):
                 if slur.get("type") == "start":
-                    number = free.pop(0) if free else MAX_SLUR_NUMBER
-                    slur.set("number", str(number))
-                    open_slurs[staff].append(number)
-                elif open_slurs[staff]:
-                    number = open_slurs[staff].pop()
-                    slur.set("number", str(number))
-                    free = sorted([*free, number])
+                    open_marks.append((staff, voice, slur, notations))
+                    continue
+                start = take_latest(open_marks, staff, voice)
+                if start is None:
+                    unpaired.append((staff, voice, slur, notations))
                 else:
-                    notations.remove(slur)
+                    partner_of[slur] = start[2]
+    return open_marks, unpaired
+
+
+def take_latest(marks: list[SlurMark], staff: str, voice: str | None = None) -> SlurMark | None:
+    """Removes and returns the latest mark on the staff in that voice, or failing that on the staff."""
+    on_staff = [k for k, mark in enumerate(marks) if mark[0] == staff]
+    same_voice = [k for k in on_staff if marks[k][1] == voice]
+    chosen = (same_voice or on_staff or [None])[-1]
+    return None if chosen is None else marks.pop(chosen)
+
+
+def number_slurs(part: ET.Element, partner_of: dict[ET.Element, ET.Element]) -> None:
+    """MusicXML numbers: each start takes the lowest number free, its stop the same. A start left
+    open keeps its number to the end, so that no later stop can be read as its partner."""
+    number_of: dict[ET.Element, int] = {}
+    free = list(range(1, MAX_SLUR_NUMBER + 1))
+    for slur in part.iterfind(".//note/notations/slur"):
+        if slur.get("type") == "start":
+            number_of[slur] = free.pop(0) if free else MAX_SLUR_NUMBER
+            slur.set("number", str(number_of[slur]))
+        else:
+            number = number_of[partner_of[slur]]
+            slur.set("number", str(number))
+            free = sorted({*free, number})
 
 
 def pitch_of(note: ET.Element) -> tuple | None:

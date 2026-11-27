@@ -69,6 +69,55 @@ def finished(p: ET.Element) -> ET.Element:
     return p
 
 
+def slur_numbers(element: ET.Element) -> list[tuple[str, str, str]]:
+    """(pitch, type, number) of each slur mark, in document order."""
+    return [(n.findtext("pitch/step") + n.findtext("pitch/octave"), s.get("type"), s.get("number"))
+            for n in element.iter("note") for s in n.findall("notations/slur")]
+
+
+class PairSlurs(unittest.TestCase):
+    def test_two_voices_slurred_at_once_keep_their_own_stops(self):
+        # Spec 5 p195 bars 4-5: voice 5 slurs D3 to F3 while voice 6 slurs a held E2 to itself; the bar's notes
+        # come voice by voice, so by staff alone the inner voice's stop closed the pedal's slur.
+        p = part(note("D3", voice=5, staff=2, slur="start") + "<backup/>" + note("E2", voice=6, staff=2, slur="start"),
+                 note("F3", voice=5, staff=2, slur="stop") + "<backup/>" + note("E2", voice=6, staff=2, slur="stop"))
+        pair_slurs(p)
+        numbers = {(pitch, kind): number for pitch, kind, number in slur_numbers(p)}
+        self.assertEqual(numbers[("D3", "start")], numbers[("F3", "stop")])
+        self.assertEqual(numbers[("E2", "start")], numbers[("E2", "stop")])
+
+    def test_a_slur_into_another_voice_still_closes(self):
+        p = part(note("C5", voice=1, slur="start"), note("E4", voice=2, slur="stop"))
+        pair_slurs(p)
+        self.assertEqual([n for _, _, n in slur_numbers(p)], ["1", "1"])
+
+    def test_the_pedal_slur_becomes_a_tie(self):
+        p = finished(part(note("D3", voice=5, staff=2, slur="start") + "<backup/>" + note("E2", voice=6, staff=2, slur="start"),
+                          note("F3", voice=5, staff=2, slur="stop") + "<backup/>" + note("E2", voice=6, staff=2, slur="stop")))
+        self.assertEqual(ties(p, "start"), ["E2"])
+        self.assertEqual(slur_count(p), 2)
+
+
+class PairSlursOverBreaks(unittest.TestCase):
+    def test_a_phrase_into_a_renumbered_voice_closes_over_the_break(self):
+        # Polish 062: the reader numbers voices afresh in each system, so over a break the staff decides
+        p = part(note("D4", voice=2, slur="start"), new_system(note("F4", voice=1) + note("G4", voice=1, slur="stop")))
+        pair_slurs(p)
+        self.assertEqual([n for _, _, n in slur_numbers(p)], ["1", "1"])
+
+    def test_an_open_start_does_not_run_on_past_the_next_system(self):
+        p = part(note("C5", slur="start"), new_system(note("D5")), new_system(note("E5", slur="stop")))
+        pair_slurs(p)
+        self.assertEqual([kind for _, kind, _ in slur_numbers(p)], ["start"])
+
+    def test_a_stop_its_own_system_pairs_is_not_taken_over_the_break(self):
+        p = part(note("C5", slur="start"), new_system(note("D5", slur="start") + note("E5", slur="stop")))
+        pair_slurs(p)
+        numbers = {(pitch, kind): number for pitch, kind, number in slur_numbers(p)}
+        self.assertEqual(numbers[("D5", "start")], numbers[("E5", "stop")])
+        self.assertNotEqual(numbers[("C5", "start")], numbers[("E5", "stop")])
+
+
 class TiesFromSlurs(unittest.TestCase):
     def test_slur_between_same_notes_becomes_tie(self):
         p = finished(part(note("C4", slur="start"), note("C4", slur="stop")))

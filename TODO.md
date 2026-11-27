@@ -1,11 +1,77 @@
 # To do
 
-Status as of 2026-11-23 (the list just below); the Priority 1 notes after it are as of 2026-11-22. The reader is Seq2Seq; StaffSeq2Seq was retired on 2026-11-15
+Status as of 2026-11-25 (the list just below; the 2026-11-23 list after it); the Priority 1 notes after it are as of 2026-11-22. The reader is Seq2Seq; StaffSeq2Seq was retired on 2026-11-15
 (EXPERIMENTS.md, "(l): Seq2Seq matched to T7"), and its own experiment list is in git history
 (`TODO_STAFF_MODEL.md` before this commit). Results and evidence are in `EXPERIMENTS.md`. The
 list from before the staff model (seq512 to seq516, 2026-11-06 onward) is
 `docs/history/TODO_2026-11-06.md`: its standing rules and decisions are below; its other open
 items have not been re-checked since.
+
+## Next, from 2026-11-25 (arcs and voices: root causes; details in MARKS.md and MULTI_VOICE.md, logs of 2026-11-25)
+
+The metric is OMR-NED with `--voicing`. Analyses and runs are in `runs/analysis_2026-11-25/`.
+
+### In flight (night of 2026-11-25, local GPU; `runs/analysis_2026-11-25/hidden_gaps/`)
+
+1. **Hidden voice gaps** (`run.sh`, then `overnight.sh`): PDMX systems whose later voices' rests are hidden (2,739 of 11,327 have
+   one) against the same systems with every rest printed; long fine-tunes of dpo_control (8,000 steps at 1.5e-4). Read on
+   OLiMPiC's Verovio renders and scans: do bars with an unprinted voice gap (32% of OLiMPiC's multi-voice bars, about half right
+   today) improve against the control? Then both arms on Polish and Spec 5 (greedy, Voicing, the adoption rule), then a
+   second seed of both arms. Done about 03:00. To read in the morning: `voice_bars.py` split by unprinted gap
+   (MULTI_VOICE.md 2026-11-25 "which music, and why"), `pair_slurs/compare.py` on the dev costs.
+2. **Slur-bias sweep** (`arc_pairs/run_bias.sh`, after 1): greedy with +0, +0.5, +1, +2 on the slur marks' log-probabilities, first 500 paired
+   scans: under-confidence or not (count missed and invented slurs).
+3. ~~`late_night.sh`~~ done 02:36 (MARKS.md, MULTI_VOICE.md 2026-11-26): l_system_100k (before the hidden-tuplet tuning) on OLiMPiC's Verovio renders and scans: does it invent fewer tuplets
+   in all-printed multi-voice bars (MULTI_VOICE.md 2026-11-26)? Then the real-scan ceiling again with seed 1, both arms. Done about 04:30.
+
+### Next, in order
+
+1. ~~Read the hidden-gap results~~: no gain against the control (MULTI_VOICE.md 2026-11-26); dev reads still running, seed 1 dropped.
+2. **Multi-voice bars with every rest printed** lose 15 points on OLiMPiC's music against ours (91 to 76) for reasons not named:
+   compare OLiMPiC's fully printed bars with our renders' (rhythm, register, chords in a voice, crossing voices).
+3. **More labelled real prints.** The real-scan ceiling (MARKS.md, 2026-11-25 night) showed real print teaches what renders
+   do not: ties read as slurs -11 points, bars right +3 to +4. The OLiMPiC label check against the print (pending since
+   2026-11-23; OLiMPiC dev is no longer an untouched measure) and other labelled scan sources.
+4. **Slurs on scans, still open:** grace-note slurs; about half the cost clusters by edition with no slur feature found;
+   a slur over a tie is lost on scans and neither more data nor 741 real systems fixed it.
+5. **Matched arc simulation** (MARKS.md, plan): only if real print proves to fix slurs at a larger scale.
+6. **Spec 5 beam print fixes** (MARKS.md 2026-11-26 "Spec 5's beam cost, page by page"): check the 138300 pp. 008-009 candidates against
+   the print and add the right ones to `eval/spec5_print_fixes.jsonl`; then Heller BNE 019-020, Czerny 046, Op. 38 p. 020, Op. 19b p. 011.
+   Op. 46 pp. 016-017 need none (the gold is right; the reader does not break secondary beams: a reader problem to note).
+8. **dpo_control invents hidden triplets on OLiMPiC-like music** (MULTI_VOICE.md 2026-11-26): 7.7-8.6% of all-printed bars against 0.3-1.6% before
+   the tuning; about 6 points of bars. Weigh the hidden-tuplet gain against it; try a reader that keeps the gain without the false triplets (e.g. tuplet
+   examples balanced with plain groups that look alike, or the referee rule preferring the plain reading where bar fill allows both).
+7. **Accents and tenuti** have a real-print gap (96 to 86% in clean bars); **strong accents** are a training gap (two thirds right even on
+   clean renders) (MARKS.md 2026-11-26).
+
+### Assembly by search (the user's direction, 2026-11-26; MULTI_VOICE.md "assembly by search, from perfect symbols")
+
+Test bed in `runs/analysis_2026-11-26/assembly/`: OLiMPiC music drawn by Verovio, the assembler given only drawn symbols. Rules alone: one-voice
+100%, multi-voice 70.1%. With the grouping model (`grouping_model.py`: a transformer over the bar's events; pairwise same-moment and same-voice heads,
+an onset head; `grouper4.pt`, trained on two Verovio renderings of OLiMPiC's training systems, jittered): one-voice 99.8%, **multi-voice 86-88% (any
+voice 97-98%)** over two seeds (`grouper6.pt`, `grouper6_s1.pt`: beam-group features and a voice-rank head), hidden-tuplet bars 53-65% (65-67% with the rule only where the model agrees and timings explained by durations); the reader on the same renders 67.9%. On MuseScore's layout 84% trained on Verovio alone, 90% with MuseScore's layout in training too (`grouper7.pt`). On unseen PDMX music (spec 4's two-voice renders): 80.0% trained on OLiMPiC only, 89.2% with PDMX renders in training. **After the meter fix
+(2026-11-26: earlier test-bed numbers used wrong bar lengths) and counted timings, `grouper10.pt`: OLiMPiC multi-voice 89.4% (with a
+leak: file order gave voice order away; shuffled 69.9%, any voice 98.3%; see MULTI_VOICE.md), one-voice
+hidden-tuplet bars 100%, multi-voice hidden-tuplet 87.5%, PDMX multi-voice 89.1%.** Next: a finer onset grid (now 1/24 beat: triplets and 32nds, not 64ths or quintuplets; 3 one-voice dev/test bars, 2026-11-26; 1/240 covers
+all three, a retrain); counting for multi-voice staves; rerun the noise
+tests; a probabilistic detector simulated in the test bed (alternatives kept through assembly). Reader side, unmeasured: `seq.meter.bar_of`
+gives a system that changes meter partway its later meter as the starting one (441 bars of the PDMX two-voice test). Next: hidden-tuplet ratio
+hypotheses where a voice overfills; the bar's rules in training (a loss on overfill); voice order; then a symbol detector on renders, and its noise
+against `noise.py`'s table.
+
+### Closed 2026-11-25 (MARKS.md, MULTI_VOICE.md)
+
+- Arc kind by look, not order: the neutral `arc:start` (`train/seq/neutral_arcs.py`, `--neutral-arcs`) made slurs -2.3
+  [-3.6, -1.1]; merged tie/slur probabilities at decode changed 30 of 1,413 readings; beam 4 does not recover slurs.
+- Arc cases in training (`arc_cases_set/`): only slurs over a barline gain (-3.6 to -4.6 points missed); on the dev sets pooled
+  -0.128 [-0.329, +0.077], not adopted. Varied arc shapes hurt slurs (-1.8). Ties under slurs in training: no gain on scans.
+- Pairing of a stop with the wrong start: 5% of wrong slurs. Neighbouring systems' ink: no effect.
+- Multi-voice is mostly the music (31% of multi-voice bars wrong on clean renders); the scan's extra 6.5 points are pitch and
+  timing, not voices.
+
+Uncommitted: `eval/page_musicxml.py` (pair_slurs per system, adopted 2026-11-24), `eval/omr_ned.py` (Voicing default),
+`train/seq/neutral_arcs.py` and its option (not adopted; kept for the record), `train/seq/vocabulary.txt` (+`arc:start`),
+MARKS.md, MULTI_VOICE.md, EXPERIMENTS.md, this file.
 
 ## Next, from 2026-11-23 (by priority)
 
@@ -884,3 +950,34 @@ from saved readings). Built by `scripts/build_seq_data.sh` with the rest (always
 
 - Draft at https://claude.ai/artifact/NDK3s41464hRbJP1ybf7Bp. Add the bar-pinning finding (017,
   042), dot-or-wedge, and the sealed results of the review as needed.
+
+## The new pipeline, single voice first (from 2026-11-26; results in SEGMENTER.md)
+
+Detector (`runs/analysis_2026-11-26/segmentation/`) feeding the counting assembler (`runs/analysis_2026-11-26/assembly/`), proven end to end on
+single-voice bars before any multi-voice work (multi-voice deferred as its own project: voices right up to order ~85%, in order ~77% on
+perfect symbols once the file-order leak was removed; MULTI_VOICE.md 2026-11-26).
+1. In flight: `seg2` (detector retrained on corrected instance centres), then `seg3` (attribute heads: duration, dots, stem, accidental,
+   grace, beamed). Then `assembly/detected_bars.py` on one-voice bars (true pitch per detected head), locked-in and lattice.
+2. Pitch from the detector: staff position at each head, clef and key signature, accidentals carried through the bar.
+3. Printed tuplet numbers (now in the "other" channel): detect and attach to their notes.
+4. Arcs: the arc channel's endpoints attached to heads; tie or slur decided by pitch (neutral arcs).
+5. Then degraded renders and scans; the finer onset grid (1/240 beat) where the literal reading does not cover it.
+6. State at 2026-11-26 23:00 (SEGMENTER.md, the pipeline's own log from 2026-11-27): seg6 + bridge + grouper12, one-voice bars from pixels **90.9%** (dev renders; bar edges
+   and meter still from the truth). Next, by bars lost: alterations (2.9%: double accidentals rare in training, accidentals carried
+   within a bar), printed tuplets (1.8%: detect the number as a keypoint, attach to the beam group by geometry), durations (1.5%),
+   heads invented or missed (2%). Then barlines and time signatures (not read yet), a MusicXML writer and OMR-NED --voicing.
+7. State at 2026-11-27 09:45: OMR-NED --voicing on all of dev **6.98** (seg9), the reader 4.23; one-voice systems 5.43 (reader
+   3.22). Open, by what they cost on one-voice systems:
+   - Staves split into voices where a bar does not count out (23%): a missed barline, a beam group split by the mask. Grace heads
+     (2026-11-27, 13:35): read by size in the counting, 6.98 -> 6.91 (true flags 6.87); seg10's grace weighting scored worse (7.16).
+   - The counting's grace choice compares grace with "not there"; a sure chord at grace 0.12-0.19 that the counting drops becomes a
+     grace note (samples_6801790_p3-s2). Measured (SEGMENTER.md, 14:00): dropped doubtful chords are 41 grace, 37 plain, 17
+     nothing, and the grace probability does not sort them; at most 0.04 left (true flags 6.87). Low priority.
+   - Chords by shared stem, not distance: two close grace notes (1.4 interlines apart) merge into one chord under CHORD_INTERLINES.
+   - Bracketed tuplets over unbeamed notes (106 numbers on dev find no beam; song 5098732): attach a number to the notes under its
+     bracket (the bracket is not detected yet).
+   - Tuplet 9 (eight ninths; song 4985973): needs the finer onset grid and DIVISIONS divisible by 9.
+   - Directions, dynamics, hairpins (about 25% of one-voice cost; the reader does not write them either).
+   - Head size as a grouper feature (append-only; retrain, simulating sizes since training comes from symbolic files): the network
+     could learn how small heads behave (before a full-size note, beamed among themselves). After the counting's grace choice is
+     scored (2026-11-27: size ratio vs grace on seg9's mask, SEGMENTER.md).
