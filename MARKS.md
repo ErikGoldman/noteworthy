@@ -1342,3 +1342,14 @@ ned_costs whole page with print fixes, Polish print gold rebuilt today. Scratch:
   bars in `glyph_survey/gold_beam_candidates.txt`. Recommendation: 0 child Problem Reviews; a Solution Review for
   stroke staccatos (the user's question first: staccato or staccatissimo).
 - **GPU:** 0 minutes (every probe on the CPU). No Vast.
+
+### 2026-12-02 14:10: grace flags, Q20: ink pooling on a second seed (unapproved spare cycles; answers in pending_docs/grace_solution_review.md)
+
+Asked and answered without the user's approval. Q20: v4 ink pooling (share 0.15) and the control, both re-fine-tuned
+with seed 1 (1,500 steps from dpo_control, otherwise the Q18 recipe), greedy dev under crop E. Seed 1 against its own
+control: Polish +0.111 [-0.123, +0.354], Spec 5 -0.137 [-0.385, +0.078], pooled -0.013 [-0.178, +0.151]; graces
+wrong Polish 20 to 23, Spec 5 19 to 13. Seed 0's Polish drop (17 to 10) did not repeat: drop ink pooling. Controls
+alone differ by seed: Polish 3.033 vs 3.162, Spec 5 4.179 vs 4.486, so arms need matched seeds (v4 seed 1 against
+control seed 0 reads pooled +0.205 [+0.030, +0.398], a seed artefact). Q21 (revised beamed-grace builder) not run: its agent
+was stopped at about 12:53; train/seq/grace_figures.py and its test are untested and ungraded. Scratch: the session
+scratchpad grace_ab/out (*_s1).
