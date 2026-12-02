@@ -11,7 +11,7 @@ from pathlib import Path
 
 import music21 as m21
 
-from omr_ned import Options, authors_metric, compare_parsed, listed_note, with_open_voice_choices_alike
+from omr_ned import Options, authors_metric, compare_parsed, listed_note, slur_timing_refunds, with_open_voice_choices_alike
 
 METRIC = authors_metric()
 
@@ -34,7 +34,7 @@ def bar(*voices) -> m21.stream.Score:
 def cost(pred: m21.stream.Score, gold: m21.stream.Score, voicing: bool, either_voices: bool) -> int:
     if either_voices:
         with_open_voice_choices_alike(pred, gold, m21)
-    detail = Options(voicing=voicing).detail()
+    detail = Options(voicing=voicing, slurs_by_note=voicing).detail()
     return METRIC.Comparison.annotated_scores_diff(METRIC.AnnScore(pred, detail), METRIC.AnnScore(gold, detail))[1]
 
 
@@ -63,6 +63,25 @@ class EitherVoices(unittest.TestCase):
 
     def test_default_omr_ned_charges_no_wrong_voice(self):
         self.assertEqual(cost(WRONG_VOICE(), CLEAR(), voicing=False, either_voices=False), 0)
+
+
+# A melody and an inner voice; the reading writes the melody twice and drops the inner voice.
+MELODY = [("E5", 0, 1), ("F5", 1, 1), ("G5", 2, 1)]
+INNER = [("C4", 0, 2), ("D4", 2, 1)]
+
+
+class VoicePairing(unittest.TestCase):
+    """musicdiff skipped the cost of pairing the reading's first voice with any gold voice when that reading voice
+    equalled gold's FIRST voice (2026-11-30, Problem Review: voice numbering the print leaves open)."""
+
+    def test_a_copied_voice_does_not_stand_in_for_a_dropped_one(self):
+        self.assertGreater(cost(bar(MELODY, MELODY), bar(MELODY, INNER), voicing=True, either_voices=False), 0)
+
+    def test_voice_order_is_still_free(self):
+        self.assertEqual(cost(bar(INNER, MELODY), bar(MELODY, INNER), voicing=True, either_voices=False), 0)
+
+    def test_equal_voices_still_cost_nothing(self):
+        self.assertEqual(cost(bar(MELODY, INNER), bar(MELODY, INNER), voicing=True, either_voices=False), 0)
 
 
 if __name__ == "__main__":
@@ -194,6 +213,112 @@ class StrongAccent(unittest.TestCase):
             self.score("C5")
 
 
+def slurred_bar(first: int | None, last: int | None) -> str:
+    """A 4/4 bar of quarters C5 D5 E5 F5, with a slur from note `first` to note `last` (from 0), or none."""
+    def note(k: int, step: str) -> str:
+        slur = {first: '<slur type="start" number="1"/>', last: '<slur type="stop" number="1"/>'}.get(k, "")
+        return f"<note><pitch><step>{step}</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type>" \
+               f"<notations>{slur}</notations></note>"
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1"><part-list><score-part id="P1"><part-name>P</part-name></score-part></part-list>
+<part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+{"".join(note(k, step) for k, step in enumerate("CDEF"))}
+</measure></part></score-partwise>"""
+
+
+class SlurDrawn(unittest.TestCase):
+    """The reading's slur runs C5 to F5, as the print draws it."""
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        folder = Path(self.folder.name)
+        self.pred, self.gold, self.fixes = folder / "reading" / "x.musicxml", folder / "x.musicxml", folder / "fixes.jsonl"
+        self.pred.parent.mkdir()
+        self.pred.write_text(slurred_bar(0, 3))
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def score(self, gold: list[str], drawn: list[str] | None) -> float:
+        if drawn:
+            on = lambda pitch: {"staff": "upper", "onset": str("CDEF".index(pitch[0])), "pitch": pitch}
+            self.fixes.write_text(json.dumps({"page": "x", "bar": 0, "kind": "slur", "reason": "test",
+                                              "notes": list(map(on, gold)), "drawn": list(map(on, drawn))}) + "\n")
+        return compare_parsed(METRIC, self.pred, self.gold, Options(gold_print_fixes=self.fixes if drawn else None))[0]
+
+    def test_a_gold_slur_a_note_short_is_charged(self):
+        self.gold.write_text(slurred_bar(0, 2))
+        self.assertGreater(self.score(["C5", "E5"], None), 0)
+
+    def test_moved_onto_the_drawn_notes_it_matches(self):
+        self.gold.write_text(slurred_bar(0, 2))
+        self.assertEqual(self.score(["C5", "E5"], ["C5", "F5"]), 0)
+
+    def test_a_slur_the_gold_lacks_is_added(self):
+        self.gold.write_text(slurred_bar(None, None))
+        self.assertEqual(self.score([], ["C5", "F5"]), 0)
+
+    def test_no_gold_slur_between_the_listed_notes_stops_the_page(self):
+        self.gold.write_text(slurred_bar(0, 2))
+        with self.assertRaisesRegex(ValueError, "0 slurs from D5 to E5"):
+            self.score(["D5", "E5"], ["C5", "F5"])
+
+
+def slurred(score: m21.stream.Score, first: str, last: str) -> m21.stream.Score:
+    note = {n.nameWithOctave: n for n in score.recurse().notes}
+    score.parts[0].insert(0, m21.spanner.Slur(note[first], note[last]))
+    return score
+
+
+def slur_cost(pred: m21.stream.Score, gold: m21.stream.Score, by_note: bool) -> int:
+    detail = Options().detail()
+    pred_ann, gold_ann = METRIC.AnnScore(pred, detail), METRIC.AnnScore(gold, detail)
+    operations, distance = METRIC.Comparison.annotated_scores_diff(pred_ann, gold_ann)
+    return distance - (sum(slur_timing_refunds(operations, pred_ann, gold_ann, pred, gold, METRIC.Comparison).values()) if by_note else 0)
+
+
+# Gold slurs D5 to E5; the reading holds C5 a half note, so the same D5 and E5 come a beat late.
+GOLD_D_TO_E = lambda: slurred(bar([("C5", 0, 1), ("D5", 1, 1), ("E5", 2, 1)]), "D5", "E5")
+C_TOO_LONG = lambda: bar([("C5", 0, 2), ("D5", 2, 1), ("E5", 3, 1)])
+C_TOO_LONG_G_FOR_D = lambda: bar([("C5", 0, 2), ("G5", 2, 1), ("E5", 3, 1)])
+
+
+def two_bars(first: list) -> m21.stream.Score:
+    """A 3/4 bar of (pitch, onset, quarter length), then a bar of F5 held, as the gold has it."""
+    score = bar(first)
+    second = m21.stream.Measure(number=2)
+    second.insert(0, m21.stream.Voice([m21.note.Note("F5", quarterLength=3)], id="1"))
+    score.parts[0].append(second)
+    return score
+
+
+class SlursByNote(unittest.TestCase):
+    def test_they_need_the_voice_by_voice_alignment(self):
+        with self.assertRaisesRegex(ValueError, "pooled voices make none"):
+            Options(voicing=False)
+
+    def test_a_slur_on_the_right_notes_moved_by_a_rhythm_error_is_charged_twice_by_default(self):
+        self.assertGreater(slur_cost(slurred(C_TOO_LONG(), "D5", "E5"), GOLD_D_TO_E(), by_note=False),
+                           slur_cost(C_TOO_LONG(), bar([("C5", 0, 1), ("D5", 1, 1), ("E5", 2, 1)]), by_note=False))
+
+    def test_by_note_it_costs_only_the_rhythm_error(self):
+        self.assertEqual(slur_cost(slurred(C_TOO_LONG(), "D5", "E5"), GOLD_D_TO_E(), by_note=True),
+                         slur_cost(C_TOO_LONG(), bar([("C5", 0, 1), ("D5", 1, 1), ("E5", 2, 1)]), by_note=False))
+
+    def test_a_slur_into_a_bar_read_right_is_charged_only_for_the_rhythm_error(self):
+        gold = lambda: two_bars([("C5", 0, 1), ("D5", 1, 1), ("E5", 2, 1)])
+        pred = lambda: two_bars([("C5", 0, 2), ("D5", 2, 1), ("E5", 3, 1)])
+        self.assertEqual(slur_cost(slurred(pred(), "E5", "F5"), slurred(gold(), "E5", "F5"), by_note=True),
+                         slur_cost(pred(), gold(), by_note=False))
+
+    def test_a_slur_on_another_note_is_still_charged(self):
+        pred = lambda: slurred(C_TOO_LONG(), "C5", "E5")
+        self.assertEqual(slur_cost(pred(), GOLD_D_TO_E(), by_note=True), slur_cost(pred(), GOLD_D_TO_E(), by_note=False))
+
+    def test_a_slur_on_a_paired_note_of_another_pitch_is_still_charged(self):
+        pred = lambda: slurred(C_TOO_LONG_G_FOR_D(), "G5", "E5")
+        self.assertEqual(slur_cost(pred(), GOLD_D_TO_E(), by_note=True), slur_cost(pred(), GOLD_D_TO_E(), by_note=False))
+
+
 class ListedNote(unittest.TestCase):
     def test_length_tells_apart_two_notes_of_one_onset_and_pitch(self):
         score = bar([("E-5", 0, 1)], [("E-5", 0, Fraction(1, 3)), ("A4", Fraction(1, 3), Fraction(1, 3))])
@@ -201,3 +326,10 @@ class ListedNote(unittest.TestCase):
                          Fraction(1, 3))
         with self.assertRaisesRegex(ValueError, "2 notes"):
             listed_note(score, 0, {"staff": "upper", "onset": "0", "pitch": "E-5"})
+
+    def test_voice_tells_apart_a_notehead_two_voices_share(self):
+        score = bar([("C5", 0, 1), ("A4", 1, 1)], [("A3", 0, 1), ("A4", 1, 1)])
+        second = score.parts[0].getElementsByClass("Measure").first().voices[1]
+        self.assertIs(listed_note(score, 0, {"staff": "upper", "onset": "1", "pitch": "A4", "voice": 2}).activeSite, second)
+        with self.assertRaisesRegex(ValueError, "2 notes"):
+            listed_note(score, 0, {"staff": "upper", "onset": "1", "pitch": "A4"})

@@ -96,7 +96,7 @@ p8-s4, 6581327 p3-s2, p6-s1 and p7-s3), on 163 pages. The full IMSLP pages are i
 **Gold:** one MusicXML per page, the page's systems in order, from the labels with pitches as
 printed and ottava signs (`olimpic_written_dev`, so it is to the print, as Polish's Print
 standard is). The labels are joined by the code that joins a reading's systems, with the page
-rules off (`imply_tuplets`, `extra_beams_dropped`, `dots_mended`): gold is what the label says.
+rules off (`imply_tuplets`, `dots_mended`): gold is what the label says.
 That needs the rules to be a parameter of `seq_predict.delinearize` and `joined_musicxml` (which
 rules to apply, all by default); today they can only be switched off by replacing attributes, as
 `rule_ablation.py` does. The parameter comes first: `rule_ablation.py` and the mending of

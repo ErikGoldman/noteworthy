@@ -149,12 +149,24 @@ crossing shows in the slur tables as extra slurs whose ends are in different voi
   gold had cross-staff beams unbeamed; `spec5_print_fixes.jsonl` fixes six pages (811 of 1,507 cost there); left by
   eye: Czerny 049/059, 071, Heller 038, 138300 009 (about 190); and Op. 53 p017's gold has 28 beam marks on 735
   sixteenths. Earlier, Polish: thick beams read as an extra level ("Thick beams and round heads in training"), open beam groups in
-  gold (`beams_closed`), beams lost by staff moves (gold bug, fixed), one beam too many (`extra_beams_dropped`).
+  gold (`beams_closed`), beams lost by staff moves (gold bug, fixed), one beam too many (`extra_beams_dropped`, removed
+  2026-11-30: wrong by the print on 15 of 25 firings).
 - **Articulations.** Missing outnumbers extra (staccato 55 / 32 and 156 / 72; accent 47 / 8 and 86 / 22). Polish's are
   concentrated on 065 (handwritten); Spec 5's spread over 72 pages. Strong accents on Spec 5: 49 missing even after
   the 117 `strong_accent` print fixes of 2026-11-22. 2026-11-08: reading misses and false dots, not placement.
+  2026-12-01: long, thin accents (2.7-5 interlines; training fonts 1.36-1.8) are the main cause between the
+  staves; renders with stretched accents cut dev accents missed 110 to 50 but add 30 (Log, 2026-12-01 13:30).
+  2026-12-01: a fingering numeral stacked on a mark suppresses it on the scans (whited, 22 of 36 come back), yet
+  renders with Verovio's numerals read right, and a fingered-render fine-tune misses the bar; lived with for now
+  (Log, 2026-12-01 18:20).
+  2026-12-01: most Spec 5 strong accents missed are Lemoine's V under a stem-up note's dot, a period convention
+  Verovio renders on request but our sources never ask for; V renders read 18 of 39 at pilot dose (Log, 2026-12-01
+  15:40).
 - **Grace notes**: the grace note's pitch or look (68 / 93) and its slash; concentrated (Polish 091, Spec 5 138300
   p014, Op. 67 p011, "colour" pp. 005-006).
+  2026-12-02: four augmentation pilots for the grace's flag count, none past the bar. Beamed-grace renders teach the
+  Op. 67 shape (cause 3.2) but invent graces (pooled +0.25 [+0.02, +0.51]). Wide staff gaps and five bleed versions
+  are neutral; ink pooling is the one lead. No algorithmic look reproduces the Polish failures (Log, 2026-12-02 03:45).
 - **Ottavas**: few pages; on Spec 5 mostly extra (64 against 24 missing). 2026-11-14: the staff model wrote none; the
   seq reader does.
 - **Marks the vocabulary cannot write**: inverted mordent 6, mordent 1. Everything else has a token.
@@ -714,3 +726,619 @@ right +8.5 [+5.4, +12.2], read as slurs -7.6 [-10.8, -4.4] (seed 0: +10.6, -11.0
 **slurs right +1.5 [+0.2, +3.0]** (seed 0 +0.4 [-0.9, +1.7]), with a tie inside -1.3 [-7.0, +1.5], the rest -1.7 [-4.2, -0.1]. Multi-voice bars right
 in their voices 64.0 to 68.1% (seed 0 +4.0). The tie result holds on both seeds; the slur gain is small and on one seed of two; the bars' gain holds.
 
+
+### 2026-11-29: slur gold fixed from the print (Retrospective https://claude.ai/artifact/ANLt4gJKaHz2BG84hdjyWQ)
+The three sub-reviews of "slur ends one note off" (short, long, neighbouring slur's end) checked every case by eye: 36 of
+the 94 single-pass cases were gold disagreeing with the print, most on Spec 5 Op. 67 p010 (gold puts the boundary of a
+recurring figure at the beam split; the print does so in bars 16, 20, 23 only). New omr_ned print-fix kind `slur` (moves a
+gold slur's ends onto the notes the print's arc joins, or adds one; fails the page if the slur isn't found once; 4 tests);
+35 fixes, each from a by-eye verdict, in eval/spec5_print_fixes.jsonl (34) and eval/polish_print_fixes.jsonl (1, Polish
+066). Left as gold has them: 3 borderline long cases (Op. 19b p011 b3, b7, p013 b4) and the slur gold lacks on Op. 53 p007
+bars 18-19 (notes not pinned). Rescored (dpo_control beam 4 / five-reader referee, Voicing, whole page): slurs one note
+off 94 -> 62 / 86 -> 53; units 16,015 -> 15,967 / 15,297 -> 15,250; page means Polish 3.062 -> 3.061, Spec 5 4.009 ->
+3.997 (referee 3.080 -> 3.078, 3.797 -> 3.785). Two reading errors the old gold hid are now charged: Op. 67 b8 lower staff
+(single pass) and 138300 p014 b5 (referee, +2). What is left is the reader's: rhythm errors moving the slurred note (17),
+clear tips missed (17), ends pulled onto a neighbouring tie or arc (7). Case lists count bars from 1, omr_ned from 0.
+
+### 2026-11-29: slur charged twice for a rhythm error, `omr_ned.py --slurs-by-note` (Retrospective https://claude.ai/artifact/DrMK1fMZecettKaCbSAg9p)
+musicdiff places a slur by its first note's onset and its length in quarters, so a rhythm error that moves the right
+notes is charged on the notes and again on the slur (Problem Review https://claude.ai/artifact/UNcpnR2ivCAqDjme8J2fkT:
+17 single-pass slurs, 27 units, 11 of them hidden triplets read as plain eighths, 10 on one Heller Op. 47 figure). New
+option `--slurs-by-note` (the user's call): the voice alignment lists the note pairs it makes, notes of equal voices and
+bars pair in order, and a slur's onset and length edits (or its deletion and reinsertion) are refunded where both ends sit
+on notes paired with a gold slur's ends, of the same pitches. Only lowers a score; refused with --pooled-voices; 5 tests
+(23 in all). Rescored the same four readings (Voicing, whole page, print fixes): the pair listing changed no distance (0 of
+139 pages); refunds 149 units single pass, 113 referee; units 15,967 -> 15,818 / 15,250 -> 15,137; page means Polish
+3.061 -> 3.027, Spec 5 3.996 -> 3.958 (referee 3.078 -> 3.060, 3.785 -> 3.754). Of the 17, 13 refunded (27 -> 7 units);
+left: Heller p037 b1, b3, b5 (our note an 8va off, so the pitches differ) and Op. 67 p010 b22 (not traced). All 106
+refunds outside the 17 checked (92 by note index and pitch sequence, the 14 others and the repeated-pitch pages by eye):
+none on a wrong printed note. Made the default the same day (the user): `--slurs-by-onset` charges slurs as the authors
+do, a diagnostic only, and --pooled-voices implies it. Numbers logged before 2026-11-29 evening were scored by onset.
+
+### 2026-11-29 21:05: slur gold at a neighbouring tie, three print fixes (Solution Review https://claude.ai/artifact/1zxgTwQKokrDaAqqQiYdq7, Retrospective https://claude.ai/artifact/XaUZvcUMduGDV7JXsh3xgz)
+Three `slur` print fixes, each checked by eye and agreed by the user: Op. 53 p007 b19 upper (slur starts on the first E-flat,
+where the tie lands, not the 16th) and Polish 022 b25 / 055 b14 upper (slur starts on the 16th C5 the tie joins to the
+chord, not the chord). Rescored alone, default scoring: each page 2 units lower in the single pass and the referee (022
+105 -> 103, 055 101 -> 99, Op. 53 p007 95 -> 93; referee 105 -> 103, 104 -> 102, 153 -> 151), so this cause 13 -> 7 units
+single pass, as expected. The dropped chord in Polish 056 goes to note reading; 3 real pulls are left as they are.
+
+### 2026-11-29 23:30: beam gold fixed from the print, 13 `beams` print fixes (Problem Review https://claude.ai/artifact/AX9QLgwyhAbw1EJ33y6gk6, Retrospective https://claude.ai/artifact/3xCNkwFMHugAr7V83Wm3xj)
+The user approved fixing the gold errors that "main beam grouped differently" found (cause 3.4, and the gold part of 3.2).
+Each checked by eye: Czerny Op. 821 p064 bars 1-2 (one beam over four 8ths, gold two pairs), Op. 38 p020 bass bars 14,
+18, 20 (dotted 8th + 16th beamed, gold flags), 138300 p009 bar 15 (gold unbeamed), Polish 081 bar 22 (gold's beam left
+open), Op. 46 p017 bar 22 (four cross-staff groups), Op. 67 p006 bar 33 (one cross-staff group). Polish 110 bars 23/27
+dropped: gold already beams them through earlier fixes. The `beams` kind's docstring now also covers one-staff beams.
+Rescored the six pages alone, default scoring: 1,227 -> 1,187 units single pass, 1,201 -> 1,161 referee (-40 each); every
+removed edit is a beam edit inside a fixed group, nothing worse elsewhere. Not fixed (same kind, outside the approval):
+Op. 46 p017 bar 21 (two cross-staff groups), Op. 38 p020 bass beams across barlines 13-14, 17-18, 19-20. Noticed: 167
+older Spec 5 beam lines write types as "start-1" (level numbers), which omr_ned splits into type and direction "1".
+
+### 2026-11-30 02:00: articulation gold fixed from the print (review https://claude.ai/artifact/8TsYQXh98QcVNu8L4DRg55, Retrospective https://claude.ai/artifact/BPKsxpGKqvyYcfW7mgVXN7)
+The user approved every confirmed case of "Articulation gold errors for review" (Polish 058 bar 24 a staccato, Heller
+Op. 47 p037 bar 23 a vertical wedge). 16 cases: 13 `strong_accent` print fixes (Op. 46 p011 x6, p010, Heller Op. 47 p023
+and p037, Woodland p045), 1 Polish print fix (069), 7 Polish `articulate` overrides (005, 021, 049 bars 7-8, 058, 066,
+069; pages rebuilt with gold_overrides.py, the rebuild byte-identical on the 50 untouched pages), and Spec 5 kern edits on
+p195, p222, Op. 38 p020 and Op. 102 p003 (its first wedges). Dropped as not gold errors: Heller Op. 45 p021, Polish 049
+bar 10, 071, 095. Affected pages 909 -> 888 units single pass, 923 -> 902 voting (-21 each; Op. 102 p003 +1, the reader
+missing a wedge gold now has). Scored 3x each side with the current omr_ned.py: identical. Originals backed up in the
+scratchpad (gold_backups/artic_2026-11-30).
+
+### 2026-11-30 02:30: beam gold fixed from the print, second list (review https://claude.ai/artifact/H86nFmS8bLXcpKEd4kiDbi, Retrospective https://claude.ai/artifact/VirnB1TFQBftj9WoAY3Whb)
+The user approved every case of "Beam gold errors for review" and clarified the unclear ones (Polish 076 bar 20 and 047
+bars 5-6: gold right, dropped; Polish 065 bar 9: one dotted-quarter chord; Polish 018 bar 13: two grace beams; Op. 102
+p005 bar 9: gold already matches the print, no fix). Applied: 41 Spec 5 and 4 Polish `beams` print fixes, 1 Polish
+`replace` override (065 bars 9's chord; page rebuilt with gold_overrides.py, the other 55 pages byte-identical), and a
+Spec 5 kern edit on Heller Op. 45 BNE p047 bars 14 and 16 (A4 a flagged eighth, hidden rest). Held for the user: the kern
+edit to Heller Op. 47 p038 bar 8, which would put two notes the print draws on the lower staff on the upper one (+20
+units on that page). Affected pages without p038: -213 units single pass, -195 voting; no edit outside the fixed bars
+changed. Originals backed up in the scratchpad (gold_backups/beam_2026-11-30).
+
+### 2026-11-30 07:30: Heller Op. 47 p038 bar 8 applied (beam gold, second list; Retrospective https://claude.ai/artifact/VirnB1TFQBftj9WoAY3Whb updated)
+The user: "if they're in print on lower staff, write them in kern on lower staff yes". Checked on the scan: A4 E4 (beat 2)
+and F#4 C4 (beat 4) are drawn on the lower staff with two stems, ending both the lower voice's A3 groups and the upper
+C5's / D5's. Kern edit: the lower spine splits for bar 8, its second voice holds them (hidden rests before each); two
+`beams` print fixes join them to the upper C5 and D5. A beams fix could not tell the two lower A4s of one onset, pitch and
+length apart, so print-fix notes take an optional "voice" (from 1, the staff's kern spine order; `omr_ned.listed_note`,
+docstring, one test). p038 387 -> 363 single pass (-24), only bar 8 changed; the reader writes that second voice on the
+lower staff too. Beam second list now -237 single pass (voting not rescored for p038). Originals backed up in the
+scratchpad (gold_backups/2026-11-30b) and ~/projects/noteworthy_gold_backups_2026-11-30.
+
+### 2026-11-30 07:30: older gold fixes applied (review https://claude.ai/artifact/RmXChpjBqWfZ1DUtSFsgL4, Retrospective https://claude.ai/artifact/8Gme74ZpAiKSUoPvJvJXSo)
+The user approved all five cases; each rechecked on the scan. Spec 5 kern edits: 138300 p009 lower staff, 18 octave pairs
+`BB B` -> `BBB BB` (B1+B2, bars 1, 3, 6, 9, 13, 14, 16, 18); Op. 67 p012 bar 3 B#1+B#2 twice; Op. 38 p020 bar 10 the
+first 8th Db4+F4 -> 8th rest. Polish: 057 bar 9 a `replace` (corrected) giving Ab2 C3 F3 G3 Ab3 Bb3; 110 eight `hide_rest`
+(bars 23, 25-27), four `insert_after` 8va lines (upper bars 25-27, lower bar 26 to bar 28's first chord), the line-171
+`move_down` split in three so the inserts don't shift it, and 24 print-fix pitches in bars 25-27 an octave lower
+(converter21 reads `*8va` notes at written pitch). Print gold rebuilt from data/raw/polish_scores/gold_terminated: only
+057 and 110 changed. Single pass, both sides with the current files: 138300 429 -> 397, Op. 67 66 -> 62, Op. 38 101 -> 99,
+Polish 057 48 -> 43, 110 262 -> 213: 906 -> 814 (-92), exactly the review's trial; only the fixed bars changed. 75 tests pass.
+
+### 2026-11-30 07:30: grace gold candidates for the user (review https://claude.ai/artifact/R4BQtg9JJjivdz12R4ZSyx)
+From the grace Solution Review's Q4, not applied: Polish 022 bar 20 (gold 16th pair, scan three beams?), Op. 19b p011
+bar 4 (gold eighth, a second flag or a slash), Polish 018 bar 13 (gold 32nds; two beams, as the user read in the beam
+review). 6 units at most. One marked-up scan figure each; linked from the Solution Review.
+
+### 2026-11-30 09:50: grace and partial-beam gold rulings applied (grace review https://claude.ai/artifact/R4BQtg9JJjivdz12R4ZSyx, partial-beam Solution Review https://claude.ai/artifact/GQLzz5AyVVW2k8e1jcid4e Q4; registry "Gold confirmed by you" https://claude.ai/artifact/C57er9UFFBiN7Feui3f1wj)
+The user's rulings, from the comment threads. Polish 022 bar 20: gold's 16th grace pair confirmed, no change. Op. 19b p011
+bar 4: the grace is a 16th, Spec 5 kern edit `8bqq` -> `16bqq`. Polish 018 bar 13 ("unclear; find another edition,
+otherwise 16ths"): the page is the Trio of Ogiński's Polonaise No. 6 in F (plate 5860, the polonaise set's numbering). In
+Köhler's Litolff edition (Jagiellonian Digital Library, jbc.bj.uj.edu.pl/dlibra/publication/411410, printed p. 13), the
+same three graces F5 G5 A5 have three clear beams, so gold's 32nds stay. The 2-beam `beams` print fix from the beam review
+(the user's reading of the faint scan) is withdrawn from eval/polish_print_fixes.jsonl. Evidence is in
+docs/gold_evidence/polish_018_b13_graces_litolff*.png. Partial-beam Q4: Heller Op. 45 BNE p045 bars 8 and 16 and p046
+bar 13: the pair after the eighth rest has one beam. Spec 5 kern edit `8r 16A 16B-` -> `12r 12A 12B-` (two hidden
+triplets in the beat, as the reader reads it). The triplets beside them, p045 b9 lower, BNE p019 b1 and Night p012 b2
+are confirmed as gold has them. Op. 46 p017 bar 1: the first rest is printed as an eighth rest. The beat's 6:4 group
+then holds seven sextuplet 16ths, which the print does not add up to. Choice made: keep the rest's length (`24r`) and
+draw it as an eighth with a Humdrum layout line `!LO:N:vis=8`. converter21 then gives an eighth-type rest of the
+sextuplet-16th length, so no later note moves and the bar still adds up. Bar 1's second rest, bar 2's rests (16ths) and
+bar 3's upper rest (eighth) are confirmed as gold has them.
+Single pass (dpo_control beam 4), headline metric (Voicing, whole page, slurs by note, print fixes, current omr_ned.py):
+Heller p045 24 -> 8 units (0.811 -> 0.270), p046 26 -> 18 (0.813 -> 0.562), Op. 19b p011 148 -> 147 (5.168 -> 5.131),
+Op. 46 p017 370 -> 369 (8.400 -> 8.379), Polish 018 19 -> 22 (0.779 -> 0.901; the reader writes 16ths). Spec 5 -26 units,
+Polish +3. Originals are backed up in ~/projects/noteworthy_gold_backups_2026-11-30/grace_q4. omr_ned tests pass.
+
+### 2026-11-30 18:30: broken arc grammar, Solution Review phase 2 (https://claude.ai/artifact/Fzr5qWHBn56Tr6Wp2FjzY6)
+
+Problem Review https://claude.ai/artifact/87CN1QeS9JuVVbL6nrCyAZ: 795 unpaired slur marks on the dev sets, 219 units. Scripts in
+the session scratchpad `sr_arc_grammar/` (arc_mask.py, q1_read.py, q6_train.py, q_cpu.py). Recommendation: count the repairs
+(loud fallbacks), otherwise live with it; no option clears the dev-set bar.
+
+- **Arc-stack mask in beam 4** (stop masked where pair_slurs would delete it, arcs carried in from the previous system allowed;
+  193 systems with a deleted stop re-read, 22 GPU min): slur edits 1,324 to 1,318; Polish 11,014 to 11,012 units, page mean
+  -0.04 [-0.12, +0.05]; Spec 5 12,327 to 12,560, +0.08 [-0.11, +0.31] (bars, voices, tuplets moved on four pages); pooled
+  +0.02 [-0.08, +0.15]. Not adopted: the mask's probability goes into other tokens.
+- **Masks' cost on right marks**: a per-system mask forbids 152 stops paired over a break (87 right slurs); the carried-in mask
+  forbids only the 386 stops assembly deletes anyway (128 of them a gold slur's stop).
+- **Repair patterns**: stop on a tie-stop note then a second stop: 18 firings, 4 right; open start then grace start: 6, 4 right.
+  Neither certain.
+- **Missing ends by eye** (12 cases): 10 plainly printed in the crop, 2 tips at the crop edge, 0 faint. A reading miss.
+- **Edge arcs** (the user's Q9): over a break the reader drops the start half (21) about as often as the stop half (18); unpaired
+  last-bar starts 105, first-bar stops 113, a third of each a gold end. No asymmetry to exploit.
+- **Invalid-arc penalty in training** (unlikelihood on slur:stop where nothing is open, edge-exempt; dpo_control + OLiMPiC
+  written v2, 8,000 steps at 1.5e-4, against the same without it; OLiMPiC dev scans, 59 GPU min): stops assembly deletes
+  117.2 to 111.1 per 1,000 slurs (labels 80.8), open starts 121.2 to 117.6; slurs right after rules +0.42 [-0.25, +1.13],
+  before +0.85 [+0.08, +1.82]; ties +0.13 [-0.78, +1.11]. Safe, too small to run on its own.
+- **Unpaired marks as a quality flag**: per-page Spearman with non-slur cost +0.12 (Polish), -0.03 (Spec 5). Count only.
+- **Span-length arcs**: not run (about 40 GPU min plus a label form); its ceiling is the 55 pairing units.
+
+### 2026-11-30 21:20: Polish 018 bar 13 graces set to 16ths (user ruling)
+The user read the three graces F5 G5 A5 as two beams on this scan ("it really looks like 16ths to me"), overriding the
+Litolff edition's three beams used at 09:50. The 2-beam `beams` print fix is restored in eval/polish_print_fixes.jsonl, and
+a print-standard `replace` override in eval/polish_overrides.jsonl sets source lines 113-115 to `16qq`. Single pass
+(dpo_control beam 4, headline metric): Polish 018 0.901 -> 0.779, back to 19 units. Backups in
+~/projects/noteworthy_gold_backups_2026-11-30/ (*.before_018_*).
+
+### 2026-11-30 22:45: articulation between the staves, 3.1 root cause by crop edits (Problem Review https://claude.ai/artifact/VztF9iqvMg36THiafn7b7p; Solution Review phase 1 for 3.2-3.4 https://claude.ai/artifact/M1P977CHyCtp16zs7EFXr4)
+Root-cause recipe on cause 3.1 (accents in the gap dropped, 42 units). Real crops of Op. 46 p011 bars 1-2 and 138300 p009
+bars 2-3 edited one feature at a time, p(accent) at gold's notes teacher-forced on the reader's own reading (dpo_control,
+CPU). The printed accents are long and thin, 2.7-5 interlines wide; every training font draws accents 1.36-1.8 wide.
+- 138300 bar 3: as printed 0.07 mean; squeezed to 2.0 interlines in place 0.64; a Verovio accent pasted in place 0.48
+  (0.75, 0.63, 0.07); whiting *ff* or the upper beam does nothing. Bar 2 gets 0.75-0.89 on the 2.06 crop but 0.10-0.14 on
+  the ratio-0 crop.
+- Op. 46: as printed 0.003; a drawn 1.4-interline accent above the heads 0.89, but the printed glyph moved there 0.003 and
+  a Verovio accent pasted at the printed place under the beams only 0.04 (max 0.12). Beams, Cresc., the stem side and
+  neighbouring marks ruled out (beam-free edit 0.002; occlusion never lifts p above 0.025; Verovio beamed renders with the
+  accent at the bottom line read 99-100%). Whiting the group's own high heads or stems lifts a pasted accent to 0.6-0.87:
+  an Op. 46-specific cause remains open.
+- Training: 19 unlabelled short hairpins (2-5 interlines) against 465 accents on the same Verovio systems (900 scores
+  sampled); stem-side accents on beamed groups 8.8%.
+- Gold: no entry in "Gold confirmed by you"; marks are accents by the print; no change.
+- Synthetic (synth.py wide_accent): Verovio accents stretched sideways, 8 systems x 57 accents per cell, clean / degraded.
+  1.4 interlines (control) 100% at Verovio's place and 2 below the staff; 2.8 interlines 100% at Verovio's place, 60% /
+  75% 2 below; 4.2 and 5.6 interlines 0% everywhere. Dropped, not moved, as on the scans. Width reproduces the miss.
+Op. 19b p013's missed accents are the same long thin look: 29 of 42 units are on accents wider than any training accent.
+Scripts: scratchpad between_staves/rc/ and synth.py. GPU: occlusion 6 min, beamed synthetic read 19 min (stopped at 144
+of 288), wide read 5 min.
+
+### 2026-11-30 23:30: clear articulation missed, causes 3.1-3.4 traced by editing crops (review https://claude.ai/artifact/G4UiWDpydmXR5dy4d4xeZB)
+17 missed marks edited on the real crops (teacher forcing on the reader's own reading, CPU; beam-4 CPU re-reads for
+Polish 017), plus synthetic systems from training's renderer, labeller and degradation. No GPU used.
+- **3.1 (mark at a slur end): the slur is not the cause.** Polish 017 bars 2/4: the scan ends at the accent, so the crop's
+  255 padding meets the page's 214 at the accent; filling it with page tone 9% -> 86%/90% (re-read writes it); whiting the
+  slur start alone 43%. Op. 19b p005 bar 9: the accent's arms do not meet; closing the apex 0.3% -> 56%, a clean accent
+  drawn open 1.9% vs closed 65-85%. Not found: Op. 19b p005 bar 15, Czerny p023 bar 8 (slurs whited: 23%/34%).
+- **3.2 (small dots): they are 0.55-interline vertical strokes** (Op. 53 p017, Op. 38 p006). Stroke -> round dot: <1% ->
+  81-91%; shortened to 0.3 il: 62-90%; whited: unchanged. Synthetic 0.6-il strokes on renders read 85-88%: not reproduced.
+  Training sources: 4,204 staccatissimo notes (unlabelled, no token) vs 74,270 staccato in 2,508 scores. Gold codes them
+  staccato; staccato vs staccatissimo is a question for the user (not changed).
+- **3.3 (crowded by a dynamic):** Op. 38 p021 bar 27, mf whited 3.4% -> 46%, clean accent + mf whited 84%; occlusion
+  puts the suppressor at the f's tail meeting the accent. Synthetic mf touching print-sized accents: 71% vs 74% far, not
+  reproduced. 3.3% of marked notes in training sources share an onset with a dynamic.
+- **3.4 (accent in the gap):** Polish 055 bar 11 is a faded, broken accent: a whole one in place 1.4% -> 86%; synthetic
+  accents broken into dashes drop 100% -> 35% above 0.5 (reproduced). Op. 19b p013 bar 2: nothing on the glyph helps; a
+  compact accent reads 38% just under the beam, 1-9% at the print's place.
+- Synthetic print-sized accents (2.6 x 1.35 il, thin) read 84% vs Verovio's 100%; opened at the apex 56%.
+Scripts and figures: scratchpad pr_clear_miss/.
+
+### 2026-11-30 23:10: staccato dots the print lacks, root causes of 3.1, 3.2, 3.5 by crop edits (Problem Review https://claude.ai/artifact/DnX4VmQkRLVV4DXcAGFpir)
+Recipe: one feature whited out at a time on the real crop, p(mark) teacher-forced on dpo_control's own reading (CPU);
+occlusion maps (white square slid over the crop, GPU); a second fed reading with the extra dots taken off.
+- **3.2 (carried past where the print stops) is a stray first dot that the reader then copies.** Czerny Op. 821 p049
+  bar 6 lower: chord 1 0.58; fingering 2 under it, cut in half by the crop's bottom edge, whited -> 0.004; bar 7's dots
+  whited -> 0.21; slur, other fingering: no change. Chords 2-12 fall from 0.73-0.92 to <= 0.004 when chord 1's dot is
+  taken off the fed reading: the page does not support them. Free beam-4 re-read with the slur whited: bar 6 all bare
+  (forced p at chord 1 unchanged, so the slur acts through the beam). Heller Op. 45 p041 bar 3: upper note 4's dot is
+  group 3's printed dots read one group early (whited -> 0.015; group 1's or bars 1-2's dots whited -> 0.91-0.92);
+  notes 6 and 10 are copies (0.17, 0.01 without the earlier dots); lower note 6 is group 2's slur end touching group
+  3's first dot (both whited 0.80 -> 0.045); upper and lower note 12 unexplained.
+- Free beam-4 re-reads (GPU) confirm: Czerny bar 6 12/12 dotted -> 0/12 with chord 1's fingering (or bar 7's dots, or
+  the slur) whited, 12/12 with chord 4's whited; Heller 6 extra dots -> 0 with group 3's dots whited, 1 with group 1's
+  or bars 1-2's.
+- Synthetic (`build_synth2.py`, Czerny's shape, 24 seeds, beam 4): fingering cut through by the crop edge dots the
+  fingered chord 16/24 clean, 17/24 degraded, and dots 5+ of 8 chords in 1 and 2 systems; whole digits and no fingering
+  0/96; a printed first dot is never carried (0/336 chords, with or without a slur).
+- **3.1 (single mark on a bare note): all six cases tried are ink near the note**, 0.21-0.89 -> <= 0.01 each: a 4x3 px
+  speck above Op. 19b p005 bar 12's first F5 (the next two F5s are copies of it); the dot of the second i of *dimin.*
+  under Op. 67 p006 bar 28's and p011 bar 40's chords (the first i's dot: no change); a 6x3 px fragment above Op. 102
+  p005 bar 9's beam; the fingering 4 above Heller p040 bar 9's B4; the faint slur under Polish 059 bar 10's F4.
+  These are stray ink (3.3's kind); 17 units untested.
+- **3.5 (copied onto a tied or neighbouring note) not supported.** p121: the reading's accent is bar 44's first printed
+  accent (whited -> 0.07; the tied chord's own accent whited: 0.85); the reading merged bars 44-45 and the scorer
+  lined it up with bar 45 (insbar 20 for bar 44). Op. 67 p012 bar 35 A5: G5's dot whited 0.57 -> 0.62; the slur's
+  broken-off tip above A5 whited -> 0.01 (stray ink).
+- Training labels (10,000 crops a set): after a dotted note the next is dotted 81% OLiMPiC, 56-57% PDMX/MuseScore/
+  Smashcima; repeated note or chord under a slur dotted 24% OLiMPiC, 4-9% others (all notes 2.5-5%); tie's second note
+  marked 0.10-0.23%, and 3-7% (accent) when the first is.
+Free re-reads also confirm 3.1 (5 of 6; Op. 67 p011 re-reads bare as printed on the GPU) and 3.5.
+Scripts: scratchpad staccato/edits/ (edit_read.py, cases.py, run.py, occlude.py, build_synth2.py, score_synth2.py,
+label_counts.py, figure.py). GPU: occlusion 15 min, synthetic reads 17 min, free re-reads 6 min (38 min).
+
+### 2026-11-30 23:30: extra_beams_dropped removed (Retrospective https://claude.ai/artifact/StxrMZhaLxXegWr3JTcPny)
+The user (2026-11-30): "let's see how we perform without it and we can fix the root causes that fall out of it". The
+page rule was wrong by the print on 15 of its 25 firings (Problem Review https://claude.ai/artifact/RG9hZFVfmaFDpHnVA7misb;
+partial-beam Solution Review https://claude.ai/artifact/GQLzz5AyVVW2k8e1jcid4e option 2). Removed from lmx_tuplets.py
+with its tests; no flag. Stored dpo_control beam-4 readings rebuilt before/after, OMR-NED Voicing, whole page, slurs
+by note, either ottava, today's print fixes:
+- Polish 10.014 -> 10.018, +0.004 [-0.027, +0.033]; Spec 5 3.871 -> 3.869, -0.002 [-0.012, +0.010]; pooled (sets
+  alike) +0.001 [-0.015, +0.016]. Units: Polish +14, Spec 5 -4, exactly the Problem Review's rule-on-minus-off.
+- Over-beaming now shown (to fix next): R1 engraved Polish, 32nds for 16ths: 051 bars 8, 11 (+7), 038 (+5), 042 (+4),
+  057 (+3), 030 (+2); R2 heavy scan beams, 138300 p014 bars 5, 9, 18 (+14), p009 bar 7 (+3).
+- Misfires gone (page now as printed): Op. 53 p017 (-11), Night p012 (-5), Op. 102 p003 (-4), Czerny p046 (-1),
+  Polish 071 (-12), 026 (-5); Polish 017 +10 (the rule's wrong eighths matched gold by chance; a note read as a grace).
+Scripts: scratchpad drop_extra_beams/.
+
+### 2026-12-01 00:57: staccato gold candidates applied (Problem Review https://claude.ai/artifact/DnX4VmQkRLVV4DXcAGFpir, 3.4; registry "Gold confirmed by you" https://claude.ai/artifact/C57er9UFFBiN7Feui3f1wj)
+The user agreed with all four readings. Spec 5 kern edits in runs/spec5/gold_retx: Op. 102 p001 bar 4 upper `4ee` ->
+`4ee'` and `8ccJ` -> `8cc'J`; Op. 67 p011 bar 19 lower `(16CC#L 16C#` -> `(16CC#'L 16C#'`. The other two needed no edit:
+gold already dots 138300 p009 bar 16's A1/A2 octave and accents Op. 67 p012 bar 6's F#5. Their "gold lacks it" charge
+came from a rescore of the scratchpad's staccato/rescore, made at 07:24 on 2026-11-30, two minutes before the octave
+edits to both pages; the review flagged them by inference. Single pass (stored read_dpo_control_beam4_checks_w5, Voicing,
+whole page, slurs by note, print fixes): Op. 102 p001 0.270 -> 0.216 (-2 units), Op. 67 p011 2.117 -> 2.097 (-1);
+138300 p009 and Op. 67 p012 unchanged. Originals backed up in ~/projects/noteworthy_gold_backups_2026-11-30/staccato_2026-12-01.
+
+### 2026-12-01 03:45: grace flags, Q14 (why Polish fails) and Q13 (ink-bleed pilot) (Solution Review https://claude.ai/artifact/PCze6wM6VzqP27yXSrwGgf, Problem Review https://claude.ai/artifact/JADwnQbWnnQUhm3nV39KWu)
+
+- **Q14, on the real Polish crops** (35 failure systems, dpo_control beam 4, both crop heights): 6 of Polish's 15
+  unexplained misread graces are near-ties. The unchanged scan reads them right on at least one of seven reads (batch
+  24/16/8, four 1 px shifts): 017 bar 23, 018 bar 15, 022 bar 20 (x2), 065 bar 17, 103 bar 11. None of the 129
+  scan-right graces ever flips. Squashing the staff gap to training's 6-7 interlines rights the same near-ties but
+  breaks 4-5 right graces. Whiting out neighbours or sharpening the grace flips only near-ties. 9 stay stable
+  (047 bars 5-6 x4, 051 bar 9 x2, 022 bar 6, 087 bar 7, 091 bar 7); 047's stay 32nds with the 32nd beside them gone.
+  They need a by-eye print check. The Problem Review gains cause 3.4 (near-tie, 6); unattributed goes 21 to 15.
+- **Q12:** `seq.data.degrade` as trained closes a grace's narrow flag/beam gaps on 7.9% of draws (208 render graces,
+  20 draws each), against 46% for bleed alone.
+- **Q13:** `ink_bleed` added (`train/omr/augment.py`; `seq.data.degrade(..., bleed_share)`, default 0 so builds and
+  training are unchanged; tests in `train/test_augment.py`). Pilot share 0.15 against a matched control (Q9's recipe,
+  renders only, 1,500 steps from dpo_control). OMR-NED: Polish 3.199 to 3.232, +0.03 [-0.20, +0.27]; Spec 5 (49-page
+  subset) 4.147 to 4.082, -0.07 [-0.28, +0.13]; pooled -0.02 [-0.17, +0.14]. Dev graces wrong: Polish 12 to 17,
+  Spec 5 19 to 22. Fails the adoption bar; bleed not recommended for the pipeline.
+- **Q15:** on the failure pages' renders, bleed moves main-note beam-count errors only from 0.7% to 0.8% (graces 3.6%
+  to 16%), so its harm is grace-specific. On dev the pilot moves main-note beam errors from 80 to 86 on Polish and
+  from 84 to 62 on Spec 5.
+- GPU 203 minutes (Part A 45, pilot 158). Scratch: session scratchpad `q14/`.
+
+### 2026-12-01 07:20: inner beam breaks, Solution Review phase 2 (https://claude.ai/artifact/Am6mvhSYxdF83bGkpAFuyj)
+
+Marks cause 3.6 (325 units re-measured), with Op. 46 p017 bar 7 (2 units) forked in from the partial-beam review. Scratch:
+the session scratchpad `sr_inner_breaks/` (broken_beams.py, build_broken.py, ft_broken.py, eval_broken.py, compare.py).
+- **Renders:** second beams broken at the middle of a group's beats (2+2, 3+3, 2+3, 4+4; simple meters; two or more
+  notes a side), half a system's breakable groups; a control set of the very same systems left whole. First 7,000
+  render scores, tuplet numbers hidden "often": 4,834 crops per arm (3,054 plain, 1,780 thick beams), 14,620 breaks
+  (about 270 in 6in4 groups, 870 in 3in2). Checked by eye against labels (six crops beside their twins, both styles);
+  labels differ from the twins only by the inserted beam:end / beam:begin.
+- **Pilot:** dpo_control fine-tuned as Q13's figure_ft (1,500 steps at 1e-5; 2 arm, 2 hidden-group, 4 (l)-mix crops a
+  batch), broken against control. Held-out renders (1,440 breaks): read 97.5% against 51.6% (dpo_control 45.2%);
+  breaks invented on 480 whole twins 6 against 2.
+- **The four pages, beam 4** (headline scoring): inner breaks written 151 against 9 (dpo_control 6); beam units 63
+  against 359 (dpo_control 341); page units 612 against 1,022 (904). Heller BNE pp. 019-020 have no beam edit left;
+  Op. 46 p017 bar 7's beam edits 5 to 0.
+- **Dev sets, greedy, pilot against control:** Polish +0.021 [-0.129, +0.170]; Spec 5 -0.212 [-0.431, -0.017];
+  pooled -0.096 [-0.225, +0.027]; without the four pages pooled -0.030 [-0.139, +0.078]. Beam units off the four pages
+  Spec 5 555 to 520, Polish 217 to 215; false inner breaks 6 against 3; tuplet units 2,824 to 2,523; whole-bar edits
+  up (Polish 72 to 166, Spec 5 534 to 650 units), to watch.
+- **Recommendation:** 2.2, broken-beam renders in the next full training's mix (builder into train/ as a
+  --broken-beams option); the fine-tune alone misses the pooled bar. Expected: cause 325 to about 30-60 units.
+- GPU about 140 minutes (fine-tunes 12, renders 9, four pages 15, dev reads 102).
+
+### 2026-12-01 13:30: articulation between the staves, Solution Review phase 2 with 3.1 added (https://claude.ai/artifact/M1P977CHyCtp16zs7EFXr4)
+
+Problem Review https://claude.ai/artifact/VztF9iqvMg36THiafn7b7p, causes 3.1-3.4 (75 units). 3.1 (long accents) added under
+the user's approval of 2026-11-30; 3.2 lived with (the user, 2026-11-30 evening); 3.4 stays with the crop work.
+Scratch: the session scratchpad `sr_between/` (print_marks.py, build_marks.py, ft_marks.py, read_synth.py,
+census_marks.py, compare.py, marks_units.py, q2/, q3/).
+- **Training census (Q1):** Verovio on 3,000 training scores, 2,056 systems with marks: 2,431 stem-side staccatos, all
+  at or past the stem tip, none beside the stem; 1,797 accents, widest 1.77 interlines. MuseScore crops not on this
+  machine, not counted.
+- **3.3's other cases (Q2):** 138300 p009 bar 1's dot sits half an interline low (moved level: p 0.03 to 0.74);
+  Polish 079 bar 8's dot is small (enlarged: 0.05 to 0.38). Synthetic stem-up dots: small (0.7) and 2.5 interlines
+  down read 16-19%, full size 80-96%. Not the beside-the-stem cause.
+- **3.2 (Q3, Q4):** doubles are the model's (greedy 12 against beam 4's 14 on the 3.2 pages); no single crop edit
+  flips Op. 30 bar 33. Gold candidate, proposed not applied: Polish 022 bar 18, two accents midway between the staves.
+- **Pilot:** the inner-breaks review's plain arm systems with print_marks (70% of accented systems' accents stretched
+  to 2-5 interlines; 80% of stem-tip dots moved beside the stem, 1-2.2 interlines from the head), 1,500 steps from
+  dpo_control; control = that review's ft_plain (same systems, labels, pools, seed). Synthetic, beam 4: 4.2-interline
+  accents at Verovio's place 0% to 100%, 2 interlines below the staff 0% to 9-17%, 5.6 0% to 0%; 1.4 control 100%.
+  Second-voice dot beside the stem at 1 interline 0% to 0%. Long-accent pages, beam 4: accents missed 27 to 22 (Op. 46
+  p011 11 to 11). 3.3 pages unchanged.
+- **Dev, greedy, pilot against control:** Polish -0.087 [-0.278, +0.117]; Spec 5 +0.041 [-0.119, +0.224]; pooled
+  -0.023 [-0.145, +0.114]: misses the bar. Accents missed 43 to 20 and 67 to 30, added 11 to 22 and 23 to 42 (Op. 30
+  p003 +7, gap doubling); staccatos missed 54 to 47 and 163 to 140, added 43 to 57 and 69 to 77.
+- **Recommendation:** 2.6, long accents in the renders, also moved into the gap, in the next full training's mix;
+  live with 3.2 and 3.3. Expected about -38 articulation units, about -0.011 pooled (below dev noise).
+- GPU about 155 minutes (fine-tune 7, synthetic reads 56, in-scope pages 34, dev reads 60).
+
+### 2026-12-01 15:20: Polish 022 bar 18 accents added to gold (Solution Review https://claude.ai/artifact/M1P977CHyCtp16zs7EFXr4, Q5; registry "Gold confirmed by you" https://claude.ai/artifact/C57er9UFFBiN7Feui3f1wj)
+The user accepted the review's gold proposal. Two accents are printed midway between the staves over the lower chords of bar 18
+(Eb3 Ab3 Db4, Eb3 Bb3 Db4), about 2.5 interlines from them and 5 from the upper chords; gold had none. Two print `articulate`
+overrides in eval/polish_overrides.jsonl (lines 130 and 131, column 0, `^`). Rebuilt print gold from
+data/raw/polish_scores/gold_terminated: only 022 changes, only those two lines. Polish 022 single pass (stored dpo_control
+beam 4, Voicing, whole page, slurs by note, print fixes): 5.00 -> 4.90. Backup in
+~/projects/noteworthy_gold_backups_2026-11-30/accents_022_b18_2026-12-01.
+
+### 2026-12-01 15:40: strong accent drawn as V, Solution Review phase 2 (https://claude.ai/artifact/LtpzcBa8Tox2rtR89kMYV6; Problem Review https://claude.ai/artifact/Rw7vg1VAZRvrZaWRJXfFei)
+
+48 units on Spec 5 (3.1 V below the dot 39, 3.2 wedge over a dot 7, 3.3 gold candidate 2). Scratch: the session
+scratchpad `sr_strong_v/` (strong_v.py, build_strong.py, ft_strong.py, eval_strong.py, probe_strong.py, q4/, compare_strong.py).
+- **Renderers (Q1):** Verovio draws articMarcatoBelow (a V under the dot) with `placement="below"`, all five fonts;
+  MuseScore 3.6.2 ignores the placement. Render sources: 23,907 strong accents, 11,298 on stem-up notes, 19 placed
+  below, so training draws essentially no V.
+- **Elsewhere (Q2, Q6):** 6 of the 12 OLiMPiC scanned editions with the most stem-up strong accents draw a V (French,
+  German, about 1860-1910). Those labelled pages are OLiMPiC's dev and test, eval sets: not trainable. Night Album not opened.
+- **Decoding bias (Q7):** the ten p039 Vs get median p 0.29% (dpo_control, teacher-forced); 358 of 41,219 other
+  unmarked dev notes are at or above that. Out.
+- **3.2 (Q4), crop edits:** whiting the dot lowers p (not a merge); Verovio's wedge pasted in place stays at 0.05-0.2%;
+  whiting other dots or the hairpins above lifts one note to 10-12%; occlusion over the chord's own heads lifts p to
+  37%. Synthetic bar in training's renderer: Verovio look 49% read, Lemoine's thin wedge 36%. Cause only partly
+  established: the reader is weak on wedges over dotted stem-down chords, on renders too.
+- **Gold (Q5):** Op. 46 p017 bars 15 (A5) and 17 (C5 natural) print a wedge; gold has accents. Proposed as print
+  fixes, not applied (user's call); not in "Gold confirmed by you".
+- **Pilot (Q3):** dpo_control fine-tuned as the inner-breaks recipe (1,500 steps) on 759 strong-accent systems from 392
+  render scores, v (stem-up strong accents below) against up (same systems and labels, wedge above). 15 in-scope pages,
+  beam 4: 3.1 missed 39 (dpo_control), 39 (ft_plain), 37 (up), 21 (v); 3.2 7, 6, 3, 3; strong extras 3, 4, 9, 6.
+  Verovio's V pasted onto the print reads no better than the print's V (v arm 4.1% median against 13%): dose, not glyph.
+  Held-out renders: dpo_control already reads 497 of 598 on the V drawing.
+- **Dev, greedy, v against ft_plain:** Polish +0.044 [-0.178, +0.273]; Spec 5 +0.122 [-0.097, +0.372]; pooled +0.083
+  [-0.075, +0.252]. Strong accents missing Spec 5 41 to 27; accents missing +9 / +10, staccatos missing +16 / +19,
+  staccato extras -23 / -9 (marks net within 2 units). Fails the bar.
+- **Recommendation:** 2.1 as a builder option in the next full training's mix; 2.5 your call. Expected 48 to about 26
+  units, net about -19 on Spec 5 (0.14% of its cost). GPU 133 minutes.
+
+### 2026-12-01 16:10: Op. 46 p017 bars 15 and 17 made strong accents (V-accent Solution Review https://claude.ai/artifact/LtpzcBa8Tox2rtR89kMYV6, Q5; registry "Gold confirmed by you")
+The user accepted 2.5. The print draws a strong accent over the upper A5 (bar 15) and C5 natural (bar 17), and gold had kern's plain accent.
+Two `strong_accent` print fixes were added to eval/spec5_print_fixes.jsonl. The file counts bars from 0 (the opening partial bar is bar 0), so they are written as bars 14 and 16; in that numbering A5 sits at onset 0 and C5 at onset 3/2, each an eighth.
+Both fixes match their notes: a deliberately wrong pitch fails the page.
+The page score is unchanged at 8.38 (stored dpo_control beam 4), because the reader writes neither mark there.
+Backup is in ~/projects/noteworthy_gold_backups_2026-11-30/strong_v_p017_2026-12-01.
+
+### 2026-12-01 18:20: articulation stacked with fingering, Solution Review phase 2 (https://claude.ai/artifact/QX6syHpF96TgEN7TFQdihf; Problem Review https://claude.ai/artifact/2Ax4uMYZjbScA4MpDcD15j)
+
+Causes 3.1 (stacked, 37 units) and 3.2 (beside, 12), all Spec 5. The Problem Review's per-case list was gone with its
+scratch folder, so the cases were rebuilt from a rescore of the stored dpo_control beam-4 readings (Voicing, whole page,
+print fixes) and the pages it named, and classed by eye: 36 stacked, 2 beside probed (3 Czerny p055 notes absent from the
+reading). Scratch: the session scratchpad `sr_finger/` (misses.py, cases.py, q2_spec.json, q2_probe.py, q2_reread.py,
+svg_pairs.py, finger.py, build_finger.py, ft_finger.py, tf_marks.py, synth_heller.py, tighten.py, compare.py,
+case_status.py, q1/, q3/).
+- **Q2 (numeral whited on the real crops):** a free beam-4 re-read writes 22 of 36 stacked marks (0 before); marks with
+  no numeral in the same systems 1 to 3 of 16. Teacher-forced p > 0.5 for 13 of 36. Not the numeral: Op. 38 p020's dot
+  under a tenuto under the numeral (p falls), Czerny p055's dots in a beamed column, 31761040752289 p204, a few more.
+- **Q1:** 0.86% of articulated notes in all 20,455 render sources carry fingering (158 scores); Verovio draws it, and in a
+  random 1,000 render scores 3.1% of drawn marks have a numeral in their column. **Q6:** no source labels fingering;
+  Smashcima strips it; OLiMPiC has 11 of 50,479. **Q7:** no labelled, non-benchmark fingered real pages.
+- **Q3 (renders, the recipe's step 3, not reproduced):** dpo_control reads marks under Verovio numerals nearly as well
+  as bare (held-out pilot renders: accents 245/247, staccatos 972/1,000, tenuti 48/54 of 258/1,024/60); Heller p021's
+  shape 192/192 with numerals at Verovio's gap, touching the accent, 20% larger, clean or degraded.
+- **Q4 pilot:** the inner-breaks review's plain-arm systems redrawn with numerals (70% of marked notes on the mark's side,
+  15% of others; labels byte-identical), fine-tuned as ft_plain (its matched control). In-scope pages, beam 4: stacked
+  marks written 17 of 39 against 11 (Heller p021 missing 13 to 3, but Op. 38 p020 20 to 27, BSG p008 6 to 11). Dev,
+  greedy: Polish -0.174 [-0.443, +0.072], Spec 5 -0.003 [-0.193, +0.195], pooled -0.088 [-0.249, +0.067]: misses the
+  bar; stacked marks written 19 of 39 in both arms. Extra marks: Spec 5 tenuti 14 to 26, staccatos 69 to 85; Polish
+  staccatos 43 to 16.
+- **Recommendation:** 2.6, live with it; what in these editions' numerals suppresses the mark goes to the queued
+  edition-glyph survey; labelled real scans (2.5) are the fallback and need the user's OK. Expected change: none; a full
+  fix of the numeral cause would be about 25 units, about 0.010 off Spec 5's mean and 0.005 pooled.
+- GPU about 140 minutes: 13:28-17:58 on the shared lock less the V-accent review's logged jobs (about 133), plus 3 for
+  the re-reads.
+
+### 2026-12-02 03:30: three approved builders moved into train/ for the next full run (2.2 broken beams, 2.6 long accents, 2.1 V accents)
+
+The user approved inner-beam-breaks 2.2 (https://claude.ai/artifact/Am6mvhSYxdF83bGkpAFuyj), between-staves 2.6
+(https://claude.ai/artifact/M1P977CHyCtp16zs7EFXr4; accents stretched at Verovio's place, the piloted form) and
+strong-V 2.1 (https://claude.ai/artifact/LtpzcBa8Tox2rtR89kMYV6) for the next full training. The pilot code from the session
+scratchpad (`sr_inner_breaks/`, `sr_between/`, `sr_strong_v/`) is now proper builder options. The meter step is no longer patched:
+- `train/seq/broken_beams.py` (`build_seq_dataset.py --broken-beams`);
+- `train/seq/long_accents.py` (`--long-accents`);
+- `train/seq/v_accents.py` (`--v-accents`).
+
+Tests: `train/test_broken_beams.py` (12), `test_long_accents.py` (5, on Verovio's drawings in all five fonts), and
+`test_v_accents.py` (5). The labels behave as in the pilots: broken beams only insert `beam:end beam:begin`, and
+V and long accents leave the label unchanged.
+- **Sets** (all 20,644 render scores, tuplet numbers hidden "often" as in the pilots), in `data/seq516g_data/seq2/`,
+  with staff positions in both `staff_positions` and `staff_positions_v2` (no nulls):
+
+  | Set | Crops |
+  | --- | --- |
+  | `pdmx_broken_beams` (4 a score) | 8,226 |
+  | `beams_broken_beams` (thick beams, 2) | 4,785 |
+  | `pdmx_long_accents` | 4,020 |
+  | `beams_long_accents` | 2,423 |
+  | `pdmx_v_accents` (up to 10 a score) | 850 (4,556 strong accents) |
+
+  Together that is 20,304 crops, about 6.5% of `train_seq.sh`'s mix at weight 1. The builds were rerun on scores
+  1-400 with 3 and 8 workers, and gave the same files byte for byte.
+- **Mix:** `scripts/build_seq_data.sh` builds the five sets, and `scripts/train_seq.sh` trains on them, each at
+  weight 1. `staff_experiment.sh`'s defaults are unchanged. A pod run through it takes the sets with
+  `NW_EXPERIMENT_EXTRA_DATA="pdmx_broken_beams:train beams_broken_beams:train pdmx_long_accents:train
+  beams_long_accents:train pdmx_v_accents:train"`.
+- **Departures from the pilots:**
+  - Every render score is used, not the first 7,000 or the 690 strong-accent scores.
+  - The choices are drawn from the builder's seeded generator, not one seeded by the system's content (that seeding
+    was the matched controls').
+  - 2.6 takes only systems with an accent. The pilot took the broken-beam control's systems, of which about 12%
+    had one.
+  - 2.6 leaves out the pilot's staccato dots moved beside the stem: that is cause 3.3, which is lived with.
+  - An accent that cannot be read drops its system (`UnreadAccent`), never silently. The drop is listed in the
+    score's `unread_accents.txt` and counted in the build's summary line. The pilot logged such accents and left them
+    at their usual width; it had 0 cases in its 1,032 systems with marks. A rebuild of both long-accent sets into the
+    scratchpad counted 0 drops, with crops identical to the built sets.
+- **By eye** (docs/TRAINING_DATA_CHECKS.md): 8 crops against their labels.
+  - Broken 2+2 sixteenths (plain).
+  - A hidden-number 6in4 group broken 3+3 (plain), and a shown 6in4 broken 3+3 under thick beams, zoomed.
+  - Long accents at about 2.3-2.8 interlines on both staves, plus one of the unwidened 30%.
+  - V under a stem-up chord and a V under an accent.
+
+  Each label matched its print.
+- GPU 0 minutes (CPU builds, 14 minutes).
+
+### 2026-12-02 03:45: grace flags, Q16-Q19: four augmentation pilots (Solution Review https://claude.ai/artifact/PCze6wM6VzqP27yXSrwGgf; answers in pending_docs/grace_solution_review.md until docs access returns)
+
+The user's ruling of 2026-12-01: four augmentations, each a key question "does a fine-tune with X help?", answered
+by a pilot against a matched control. A Retrospective comes only after a change is proven.
+
+- **Method.**
+  - Control: the inner-breaks review's ft_plain (1,500 steps from dpo_control, batch 2 arm / 2 hidden-group / 4
+    ordinary crops). Each arm changes one thing, with the same pool sizes and seed.
+  - Dev: read greedy under the learned crop E. The control was re-read under E (Polish 3.033, Spec 5 4.179).
+  - Score: the headline (Voicing, slurs by note, whole page, `--ambiguous-marks --either-ottava`, print fixes),
+    with Polish print gold rebuilt by `gold_overrides.py`.
+  - Interval: paired page bootstrap, 5,000 resamples.
+  - Dev graces: paired by pitch order against print-fixed gold. Control: 17 of 239 Polish, 23 of 264 Spec 5.
+  - The same 4 Polish graces (047 bars 5-6) flip between pilots, so ±5 graces is noise.
+
+| Arm | Polish [95%] | Spec 5 [95%] | Pooled [95%] | Graces wrong P / V |
+|---|---|---|---|---|
+| (a) graces inside beamed groups | +0.338 [+0.002, +0.713] | +0.162 [-0.163, +0.540] | **+0.250 [+0.017, +0.512]** | 24 / 33 |
+| (b) staff gaps 8-11.5 interlines | -0.051 [-0.268, +0.158] | +0.031 [-0.268, +0.416] | -0.010 [-0.197, +0.206] | 20 / 17 |
+| (c) v2 bleed calibrated to the scans | +0.031 [-0.135, +0.212] | +0.047 [-0.193, +0.321] | +0.039 [-0.108, +0.200] | 18 / 22 |
+| (c) v3 heavy bleed, share 0.05 | -0.033 [-0.287, +0.214] | +0.052 [-0.154, +0.287] | +0.009 [-0.155, +0.181] | 17 / 17 |
+| (c) v4 ink pooling, share 0.15 | +0.032 [-0.133, +0.210] | +0.006 [-0.186, +0.210] | +0.019 [-0.108, +0.154] | 10 / 21 |
+| (c) v5 ink pooling, share 0.30 | +0.010 [-0.194, +0.208] | +0.067 [-0.138, +0.248] | +0.038 [-0.100, +0.170] | 17 / 19 |
+
+- **(a) Beamed graces.**
+  - New builder option `--beamed-graces` (`train/seq/beamed_graces.py`). Figures of 1-3 graces go before an inner
+    note of a group, half matching the next note's count (Q9's pilot had none matching).
+  - Held-out renders: graces that differ from their neighbour are read right 92%, up from 65%.
+  - Dev: Op. 67 p011's 10 inside-group graces are all fixed.
+  - But the arm writes 52 graces too many on Spec 5, and reads Czerny Op. 821 p023's four-note 32nd groups as 16ths
+    (18 graces). Note insertions and deletions rise by 233 and 147 units.
+  - The shape is learnable; this build over-teaches graces.
+- **(b) Wide gaps** (`--wide-staff-gaps`: the usual draw mapped onto spacingStaff 16-23, so the arm differs only in
+  the gap).
+  - The headline is flat.
+  - Errors move between kinds. Tuplets -95 / -290 units and voices -49 / -123. Notes +49 / +195 and whole bars
+    +37 / +184. Beams -11 / -16 and articulations +18 / +32 (Polish / Spec 5).
+- **(c) Bleed**, five versions. v1 is Q13's, on the old crop. v2-v5 are above.
+  - v2 is calibrated on renders: beam runs at most 0.42 interline, white at least 0.14. The scans measure 0.35-0.38
+    and 0.16-0.22.
+  - v4 is new: `omr.augment.InkPooling`, a closing of the ink that fills narrow white and leaves stroke thickness
+    unchanged.
+  - Every version lowers Polish beam units (190-215 against 223).
+  - None fixes the fused flags of Op. 53 p005 / p007.
+  - v4's grace drop (Polish 17 to 10) did not repeat at twice the share.
+  - `SystemDataset(bleed=...)` replaces `bleed_share`.
+- **(d) Algorithmic scan looks** (rough edges, mottled ink, closing, Polish ink, two combinations), with dpo_control
+  at beam 4 on the 18 failure pages' renders.
+  - None reproduces the Polish stable failures. The one Polish reproduction is cause 3.3's heavy flags (017 bar 22,
+    081 bar 7).
+  - Spec 5's misreads come back under rough, mottled and closing (9 of 13-16, against 4 clean).
+  - Not reproduced, so no fine-tune (the user's rule).
+- **Code:**
+  - `train/seq/beamed_graces.py`, `test_beamed_graces.py` (8 tests);
+  - `build_seq_dataset.py` options and `staff_spacing`, `test_staff_spacing.py` (3);
+  - `omr.augment.InkBleed` / `InkPooling` with `test_augment.py` (8).
+  - Scratch: `grace_ab/` in the session scratchpad.
+- **GPU** 228 minutes: 2026-12-01 17:58-20:51 and 2026-12-02 00:56-03:34.
+- **Next, the user's call:**
+  - one more seed of ink pooling (about 25 GPU minutes);
+  - a revised beamed-grace builder (figures up to 4 graces, 32nd groups, some figures before the group);
+  - or live with it.
+
+### 2026-12-02 06:30: strong accent drawn as V, Q8 (p041's Vs) and Q9 (3.2, wedge over a dotted stem-down chord) (Solution Review https://claude.ai/artifact/LtpzcBa8Tox2rtR89kMYV6; answers in pending_docs/v_accent_solution_review.md until docs access returns)
+
+The user's questions of 2026-12-01, answered with the root-cause recipe under the learned crop E. Nothing adopted.
+Scratch: the session scratchpad `sr_strong_v2/` (v2lib.py, p041*.py, own_prefix.py, synth_v.py, wedge_edits.py,
+synth_wedge.py, label_counts.py, missed_strong.py, pilot/).
+- **Q8, the page:** Heller Op. 45 (Lemoine) p041, not Op. 46. Its system 1 prints 13 Vs (bars 1, 2 and 4). The v
+  arm's in-scope read missed 12 of them; under E it misses 11 (and drops one chord). Gold is right on all 13.
+- **Q8, causes of the 12** (v arm, teacher-forced log p of the gold strong accent; 5 + 4 + 3, unattributed 0):
+  - **The gate (5):** the five read at 0.54-0.90 when gold's earlier Vs are fed, and fall to 0.00-0.36 on the arm's
+    own reading, once it has missed the system's first V. dpo_control and ft_plain fall to 0.02 or less on all ten.
+  - **The dotted row (4):** at 0.00-0.40 even with gold fed. Whiting the other notes' dots lifts each to
+    0.80-0.89 (the arm 6 to 10 of 10; dpo_control 1 to 5).
+    - Renders reproduce it for dpo_control and ft_plain: 19-30 of 160 written greedily in dotted rows, against
+      121-125 with only the V notes dotted.
+    - The v arm reads Verovio's dotted rows (127-150) but not Lemoine's.
+    - 170 of 8,679 V-eligible strong accents in the render sources sit in a dotted row.
+  - **Bar 4 (3):** B3+G4 chords under the treble staff. p 0.01 or less in every edit, 0.25 or less with the bar
+    alone. Every reader drops or merges chords there. Ledger chords on renders read like the rest: not reproduced.
+  - **Not the cause:** the glyph (Verovio's V pasted: 4/10), the gap (lowered half an interline: 6/10), the words and
+    pedal marks (7/10), the crop edge, and the sequence position (bars 1-2 alone read the same).
+- **Q9, census:** 19 wedges over dotted stem-down chords on Spec 5 (Op. 45 p039 3, p045 8, p046 4, p047 4); Polish
+  print gold has no strong accent.
+  - dpo_control beam 4 under E misses 6: p039 bar 12 ×3 and p047 bars 5, 6 and 9. p040 bar 16 (wedge on "mf", no
+    dot) is a different shape.
+  - Of the 6: 5 are under 0.5 even with gold fed, and p047 bar 6 is the gate (0.90 fed).
+  - Occlusion: the chord's own heads, 3.5-4.2 interlines under the wedge, hold p039's wedges down (+1.7 to +4.0
+    log p when hidden).
+  - Renders reproduce it: the dotted chord is written greedily 89-99 of 128, against 115-128 for each control (no
+    dot, single head, plain accent).
+  - 2.6% of stem-down strong-accented chords in the sources are dotted (319 of 12,346).
+- **Q9 pilot:** `pilot/dotted_wedges.py` dots every stem-down strong accent alone in its voice, in drawing and label.
+  1,036 systems from 397 scores, 3,180 dotted wedges, 2 crops checked by eye. The inner-breaks recipe, 1,500 steps
+  from dpo_control, against ft_plain (its greedy dev reads under E from grace_ab).
+  - **Synthetic and held-out:** renders 128/128; held-out 412/425 (ft_plain 364, dpo_control 354). Real p039/p047
+    wedges teacher-forced 0.82-0.95.
+  - **In scope, beam 4:** 3.2 missed 6 to 0 of 19; strong accents missing 46 to 38, extra 3 to 10 (5 on p039 bar
+    12's unmarked dotted chords); page cost 1,483 to 1,328 units.
+  - **Dev, greedy:** Polish +0.047 [-0.146, +0.241], Spec 5 +0.255 [-0.031, +0.572], pooled +0.151 [-0.021, +0.332].
+    Fails the bar, and both sets are worse in the point estimate. Spec 5 3.2 missed 4 to 0. Staccatos missing 40 to
+    72 (Polish) and 121 to 180 (Spec 5): the arm learns that a dot over a stem-down note comes with a wedge.
+- **Recommendation:** 2.1 stays as approved.
+  - New option 2.1b, not piloted: dot the neighbours of V notes in their beamed group.
+  - 2.Q9 as built is not recommended. A revision with wedge-less dots is the user's call (about 40 GPU minutes).
+  - No gold proposals.
+- **GPU** 70 minutes on the shared lock (03:54-06:11), local; CPU builds and scoring otherwise. No Vast.
+
+### 2026-12-02 06:45: articulation between the staves, Q6 (placement on the real page) and Q7 (gap-placement pilot) (Solution Review https://claude.ai/artifact/M1P977CHyCtp16zs7EFXr4; answers waiting in pending_docs/between_staves_solution_review.md)
+The user queued these questions after asking whether "a placement problem" had been tested. Nothing adopted. Scratch is in the
+session scratchpad, `sr_between_place/`: q1.py, q1_clean.py, q1_bar1.py, gap_marks.py, build_gap.py, ft_gap.py, synth_gap.py,
+gap_bands.py, compare_dev.py.
+- **Q6, Op. 46 p011 system 0 under crop E:** the real accent pixels were moved, and p was teacher-forced on each reading
+  with its accents taken out.
+  - The 2.6 arm (ft_marks): bar 1 goes from p 0.003 as printed to 0.65 at Verovio's head side and 0.34 just under the
+    beam; the same distance sideways stays at 0.00-0.01. Bars 2-3's accents lowered 1.5-2 interlines into the gap: 8 read
+    → 0.
+  - Squeezing bar 1 to 3.1 interlines, or raising it to bars 2-3's height, does nothing. The distance from the note's
+    end is the cause. It is placement.
+  - dpo_control and ft_plain stay at p ≤ 0.13 at the head side (width first).
+- **Crop E changed p011:** 2.6 arm against ft_plain, beam 4, is 2 against 12 accents missed. Under the old crop it is 11
+  against 11, as reported on 2026-12-01; that number was measured with the old crop.
+  - The 8 accents read in bars 2-3 come from a run started by two accents at p 0.42 and 0.63; the other six have p
+    0.02-0.10.
+  - Papering the 20 rows of slur tops above the old crop's top takes the free reading from 8 to 0.
+- **Distances, measured by eye** (Op. 46 p010 and p011, Op. 19b p013, 138300 p009, Polish 022; 37 accents):
+  - accents of upper-staff notes: 0-3.2 interlines below the staff, median 1.0;
+  - accents of lower-staff notes: 3.0-5.3 above the lower staff, median 3.2;
+  - training renders' gap side: median 1.37.
+  - An automatic ">" finder was tried first and dropped (it found beams; it missed accents on lines).
+- **Q7 pilot:**
+  - Arm: the 2.6 arm's systems and long accents. On 70% of accented systems, every accent glyph is moved in the SVG to
+    its staff's gap side at a drawn measured distance (1,502 moved; 58 held nearer for room, logged).
+  - Fine-tune: 1,500 steps, ft_marks' recipe. Control: ft_plain.
+  - Synthetic, 4.2-interline accents in the gap, greedy crop E: gap arm 0-2%, 2.6 arm 0-8%, control 0%. 1.4-interline
+    accents: 100% up to 4 interlines for all three.
+  - Long-accent pages, accents missed: 24 (control), 8 (2.6), 9 (gap).
+- **Dev, greedy, crop E, against ft_plain:**
+  - Gap arm: Polish +0.084 [-0.142, +0.323], Spec 5 -0.095 [-0.284, +0.067], pooled -0.005 [-0.154, +0.142]. It misses
+    the bar.
+  - 2.6 arm, re-measured under crop E: Polish +0.056 [-0.169, +0.293], Spec 5 +0.127 [-0.039, +0.302], pooled +0.091
+    [-0.047, +0.235]. On the old crop it was -0.023.
+  - Accents missed 93 → 37 (2.6) and 38 (gap); accents added 30 → 72 and 96.
+  - Op. 30 p003 accents added: 2, 12, 13.
+  - Spec 5 staccatos added 70 → 82 (2.6) and 139 (gap).
+- **Recommendation:** 2.6 stays as approved, without the gap move ("also moved into the gap" is withdrawn). For the
+  user:
+  - 2.6's pilot now leans worse under crop E (not significant);
+  - long accents 2 or more interlines into the gap remain unread (live with it, or a bigger-dose pilot).
+  - No gold proposals.
+- **GPU:** about 135 minutes on the shared lock (03:36-06:32 with another agent's holds), local. No Vast. CPU builds
+  took 3 minutes.
+
+### 2026-12-02 07:20: edition glyphs the reader has never seen, survey and Problem Review (pending_docs/glyph_survey_problem_review.md; no doc yet)
+
+The user's queued survey: each dev edition's rests, accents, staccato, flags, accidentals, clefs, time signatures and
+dynamics against training's shapes (Verovio's five fonts and MuseScore's six engraving one specimen with training's
+own code, plus the plate imitations), and the units charged where training has no such shape. Stored dpo_control
+beam-4 readings under crop E (crop_adopt/reads/learned), headline scorer reproduced (Polish 2.74, Spec 5 3.81),
+ned_costs whole page with print fixes, Polish print gold rebuilt today. Scratch: the session scratchpad `glyph_survey/`.
+- **Charged on the eight classes:** 2,206 units (Polish 538, Spec 5 1,668): rests 866, accidentals 377, flags 280
+  (+31 grace), staccato 263, accents 227, time signatures 88, clefs 74, dynamics 0 (OMR-NED compares none).
+- **On shapes training does not draw: 150** (1.0% of dev units), all in the three known articulation causes; no new
+  shape class. Staccato drawn as a stroke 59 (Polish 065, Op. 19b FE mono, Op. 53 FE colour), strong accent as a V
+  below 54 (Heller Op. 45), long thin accents 37 (Heller Op. 46, Op. 19b, 138300).
+- **Strokes, the recipe:** on the real crops (teacher forcing on the E reading, CPU) each stroke made a training-size
+  dot lifts p(staccato) above 0.5 for 9 of 23 missing on Polish 065 and 5 of 11 on Op. 19b (whited 0, inked black 4
+  and 0). Renders of a 065-like system (training's renderer, 16 seeds, beam 4): dots 448/448 written, Bravura's
+  staccatissimo stroke in their place 4/448, grey stroke 40/448. Training labels 0 staccatissimo (no token) while
+  Verovio draws them, stroke-like in Bravura and Petaluma: a stroke is what training teaches to read as nothing.
+- **Numerals (handed by the fingering review): not a glyph cause.** 36 stacked cases re-located in E's crops: p > 0.5
+  as printed 2, numeral whited 10, Verovio's numeral in its place 3, printed numeral shrunk to Verovio's size 3,
+  moved 0.6 il from the staff 9. Its place, not its typeface or size, suppresses the mark.
+- **Covered shapes, other mechanisms (not this problem):** flags 170 units are gold-flagged notes the reader beams
+  (89 on 138300 p008/p009, whose kern lacks the print's beams; 12 units are real flag-count misreads); time
+  signatures 48 units are a printed C read as C that gold, as music21 parses it, has as 4/4 (`*met(C)` dropped or
+  absent); rests mostly voice structure (Polish 069 61 extra, Czerny p046 60, p071 34).
+- **Proposals, not applied:** 138300 p008/p009 beams (print fixes); a scorer change to read `*met`; candidate beam
+  bars in `glyph_survey/gold_beam_candidates.txt`. Recommendation: 0 child Problem Reviews; a Solution Review for
+  stroke staccatos (the user's question first: staccato or staccatissimo).
+- **GPU:** 0 minutes (every probe on the CPU). No Vast.

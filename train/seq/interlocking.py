@@ -121,6 +121,11 @@ def beam_groups(measure: ET.Element, voice: str) -> list[list[ET.Element]]:
     return groups
 
 
+def heads(group: list[ET.Element]) -> list[ET.Element]:
+    """A group's notes without their chords' later members."""
+    return [n for n in group if n.find("chord") is None]
+
+
 def beamed_by_beat(notes: list[ET.Element], onsets: list[int], beat: int) -> None:
     """Beams each beat's notes of one voice together (begin ... end); a beat's lone note keeps a flag."""
     for n in notes:

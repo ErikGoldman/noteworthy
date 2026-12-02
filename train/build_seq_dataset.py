@@ -27,7 +27,21 @@ accompaniment), their numbers hidden as --unmarked-tuplets hides them; the label
 
 With --interlocking only systems with runs of sixteenths are taken, and a run a bar is split between two voices
 whose notes alternate, each holding hidden rests where the other plays, on one staff or across the two
-(seq.interlocking: Czerny's and Mendelssohn's figures); the label follows the print.
+(seq.interlocking: Czerny's and Mendelssohn's figures); the label follows the print. --shared-beams is its successor
+(seq.shared_beams): one voice's run crossing the staves under one beam, or two voices of a staff each running to the
+barline, both beam levels labelled.
+
+With --broken-beams only systems with a group whose second beam can break inside it are taken, and some such groups
+are broken at the middle of the beats they span (seq.broken_beams: 2+2, 3+3, 4+4, as Op. 46 and Heller print them);
+the label follows the print. With --long-accents only systems with accents are taken, and on most of them every
+accent is drawn 2 to 5 interlines wide at its usual place (seq.long_accents), as Op. 46 and 138300 print them. With
+--v-accents only systems with a strong accent on a stem-up note are taken, and those accents are placed below, drawn
+as a V under the note (seq.v_accents), as Lemoine's plates print them. These two leave the label as it is.
+
+With --beamed-graces only systems with a beamed group are taken, and grace figures are put inside some groups
+(seq.beamed_graces: Op. 67's slashed eighth among sixteenths); the label follows the print. Piloted 2026-12-02 and
+not adopted: it invents graces on scans (MARKS.md). With --wide-staff-gaps the staves stand 8 to 11.5 interlines
+apart (WIDE_STAFF_SPACING), as the Polish scans print them, the build otherwise drawn as without it.
 
 With --thick-beams beams are drawn heavier, as on old plates and in copyists' hands, where
 a single beam can be as thick as a printed double one. A model that only ever saw thin
@@ -46,7 +60,8 @@ Labels give pitches as printed, ottavas as tokens (seq.ottava).
 Writes DIR/samples/<score index>/s<k>.png + .lmx, and DIR/samples.train.txt listing
 every sample. A score's directory is written whole or not at all, so an interrupted
 run resumes where it stopped. Scores that hang inside Verovio are listed in
-DIR/hung.txt and skipped by later runs.
+DIR/hung.txt and skipped by later runs. With --long-accents, a system dropped because one of its accents
+could not be read is listed in its score's directory (UNREAD_ACCENTS_LOG), and the drops are counted at the end.
 """
 from __future__ import annotations
 
@@ -76,7 +91,11 @@ from omr.pieces import pdmx_license_conflicts
 from omr.render import FONTS, SVG_NS, UNITS_PER_INTERLINE_PER_UNIT, layout_svg
 from seq.staff_positions import Staves, staff_count
 from seq.joined_bars import with_bars_joined
+from seq.beamed_graces import graces_in_beamed_groups
+from seq.broken_beams import broken_second_beams
 from seq.interlocking import interlocked
+from seq.long_accents import UnreadAccent, has_accents, with_long_accents
+from seq.shared_beams import shared_beams
 from seq.split_triplets import split_triplets
 from seq.note_x import head_x
 from seq.ottava import TOKEN_ATTRIBUTE, move_octaves, notes_under_ottavas, written_part
@@ -85,6 +104,7 @@ from seq.time_symbols import TOKEN_OF_SYMBOL, token_of, with_time_symbol
 from seq.tuplet_display import HIDING_MIXES, PLAIN_LOOK, ScoreTuplets, TupletDrawing, TupletLook, hide_as_engravers_do, set_look
 from seq.tuplet_numbers import HIDDEN, START, starts_hidden_tuplet
 from seq.tuplet_svg import restyle_tuplets
+from seq.v_accents import strong_accents_below
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("NW_DATA", ROOT / "data"))
@@ -99,6 +119,7 @@ MAX_TOKENS = 1000          # the model's sequence limit, with room for <bos>/<eo
 INTERLINE_PX = (14.0, 26.0)
 MARGIN_INTERLINES = (0.5, 3.0)
 HUNG_SCORE_S = 300         # a score not done by then is hung inside Verovio
+UNREAD_ACCENTS_LOG = "unread_accents.txt"  # in a score's directory: each system dropped for an accent it could not read
 PART_NAME_HIDDEN = 0.85    # only a score's first system shows the instrument name
 KEEP_FIRST_TUPLET_NUMBER = 0.5
 TUPLET_NUMBERS_HIDDEN = 0.2  # of systems with tuplets, as engravers do once a passage settles
@@ -158,6 +179,12 @@ class Style:
     joined_bars: bool = False  # some bars drawn as one, the label keeping them (seq.joined_bars)
     split_triplets: bool = False  # triplet groups split across the staves, numbers hidden (seq.split_triplets)
     interlocking: bool = False  # sixteenth runs split between two alternating voices (seq.interlocking)
+    shared_beams: bool = False  # sixteenth runs shared across the hands or between two voices (seq.shared_beams)
+    beamed_graces: bool = False  # grace figures inside beamed groups (seq.beamed_graces)
+    wide_staff_gaps: bool = False  # staves WIDE_STAFF_SPACING apart, as some scans print them (8 to 11.5 interlines)
+    broken_beams: bool = False  # second beams broken inside groups (seq.broken_beams)
+    long_accents: bool = False  # accents drawn 2 to 5 interlines wide (seq.long_accents)
+    v_accents: bool = False  # stem-up strong accents placed below, drawn as a V (seq.v_accents)
 
 
 def is_training_score(source: str, conflicts: set[str]) -> bool:
@@ -375,12 +402,26 @@ EDGE_MARGINS = ("rightMarginClef", "rightMarginKeySig", "rightMarginMeterSig", "
 EDGE_MARGIN_UNITS = (1.0, 2.0)   # Verovio's default and its maximum, in half staff spaces
 
 
-def engraving_options(rng: random.Random) -> dict:
+STAFF_SPACING = (6, 16)  # Verovio's spacingStaff, half interlines between the staves: 3 to 8 interlines
+WIDE_STAFF_SPACING = (16, 23)  # 8 to 11.5 interlines, the Polish dev scans' gaps
+
+
+def staff_spacing(rng: random.Random, wide: bool) -> int:
+    """The gap between the staves. The wide range maps the usual draw onto its own, so a wide build takes the same
+    random draws as a plain one and differs from it in the gap alone."""
+    drawn = rng.randint(*STAFF_SPACING)
+    if not wide:
+        return drawn
+    (lo, hi), (wide_lo, wide_hi) = STAFF_SPACING, WIDE_STAFF_SPACING
+    return round(wide_lo + (drawn - lo) * (wide_hi - wide_lo) / (hi - lo))
+
+
+def engraving_options(rng: random.Random, wide_staff_gaps: bool = False) -> dict:
     return {
         "font": rng.choice(FONTS), "breaks": "none", "adjustPageWidth": True, "adjustPageHeight": True,
         "pageMarginLeft": 0, "pageMarginRight": 0, "pageMarginTop": 0, "pageMarginBottom": 0,
         "header": "none", "footer": "none", "unit": 9.0, "scale": 100,
-        "spacingStaff": rng.randint(6, 16), "spacingLinear": rng.uniform(0.15, 0.4),
+        "spacingStaff": staff_spacing(rng, wide_staff_gaps), "spacingLinear": rng.uniform(0.15, 0.4),
         "spacingNonLinear": rng.uniform(0.45, 0.75), "staffLineWidth": rng.uniform(0.1, 0.3),
         "stemWidth": rng.uniform(0.1, 0.35), "barLineWidth": rng.uniform(0.15, 0.5),
         "ledgerLineThickness": rng.uniform(0.15, 0.4), "beamMaxSlope": rng.randint(5, 20),
@@ -727,7 +768,7 @@ def drawn_system(tk: verovio.toolkit, musicxml: str, rng: random.Random, style: 
                  line: int | None = None, look: TupletLook = PLAIN_LOOK, label_part: ET.Element | None = None
                  ) -> DrawnSystem | None:
     """render_system's drawing, with the SVG and the crop's place in its raster."""
-    options = engraving_options(rng)
+    options = engraving_options(rng, style.wide_staff_gaps)
     if style.marks:
         options |= ottava_options(rng)
     if line is not None:
@@ -756,6 +797,8 @@ def drawn_system(tk: verovio.toolkit, musicxml: str, rng: random.Random, style: 
         svg = old_quarter_rests(svg, options["font"])
     if line is not None:
         svg = only_line(svg, line)
+    if style.long_accents:
+        svg = with_long_accents(svg, rng, SVG_UNITS_PER_INTERLINE)
     use_smufl_fonts()  # music symbols in text (tempo marks) need the SMuFL fonts in cairo
     image = rasterized(svg)
     ys, xs = np.nonzero(image < 128)
@@ -824,6 +867,16 @@ def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool
                 continue  # no triplet figure to split: the set holds split figures only
             if style.interlocking and not interlocked(system.part, rng):
                 continue  # no run of sixteenths to split
+            if style.shared_beams and not shared_beams(system.part, rng):
+                continue  # no run of sixteenths to share
+            if style.beamed_graces and not graces_in_beamed_groups(system.part, rng):
+                continue  # no beamed group to hold a grace
+            if style.broken_beams and not broken_second_beams(system.part, rng):
+                continue  # no group whose second beam can break
+            if style.long_accents and not has_accents(system.part):
+                continue  # no accent to draw long
+            if style.v_accents and not strong_accents_below(system.part):
+                continue  # no strong accent on a stem-up note
             draw_some_meters_as_symbols(system.part, rng)
             draw_tuplet_numbers(system.part, unmarked_tuplets or style.split_triplets, tuplets, rng)
             lmx = linearize(system.part)
@@ -846,6 +899,10 @@ def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool
             drawn_right = (rendered is not None and rendered[1] is not None
                            and len(rendered[1].centres) == staff_count(lmx)
                            and ottavas_drawn_as_labelled(tk, system.part, neighbours or (0, 0)))
+        except UnreadAccent as unread:
+            with (partial / UNREAD_ACCENTS_LOG).open("a") as log:
+                log.write(f"{unread}\n")
+            continue
         except Exception:
             # Nothing may escape to the pool: CairoError cannot be unpickled, which kills
             # the pool's result thread and silently stalls every later score.
@@ -856,6 +913,12 @@ def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool
         written += 1
     partial.rename(target)
     return written
+
+
+def unread_accent_drops(out: Path, scores: set[str]) -> int:
+    """How many systems of the listed scores were dropped for an unreadable accent (seq.long_accents.UnreadAccent)."""
+    return sum(len(log.read_text().splitlines()) for log in (out / "samples").glob(f"[0-9]*/{UNREAD_ACCENTS_LOG}")
+               if log.parent.name in scores)
 
 
 def main() -> None:
@@ -879,6 +942,21 @@ def main() -> None:
     ap.add_argument("--interlocking", action="store_true",
                     help="systems with runs of sixteenths only, a run a bar split between two alternating voices "
                          "(seq.interlocking)")
+    ap.add_argument("--shared-beams", action="store_true",
+                    help="systems with runs of sixteenths only, a run a bar shared across the staves in one voice or "
+                         "between two voices of a staff, both beam levels labelled (seq.shared_beams)")
+    ap.add_argument("--beamed-graces", action="store_true",
+                    help="systems with beamed groups only, grace figures put inside some groups (seq.beamed_graces)")
+    ap.add_argument("--wide-staff-gaps", action="store_true",
+                    help="staves 8 to 11.5 interlines apart (WIDE_STAFF_SPACING) in place of 3 to 8")
+    ap.add_argument("--broken-beams", action="store_true",
+                    help="systems with a breakable group only, the second beam of some groups broken inside "
+                         "(seq.broken_beams)")
+    ap.add_argument("--long-accents", action="store_true",
+                    help="systems with accents only, most drawn 2 to 5 interlines wide (seq.long_accents)")
+    ap.add_argument("--v-accents", action="store_true",
+                    help="systems with a strong accent on a stem-up note only, those placed below as a V "
+                         "(seq.v_accents)")
     ap.add_argument("--note-x", action="store_true",
                     help="write each label head's x across its crop (<sample>.x.json, seq.note_x) where the drawing "
                          "holds the label's measures only")
@@ -887,8 +965,11 @@ def main() -> None:
     hung_log = args.out / "hung.txt"
     hung = set(hung_log.read_text().split("\n")) if hung_log.exists() else set()
     conflicts = pdmx_license_conflicts(DATA / "raw" / "pdmx")
-    style = Style(args.thick_beams, args.round_heads, args.marks, args.joined_bars, args.split_triplets,
-                  args.interlocking)
+    style = Style(thick_beams=args.thick_beams, round_heads=args.round_heads, marks=args.marks,
+                  joined_bars=args.joined_bars, split_triplets=args.split_triplets, interlocking=args.interlocking,
+                  shared_beams=args.shared_beams, beamed_graces=args.beamed_graces,
+                  wide_staff_gaps=args.wide_staff_gaps, broken_beams=args.broken_beams,
+                  long_accents=args.long_accents, v_accents=args.v_accents)
     drawing = TupletDrawing(args.tuplet_hiding, args.varied_tuplet_looks)
     jobs = [(i, s, args.out, args.systems_per_score, args.unmarked_tuplets, style, drawing, args.note_x)
             for i, s in enumerate(sources)
@@ -916,6 +997,9 @@ def main() -> None:
                    if p.parent.name in kept)
     (args.out / "samples.train.txt").write_text("\n".join(names) + "\n")
     print(f"{len(names)} systems from {len(jobs)} scores")
+    if style.long_accents:
+        print(f"{unread_accent_drops(args.out, kept)} systems dropped for an accent that could not be read "
+              f"(samples/*/{UNREAD_ACCENTS_LOG})")
 
 
 if __name__ == "__main__":

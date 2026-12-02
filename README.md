@@ -13,8 +13,9 @@ git clone --recursive <this repository> noteworthy && cd noteworthy
 
 This sets up the Python environments, downloads the training sources (about 30 GB, each checked
 against a checksum or pinned commit), builds the training pages and crops, trains the
-segmentation network (it finds staves and systems), builds the C++ recognizer and trains the
-sequence model (it reads each system). Every stage skips work already done, so it is safe to
+segmentation network (it finds staves and systems), trains the crop model (it chooses where each
+system's crop starts and ends), builds the C++ recognizer and trains the sequence model (it reads
+each system). Every stage skips work already done, so it is safe to
 rerun at any time; an interrupted run picks up where it stopped. Settings (step counts, data
 locations, worker counts) are environment variables listed in `scripts/common.sh`.
 

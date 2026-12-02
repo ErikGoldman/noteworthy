@@ -29,6 +29,15 @@ build_crops round --systems-per-score 2 --thick-beams --round-heads
 build_crops marks --systems-per-score 2 --thick-beams --marks
 # Prints often number the first tuplets of a run and no more: systems with tuplets, numbers hidden.
 build_crops unmarked --systems-per-score 2 --unmarked-tuplets
+# Figures the prints have and the sources almost never do (MARKS.md, 2026-12-02), each set in the styles its pilot
+# used, tuplet numbers hidden "often" as there: second beams broken inside groups (seq.broken_beams), accents 2 to 5
+# interlines wide (seq.long_accents), stem-up strong accents drawn as a V below (seq.v_accents; up to 10 systems a
+# score, as few scores have one).
+build_crops pdmx_broken_beams --broken-beams --tuplet-hiding often
+build_crops beams_broken_beams --systems-per-score 2 --thick-beams --broken-beams --tuplet-hiding often
+build_crops pdmx_long_accents --long-accents --tuplet-hiding often
+build_crops beams_long_accents --systems-per-score 2 --thick-beams --long-accents --tuplet-hiding often
+build_crops pdmx_v_accents --systems-per-score 10 --v-accents --tuplet-hiding often
 # v2: tuplet numbers drawn as the scores draw them (2026-11-17). The sets before it, olimpic_written
 # and olimpic_written_dev, are built by this script's history (git log scripts/build_seq_data.sh).
 (cd "$ROOT/train" && "$PY" build_olimpic_written.py "$olimpic/olimpic-1.0-synthetic" "$olimpic/lieder" "$data/olimpic_written_v2")
@@ -48,6 +57,8 @@ done
 (cd "$ROOT/train" && "$PY" find_staff_positions.py "$data/staff_positions" "$data/olimpic_written_v2:train" \
   "$data/grandstaff_written:train" "$crops/pdmx:train" "$crops/beams:train" "$crops/round:train" "$crops/marks:train" \
   "$crops/musescore:train" "$crops/unmarked:train" "$crops/smashcima:train" "$data/musicorpus:train" \
+  "$crops/pdmx_broken_beams:train" "$crops/beams_broken_beams:train" "$crops/pdmx_long_accents:train" \
+  "$crops/beams_long_accents:train" "$crops/pdmx_v_accents:train" \
   "$olimpic/olimpic-1.0-scanned:dev")
 (cd "$ROOT/train" && "$PY" find_staff_positions.py "$outer_dev/staff_positions" "$outer_dev/synthetic:dev" \
   "$outer_dev/scanned:dev")

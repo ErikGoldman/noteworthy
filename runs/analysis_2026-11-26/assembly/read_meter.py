@@ -16,7 +16,7 @@ import numpy as np
 
 GROUP_INTERLINES = 1.5
 TUPLET_REACH = 5.0
-# 9 (eight ninths) counts only with a grouper on a grid of ninths (grouping_data --grid 72); on grid 24 such a bar falls back as before
+# 9 is eight ninths: its onsets fall between grid 24's steps, so it counts only with a grouper on a grid of ninths (grid 72, grouper13)
 RATIO_OF_NUMBER = {3: Fraction(2, 3), 6: Fraction(2, 3), 5: Fraction(4, 5), 7: Fraction(4, 7), 9: Fraction(8, 9)}
 
 

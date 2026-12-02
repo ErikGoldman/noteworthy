@@ -15,6 +15,7 @@ main note they precede (no slash yet); articulations and fermatas (detector seg9
 from __future__ import annotations
 
 import bisect
+import math
 
 from collections import Counter
 from dataclasses import dataclass
@@ -22,7 +23,7 @@ from fractions import Fraction
 from xml.sax.saxutils import escape
 
 STATS = Counter()  # the writer's lenient repairs, reported by its caller
-DIVISIONS = 10080  # 2^5 * 3^2 * 5 * 7: 128ths, and triplets, quintuplets, septuplets and nine-tuplets of them
+DIVISIONS = 3360  # 2^5 * 3 * 5 * 7: 128ths, and triplets, quintuplets and septuplets of them; a system needing finer takes more (system_divisions)
 TYPE_OF_LENGTH = {Fraction(8): "breve", Fraction(4): "whole", Fraction(2): "half", Fraction(1): "quarter", Fraction(1, 2): "eighth",
                   Fraction(1, 4): "16th", Fraction(1, 8): "32nd", Fraction(1, 16): "64th", Fraction(1, 32): "128th"}
 TUPLET_OF_RATIO = {Fraction(2, 3): (3, 2), Fraction(4, 5): (5, 4), Fraction(4, 7): (7, 4), Fraction(8, 9): (9, 8)}
@@ -65,8 +66,21 @@ def pitch_xml(pitch: str) -> str:
     return f"<pitch><step>{step}</step>{f'<alter>{value}</alter>' if value else ''}<octave>{octave}</octave></pitch>"
 
 
-def divisions(length: Fraction) -> int:
-    return int(length * DIVISIONS)
+def divisions(length: Fraction, per_quarter: int) -> int:
+    """A length in quarters as MusicXML durations at per_quarter divisions a quarter; exact (system_divisions makes it so)."""
+    units = length * per_quarter
+    assert units.denominator == 1, (length, per_quarter)
+    return int(units)
+
+
+def system_divisions(bars: list[tuple]) -> int:
+    """The system's divisions a quarter: DIVISIONS, times what the onsets and bar lengths need beyond it (a nine-tuplet's ninths), so
+    that every duration written, a difference of those, is a whole number."""
+    per_quarter = DIVISIONS
+    for length, _, placements, _ in bars:
+        for t in [length] + [place[2] for place in placements.values()]:
+            per_quarter = math.lcm(per_quarter, Fraction(t).denominator)
+    return per_quarter
 
 
 def clef_xml(staff: int, glyph: str, line_from_position: int | None = None) -> str:
@@ -200,7 +214,7 @@ def tuplet_xml(place: TupletPlace) -> list[str]:
     return out
 
 
-def voice_notes(events: list, placements: dict, bar_length: Fraction, voice_number: int, staff: int, arcs_at: dict,
+def voice_notes(events: list, placements: dict, bar_length: Fraction, voice_number: int, staff: int, arcs_at: dict, per_quarter: int,
                 graces: dict | None = None, clefs: list[tuple[Fraction, str]] = ()) -> tuple[list[str], Fraction]:
     """One voice's notes in a bar, and how far into the bar they run; graces: each main event's grace notes, written before it; clefs:
     the staff's clef changes within the bar, (onset, glyph), each written before the voice's first note at or after its onset."""
@@ -219,13 +233,13 @@ def voice_notes(events: list, placements: dict, bar_length: Fraction, voice_numb
     for t in timed:
         e = t.event
         if t.onset > cursor:
-            out.append(f"<forward><duration>{divisions(t.onset - cursor)}</duration></forward>")
+            out.append(f"<forward><duration>{divisions(t.onset - cursor, per_quarter)}</duration></forward>")
             cursor = t.onset
         clefs_until(t.onset)
         for g in (graces or {}).get(id(e), []):
             out += grace_xml(g, voice_number, staff)
         if t.written is None:  # a whole-bar rest
-            out.append(f'<note><rest measure="yes"/><duration>{divisions(t.sounding)}</duration><voice>{voice_number}</voice>'
+            out.append(f'<note><rest measure="yes"/><duration>{divisions(t.sounding, per_quarter)}</duration><voice>{voice_number}</voice>'
                        f"<staff>{staff}</staff></note>")
             cursor = bar_length
             continue
@@ -238,7 +252,7 @@ def voice_notes(events: list, placements: dict, bar_length: Fraction, voice_numb
             if n:
                 parts.append("<chord/>")
             parts.append("<rest/>" if p is None else pitch_xml(p))
-            parts.append(f"<duration>{divisions(t.sounding)}</duration>")
+            parts.append(f"<duration>{divisions(t.sounding, per_quarter)}</duration>")
             ties = arcs_at.get((id(e), p, "tie"), [])
             parts += [f'<tie type="{kind}"/>' for kind in ties]
             parts.append(f"<voice>{voice_number}</voice><type>{type_name}</type>" + "<dot/>" * dots)
@@ -311,13 +325,42 @@ def clefs_by_bar(clefs: list[tuple[int, float, str]], bars: list[tuple], edges_p
     return out
 
 
-def arcs_by_event(reading) -> dict:
-    """For each event: its ties per pitch ('start', 'stop') and its slurs ((type, number)), from the reading's arcs between chords."""
+def next_in_voice(bars: list[tuple]) -> dict:
+    """Each seated event's successor in its voice across the system (staff and voice rank, by bar then onset): the event a tie from it
+    must end on."""
+    lanes = {}
+    for b, (_, events, placements, _) in enumerate(bars):
+        for e in events:
+            if id(e) in placements:
+                staff, rank, onset = placements[id(e)]
+                lanes.setdefault((staff, rank), []).append((b, onset, e))
+    out = {}
+    for lane in lanes.values():
+        lane.sort(key=lambda t: (t[0], t[1]))
+        out.update({id(x[2]): y[2] for x, y in zip(lane, lane[1:])})
+    return out
+
+
+def arc_kind(ea, eb, kind: str, following: dict, seated: set) -> str:
+    """A tie where the two share a note (letter and octave: a tie's end may have had its alteration misread) and the second is the next
+    event in the first's voice, else a slur; the bridge's reading where either is not seated. The bridge cannot see voices, and called
+    a tie a slur wherever another voice's chord stood between the two (258 of dev's ties)."""
+    if id(ea) not in seated or id(eb) not in seated:
+        return kind
+    shared = {p[0] + p[-1] for p in ea.pitches} & {p[0] + p[-1] for p in eb.pitches}
+    return "tie" if shared and following.get(id(ea)) is eb else "slur"
+
+
+def arcs_by_event(reading, bars: list[tuple]) -> dict:
+    """For each event: its ties per pitch ('start', 'stop') and its slurs ((type, number)), from the reading's arcs between chords, each
+    arc's kind by arc_kind."""
     out = {}
     slur_number = 0
+    following = next_in_voice(bars)
+    seated = {k for _, _, placements, _ in bars for k in placements}
     for a, b, kind in dict.fromkeys(reading.arcs):  # an arc read twice between the same chords is one
         ea, eb = reading.events[a], reading.events[b]
-        if kind == "tie":
+        if arc_kind(ea, eb, kind, following, seated) == "tie":
             for p in set(ea.pitches) & set(eb.pitches):
                 out.setdefault((id(ea), p, "tie"), []).append("start")
                 out.setdefault((id(eb), p, "tie"), []).append("stop")
@@ -331,16 +374,17 @@ def arcs_by_event(reading) -> dict:
 def system_musicxml(reading, bars: list[tuple], width: int, keys: list[tuple[float, int]], clefs: list[tuple[int, float, str]]) -> str:
     """The system's MusicXML. bars: per bar (length, events, placements, graces: each main event's grace notes); clefs: (staff, x in
     pixels, glyph) read; keys: (x in pixels, fifths) read (keys_by_bar)."""
-    arcs_at = arcs_by_event(reading)
+    arcs_at = arcs_by_event(reading, bars)
     edges_px = [e * width for e in reading.edges]
     written_clefs = clefs_by_bar(clefs, bars, edges_px, width)
     written_keys = keys_by_bar(keys, bars, edges_px, width)
+    per_quarter = system_divisions(bars)
     measures = []
     for b, (length, events, placements, graces) in enumerate(bars):
         left, right = (edges_px[b], edges_px[b + 1]) if b + 1 < len(edges_px) else (edges_px[-2], edges_px[-1])
         attributes = []
         if b == 0:
-            attributes.append(f"<divisions>{DIVISIONS}</divisions>")
+            attributes.append(f"<divisions>{per_quarter}</divisions>")
         if b == 0 or written_keys[b] is not None:
             attributes.append(f"<key><fifths>{written_keys[b] or 0}</fifths></key>")
         signature = next((s for s in reading.signatures if (b == 0 and s[0] < right) or left <= s[0] < right), None)
@@ -358,9 +402,9 @@ def system_musicxml(reading, bars: list[tuple], width: int, keys: list[tuple[flo
             ranks = sorted({placements[id(e)][1] for e in events if id(e) in placements and placements[id(e)][0] == str(staff)})
             for r in ranks:
                 if cursor:
-                    body.append(f"<backup><duration>{divisions(cursor)}</duration></backup>")
+                    body.append(f"<backup><duration>{divisions(cursor, per_quarter)}</duration></backup>")
                 mine = [e for e in events if id(e) in placements and placements[id(e)][0] == str(staff) and placements[id(e)][1] == r]
-                notes, cursor = voice_notes(mine, placements, length, r + 1 if staff == 1 else r + 5, staff, arcs_at, graces,
+                notes, cursor = voice_notes(mine, placements, length, r + 1 if staff == 1 else r + 5, staff, arcs_at, per_quarter, graces,
                                             changes[staff][1] if r == ranks[0] else ())
                 body += notes
         if reading.barline_styles[b] != "regular":

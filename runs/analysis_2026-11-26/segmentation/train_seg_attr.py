@@ -8,7 +8,11 @@ instance's centre and read at a detection's peak, so that each comes out as a pr
   printed tuplet  none, 3:2, other (the note is in a tuplet whose number is drawn; seg7 on, data built after 2026-11-26 20:00)
   (accid: none, sharp, flat, natural, double sharp, double flat, other)
 Evaluation as train_seg's, plus each attribute's accuracy at the matched peaks. Needs data built with attributes (build_seg_data.py after
-2026-11-26 12:00). usage: train_seg_attr.py TRAIN_DIR DEV_DIR OUT.pt [--steps N] [--eval-only] [--resume STEP]"""
+2026-11-26 12:00). usage: train_seg_attr.py TRAIN_DIR DEV_DIR OUT.pt [--steps N] [--eval-only] [--resume STEP] [--init WEIGHTS.pt] [--max-lr LR]
+[--beam-over-staff W]
+--init starts from other weights with a fresh schedule (a fine-tune); --beam-over-staff weighs W times, in the mask loss, the beam
+channel's pixels that are staff line too (2026-11-27: seg9's beam mask breaks where a slanted beam crosses a staff line).
+Models are built with WiderReach on the bottleneck from 2026-11-30 (seg9_wide); load_detector still loads seg9 and older without it."""
 from __future__ import annotations
 
 import json
@@ -168,8 +172,27 @@ def cut_window(a: np.ndarray, top: int, left: int, h: int, w: int, fill) -> np.n
     return out
 
 
+class WiderReach(nn.Module):
+    """A residual block of 3x3 convolutions dilated 2, 4 and 8 on the 1/16-scale bottleneck: +448 px of receptive field, so that a head
+    sees its group's third beam (a far 32nd's stem runs up to 8 interlines; seg9 saw about 5 and read 44% of beamed 32nds one or two
+    beams short, Problem Review 2026-11-29). Its last convolution starts at zero, so a model without it fine-tunes from where it was."""
+
+    def __init__(self, width: int, dilations=(2, 4, 8)):
+        super().__init__()
+        layers = []
+        for k, d in enumerate(dilations):
+            layers.append(nn.Conv2d(width, width, 3, padding=d, dilation=d))
+            if k < len(dilations) - 1:
+                layers += [nn.BatchNorm2d(width), nn.ReLU(inplace=True)]
+        nn.init.zeros_(layers[-1].weight); nn.init.zeros_(layers[-1].bias)
+        self.body = nn.Sequential(*layers)
+
+    def forward(self, x):
+        return x + self.body(x)
+
+
 class AttributeUNet(UNet):
-    def __init__(self, attributes: dict = ATTRIBUTES, keypoints: int = len(KEYPOINTS)):
+    def __init__(self, attributes: dict = ATTRIBUTES, keypoints: int = len(KEYPOINTS), wider_reach: bool = True):
         super().__init__()
         width = self.masks.in_channels
         self.keypoints = KEYPOINTS[:keypoints]  # an older checkpoint has a prefix of KEYPOINTS (classes are only ever added at the end)
@@ -177,6 +200,8 @@ class AttributeUNet(UNet):
         self.heat.bias.data.fill_(-4.0)
         self.attribute_spec = attributes  # the attributes it was built with: ATTRIBUTES, or for an older checkpoint a prefix of it
         self.attributes = nn.Conv2d(width, sum(len(c) for c in attributes.values()), 1)
+        bottleneck_width = self.down[-1][0].out_channels
+        self.reach = WiderReach(bottleneck_width) if wider_reach else nn.Identity()  # seg9 and before have none
 
     def forward(self, x):
         skips = []
@@ -184,6 +209,7 @@ class AttributeUNet(UNet):
             x = d(x)
             if k < len(self.down) - 1:
                 skips.append(x); x = F.max_pool2d(x, 2)
+        x = self.reach(x)
         for up, merge in zip(self.up, self.merge):
             x = up(x); s = skips.pop()
             x = merge(torch.cat([x[..., :s.shape[-2], :s.shape[-1]], s], 1))
@@ -204,11 +230,24 @@ def attribute_prefix(width: int) -> dict:
 
 
 def load_detector(path, device) -> AttributeUNet:
-    """A saved detector with the attribute heads and keypoint classes it was trained with."""
+    """A saved detector with the attribute heads, keypoint classes and reach it was trained with."""
     state = torch.load(path)
-    model = AttributeUNet(attribute_prefix(state["attributes.weight"].shape[0]), state["heat.weight"].shape[0]).to(device)
+    model = AttributeUNet(attribute_prefix(state["attributes.weight"].shape[0]), state["heat.weight"].shape[0],
+                          wider_reach=has_wider_reach(state)).to(device)
     model.load_state_dict(state)
     return model.eval()
+
+
+def has_wider_reach(state: dict) -> bool:
+    return any(key.startswith("reach.") for key in state)
+
+
+def fine_tune_start(model: AttributeUNet, path) -> None:
+    """Loads the weights to fine-tune from. A detector saved before WiderReach keeps the new block as it was built (the identity); every
+    other weight must match exactly."""
+    state = torch.load(path)
+    new_block = {} if has_wider_reach(state) else {f"reach.{k}": v for k, v in model.reach.state_dict().items()}
+    model.load_state_dict(state | new_block)
 
 
 def split(logits, attributes: dict = ATTRIBUTES):
@@ -271,6 +310,16 @@ def evaluate(model, dev: AttributeSystems, device, limit=None):
             "attribute accuracy": {name: round(r / max(n, 1), 4) for name, (r, n) in right.items()}}
 
 
+def mask_weights(masks: torch.Tensor, beam_over_staff: float) -> torch.Tensor | None:
+    """Per-pixel weights of the mask loss: beam_over_staff on the beam channel where the target is staff line too, else 1."""
+    if beam_over_staff == 1.0:
+        return None
+    weights = torch.ones_like(masks)
+    beam, staff = CHANNELS.index("beam"), CHANNELS.index("staff line")
+    weights[:, beam][(masks[:, beam] > 0.5) & (masks[:, staff] > 0.5)] = beam_over_staff
+    return weights
+
+
 def main():
     train_dir, dev_dir, out = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
     steps = int(sys.argv[sys.argv.index("--steps") + 1]) if "--steps" in sys.argv else 20000
@@ -279,13 +328,16 @@ def main():
     model = AttributeUNet().to(device)
     dev = AttributeSystems(dev_dir, train=False)
     if "--eval-only" in sys.argv:
-        model.load_state_dict(torch.load(out))
-        print(json.dumps(evaluate(model, dev, device), indent=1))
+        print(json.dumps(evaluate(load_detector(out, device), dev, device), indent=1))
         return
     loader = torch.utils.data.DataLoader(AttributeSystems(train_dir, train=True), batch_size=12, shuffle=True, num_workers=12, drop_last=True,
                                          persistent_workers=True, pin_memory=True)
-    opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
-    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=1e-3, total_steps=steps, pct_start=0.05)
+    max_lr = float(sys.argv[sys.argv.index("--max-lr") + 1]) if "--max-lr" in sys.argv else 1e-3
+    beam_over_staff = float(sys.argv[sys.argv.index("--beam-over-staff") + 1]) if "--beam-over-staff" in sys.argv else 1.0
+    if "--init" in sys.argv:
+        fine_tune_start(model, sys.argv[sys.argv.index("--init") + 1])
+    opt = torch.optim.AdamW(model.parameters(), lr=max_lr, weight_decay=1e-4)
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=max_lr, total_steps=steps, pct_start=0.05)
     step, t0 = 0, time.time()
     if "--resume" in sys.argv:  # the weights saved at that step; the schedule moved on to it, Adam's moments start afresh (not saved)
         step = int(sys.argv[sys.argv.index("--resume") + 1])
@@ -298,7 +350,7 @@ def main():
             image, masks, heat, attrs = widened(*batch, device)
             with torch.autocast("cuda", dtype=torch.bfloat16):
                 m, h, a = model(image)
-            loss_masks = F.binary_cross_entropy_with_logits(m.float(), masks)
+            loss_masks = F.binary_cross_entropy_with_logits(m.float(), masks, weight=mask_weights(masks, beam_over_staff))
             loss_heat = focal(h.float(), heat)
             loss_attr = attribute_loss(a, attrs)
             loss = 10 * loss_masks + loss_heat + 0.5 * loss_attr

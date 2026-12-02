@@ -11,8 +11,6 @@ measures say (measure_evidence): an unmarked group only ever lengthens a voice.
 The model errs the other way too: reading into a triplet passage, it marks the plain notes
 before it as triplets, and their voice falls short of the bar. Where clearing the marks from
 a voice's first or last notes fills the measure exactly and leaves whole triplets, this does so.
-It also reads a beam too many on a group, and that voice falls short as well: where giving one
-group's notes one beam fewer fills the measure exactly, extra_beams_dropped does so.
 """
 from __future__ import annotations
 
@@ -35,7 +33,6 @@ class PageRule(Enum):
     """The repairs made to a reading before it is written out (with_page_rules)."""
     IMPLIED_TUPLETS = "implied_tuplets"
     WRONG_MARKS_CLEARED = "wrong_marks_cleared"
-    EXTRA_BEAMS_DROPPED = "extra_beams_dropped"
     DOTS_MENDED = "dots_mended"
     RUNS_OF_THREE = "runs_of_three"
 
@@ -339,6 +336,16 @@ def runaway_tuplets(voice: Voice, tokens: list[str], bar: Fraction) -> list[int]
     return []
 
 
+NOTE_START = {"rest", "backup", "forward", "measure", "chord", "grace", "grace:slash"}
+
+
+def following_tokens(tokens: list[str], duration_at: int) -> range:
+    """Where a note's marks are: they follow its duration, up to the next note."""
+    end = next((i for i in range(duration_at + 1, len(tokens)) if tokens[i] in NOTE_START or PITCH.match(tokens[i])),
+               len(tokens))
+    return range(duration_at + 1, end)
+
+
 def tuplet_tokens(tokens: list[str], note: Note) -> list[int]:
     """The note's ratio token and its bracket's start or stop, which go with it."""
     brackets = [i for i in following_tokens(tokens, note.duration_at) if tokens[i].startswith("tuplet:")]
@@ -366,59 +373,6 @@ def imply_tuplets(lmx: str, bar: Fraction | None = None, rules: frozenset[PageRu
             del tokens[at]
         else:
             tokens.insert(at, token)
-    return " ".join(tokens)
-
-
-ONE_BEAM_FEWER = {"16th": "eighth", "32nd": "16th", "64th": "32nd"}
-NOTE_START = {"rest", "backup", "forward", "measure", "chord", "grace", "grace:slash"}
-
-
-def overbeamed_group(voice: Voice, tokens: list[str], bar: Fraction) -> list[Note] | None:
-    """The voice's one group of equal notes, a beam group or the notes under one's second beam,
-    whose doubling fills the bar exactly; None if there is no such group, or more than one. No
-    dots; a tuplet only whole (042: triplet 32nds for 16ths, beamed with an eighth)."""
-    if voice.measure_rest or not voice.notes or voice.total() >= bar:
-        return None
-    groups = {tuple(n.duration_at for n in notes): notes
-              for notes in [*voice.beam_groups().values(), *voice.inner_groups().values()]}
-    fitting = [notes for notes in groups.values() if doubling_fills(notes, tokens, bar - voice.total())]
-    return fitting[0] if len(fitting) == 1 else None
-
-
-def doubling_fills(notes: list[Note], tokens: list[str], missing: Fraction) -> bool:
-    timed = [n for n in notes if n.advances]
-    # Every note, graces and chord members too, as every one is redrawn: a grace eighth read
-    # into a 16th's beam (Polish 065, seq514) has no beam to lose.
-    names = {tokens[n.duration_at] for n in notes}
-    undotted = all(tokens[n.duration_at + 1] != "dot" for n in notes if n.duration_at + 1 < len(tokens))
-    alike = len({tokens[n.tuplet_at] if n.marked else None for n in notes}) == 1
-    return len(names) == 1 and names <= ONE_BEAM_FEWER.keys() and undotted and alike \
-        and sum((n.length for n in timed), Fraction(0)) == missing
-
-
-def following_tokens(tokens: list[str], duration_at: int) -> range:
-    """Where a note's marks are: they follow its duration, up to the next note."""
-    end = next((i for i in range(duration_at + 1, len(tokens)) if tokens[i] in NOTE_START or PITCH.match(tokens[i])),
-               len(tokens))
-    return range(duration_at + 1, end)
-
-
-def last_beam_token(tokens: list[str], duration_at: int) -> int | None:
-    return max((i for i in following_tokens(tokens, duration_at) if tokens[i].startswith("beam:")), default=None)
-
-
-def extra_beams_dropped(lmx: str, bar: Fraction | None = None) -> str:
-    """The LMX with one beam fewer on groups the bar's arithmetic says were read with one too
-    many (16ths written as 32nds: Polish 057). bar as for imply_tuplets."""
-    tokens = lmx.split()
-    measures = measures_of(tokens)
-    notes = [n for measure, b in zip(measures, bars_in_force(tokens, bar, measures)) if b is not None
-             for voice in measure for n in (overbeamed_group(voice, tokens, b) or [])]
-    for note in notes:
-        tokens[note.duration_at] = ONE_BEAM_FEWER[tokens[note.duration_at]]
-    beams = [last_beam_token(tokens, n.duration_at) for n in notes]
-    for at in sorted((b for b in beams if b is not None), reverse=True):
-        del tokens[at]
     return " ".join(tokens)
 
 
@@ -552,8 +506,6 @@ def with_page_rules(lmx: str, bar: Fraction | None = None, rules: frozenset[Page
     lmx = imply_tuplets(lmx, bar, rules)
     if PageRule.RUNS_OF_THREE in rules:
         lmx = runs_as_tuplets(lmx, bar)
-    if PageRule.EXTRA_BEAMS_DROPPED in rules:
-        lmx = extra_beams_dropped(lmx, bar)
     if PageRule.DOTS_MENDED in rules:
         lmx = dots_mended(lmx, bar)
     return lmx

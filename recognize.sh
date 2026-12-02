@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reads a score with the models train.sh made: a PDF or page images in, MusicXML out. The
-# segmentation network finds the systems, the sequence model reads each one. Piano music (two
-# staves per system) is what it was trained for.
+# segmentation network finds the systems, the crop model chooses each system's crop, the
+# sequence model reads each one. Piano music (two staves per system) is what it was trained for.
 #
 # usage: ./recognize.sh SCORE.pdf -o SCORE.musicxml
 #        ./recognize.sh PAGE1.png PAGE2.png ... -o SCORE.musicxml
@@ -20,4 +20,4 @@ if [ -z "$out" ] || [ ${#inputs[@]} -eq 0 ]; then
   exit 1
 fi
 (cd "$ROOT/eval" && "$PY" seq_pages.py "$SEQ_CHECKPOINT" score --inputs "${inputs[@]}" \
-  --binary "$ROOT/cpp/build/noteworthy" --model "$SEGMENTER" --out "$out")
+  --binary "$ROOT/cpp/build/noteworthy" --model "$SEGMENTER" --crop-model "$CROP_MODEL" --out "$out")

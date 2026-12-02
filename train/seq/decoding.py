@@ -23,6 +23,8 @@ from .lmx_tuplets import LENGTHS, TUPLET
 from .vocab import EOS
 
 BRANCHES = ("all", "timing")
+# The second reading's check weight by default: the one measured for the retry on both dev sets (2026-11-30).
+RETRY_WEIGHT = 5.0
 TIMING_WORDS = {"dot", "rest", "print-object:no", "backup", "forward", "measure"}
 TIMING_PREFIXES = ("tuplet:", "rest:", "voice:", "backup:")
 
@@ -37,12 +39,17 @@ class Decoding:
     beam: int = 1               # readings kept side by side; 1: greedy
     check_weight: float = 0.0   # log-probability charged per broken reading check; 0: no checks
     branch: str = "all"         # "all": every token may branch; "timing": timing tokens only
+    retry_weight: float = 0.0   # check_weight of the second reading of systems with missed bars (seq.missed_bars); 0: none
 
     def __post_init__(self):
         if self.branch not in BRANCHES:
             raise ValueError(f"branch must be one of {BRANCHES}, not {self.branch!r}")
-        if self.beam == 1 and (self.check_weight or self.branch != "all"):
-            raise ValueError("reading checks and timing branches need a beam (beam > 1)")
+        if self.beam == 1 and (self.check_weight or self.retry_weight or self.branch != "all"):
+            raise ValueError("reading checks, retries and timing branches need a beam (beam > 1)")
+
+    def retry(self) -> Decoding | None:
+        """How a system with a missed bar is read again (seq.missed_bars): as before, with the checks at retry_weight."""
+        return Decoding(self.beam, self.retry_weight, self.branch) if self.retry_weight else None
 
     def checks(self, tokens_by_id: Sequence[str], label_form: LabelForm,
                bars: list[Fraction | None]) -> list[ReadingChecks] | None:
@@ -63,7 +70,11 @@ def add_arguments(ap: argparse.ArgumentParser) -> None:
                     help="log-probability a beam branch is charged per broken reading check (seq.bar_checks); 0: none")
     ap.add_argument("--branch", choices=BRANCHES, default="all",
                     help="which tokens a beam branches on: all, or timing tokens only (seq.decoding)")
+    ap.add_argument("--retry-weight", type=float, default=None,
+                    help=f"check weight of the second reading of a system with a missed bar (seq.missed_bars); 0: no "
+                         f"second reading. Default {RETRY_WEIGHT} with a beam; greedy has no branches to charge, so none")
 
 
 def from_arguments(args: argparse.Namespace) -> Decoding:
-    return Decoding(args.beam, args.check_weight, args.branch)
+    retry = args.retry_weight if args.retry_weight is not None else RETRY_WEIGHT if args.beam > 1 else 0.0
+    return Decoding(args.beam, args.check_weight, args.branch, retry)

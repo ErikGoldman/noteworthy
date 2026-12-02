@@ -1195,6 +1195,8 @@ several kinds, each moving the rest of its voice; no common gold or output cause
 
 ### One beam too many (lmx_tuplets.extra_beams_dropped)
 
+Removed 2026-11-30 (MARKS.md log): wrong by the print on 15 of its 25 dev-set firings.
+
 From the note-cost split: on 087 and 057 the model writes 16ths as 32nds, and the voice falls
 short of its bar. Where exactly one plain beam group (no dots, no tuplets) fills the bar once its
 notes have one beam fewer, the duration and one beam token change; applied after imply_tuplets in
@@ -7898,3 +7900,376 @@ From here on every result on marks (slurs, ties, beams, articulations, grace not
 which also summarizes the earlier mark results from this log. Its first entry: marks under `--voicing` (31% of
 Polish's cost, 23% of Spec 5's) and ties and slurs matched arc by arc, with a page-assembly bug found
 (`pair_slurs` crosses two voices' slurs on one staff).
+
+## Where the reader's OMR-NED comes from: Problem Reviews (2026-11-29)
+
+Problem Review https://claude.ai/artifact/HK8V1bZVxhpkpFMRadY32G, from the 2026-11-24 Voicing rescore
+(`runs/analysis_2026-11-24/voicing_rescore/`, `error_types.py`). Single pass (dpo_control, beam 4): Polish 3.06 mean page
+(3,354 units), Spec 5 4.01 (12,661); voting (the five-reader referee) 3.08 / 3.80. Shares, both sets averaged: multi-voice
+staves 43%, marks 27%, plain one-voice bars 9%, pitch 8%, bars and signatures 7%, tuplet bars on one-voice staves 6%.
+Voting saves 6% on Spec 5 (plain bars -387, multi-voice -262) and costs 1% more on Polish (multi-voice +191). Sub-reviews:
+multi-voice https://claude.ai/artifact/T2VxzZS4SzwXMseEThn1sF (+ https://claude.ai/artifact/EwXiD4Af6xwL1DJtR6VNDa), marks
+https://claude.ai/artifact/8sXywGveRdHPuETAvQMMgr (+ slur ends https://claude.ai/artifact/C6duRhRPzgw7h517cWzqrz), pitch
+https://claude.ai/artifact/UZGKzze6roGo1iDTLpV1Cb (+ https://claude.ai/artifact/GxZCPbQiqZ2jHT6x4azAyP), hidden tuplets in the
+base reader https://claude.ai/artifact/DsqnsMJVxKT5t4j83z7hkL.
+
+**Hidden tuplets, base reader** ((l) seed 0 alone, greedy, no repairs): 45.1% of Polish's 153 and 28.8% of Spec 5's 951
+hidden-tuplet bars right; those bars cost 21% / 44% of the pages. 55-63% of it is the overfull bar closed with the group read
+plain. dpo_control alone: 64% right on Spec 5 at beam 4, but tuplets written into 32-44 plain bars (525-697 units) against seed
+0's 9 (207); voting 10. The fine-tune moves the prior toward "tuplet" without counting (the user: a tuplet hallucinator; fix it
+another way).
+
+**Found:** `ned_costs.py` records every note's onset as 0 under Voicing (musicdiff fills `note_offset` only outside Voicing),
+so `root_causes.pair_kinds` pairs a lost and an added note of one length as a misread (about 130 units filed as pitch). Totals
+are unaffected. A scratch copy recording `general_note.offset` is rescoring the four readings. `arcs.py` places a grace note at its
+main note (about 60 of MARKS.md's "wrong end" slurs are not errors). Rescored with onsets (scratchpad `rescore_onsets/`, totals identical): pitch
+7.7% of cost (was 8.3%), multi-voice 43.6%; about 100 units moved from pitch to notes lost or added. Plain bars and bar
+structure: https://claude.ai/artifact/Ks7hmpZi89nLy7G4kbWGyy (largest: tuplets invented in plain bars, 35 / 426 single pass,
+15 / 97 voting; Czerny 038's bars split at a system break, 259). Ranked atomic problems are in section 4 of the top review:
+hidden tuplets read plain about 3,500 units in all; tuplets invented 762 single pass, 170 voting (-540 of voting's 758 on Spec 5). The committed slur-pairing fix is not in the 2026-11-23
+readings (re-joined: Polish -13, Spec 5 -66, none worse).
+
+**Beams the delinearizer mends are now counted and logged (2026-11-30, the user's loud-fallbacks rule).**
+OLiMPiC's delinearizer silently mends unbalanced beam tokens: a beam:end with no beam open is taken as closing beams it
+pretends were open, and a beam still open at a backup, forward or barline is dropped. `seq_predict.BeamMendingDelinearizer`
+(a subclass; OLiMPiC's code untouched, output unchanged, tests in eval/test_seq_predict.py) records each mend;
+`delinearize` logs each as a warning, and seq_pages' page lines report "N beams mended". On the saved dpo_control beam-4
+readings: Polish 26 mends (13 dropped open, 13 closed unopened; 7 on grace notes), most on 017 (8) and 065 (7); Spec 5 41
+(19 / 15; 1 grace), most on Op. 38 p020 (11) and Op. 46 p017 (5). Found by "reader's beam marks wrong, notes right"
+(https://claude.ai/artifact/LwrnYCXXvzFkMVo3qhinVa). Later the same day, beam tokens on chord members and rests, which
+the delinearizer ignores, were added to the count (Spec 5: 7 of the 41).
+
+**musicdiff voice-pairing bug fixed in the scorer (2026-11-30, the user: "the musicdiff bug is bad. fix that").**
+musicdiff's `_voices_coupling_recursive` tested `compare_to[0] != original[0]` where it means the gold voice it pairs
+(`c`), so when a bar's first reading voice equalled gold's first voice, pairing it with any gold voice was free (a melody
+written twice stood in for a dropped inner voice at no cost). `omr_ned.with_voices_paired_by_cost` restates the search with
+the right test, installed in `authors_metric()`; 3 tests in eval/test_omr_ned.py (the copied melody failed at cost 0 before).
+Full dev rescore, whole-page, slurs by note, today's print fixes, published pairing vs fixed: Polish unchanged (0 pages);
+Spec 5 single pass 12,462 -> 12,652 (+190, page mean 3.945 -> 3.997, 12 pages; Czerny Op. 821 p046 +97), voting 11,723 ->
+11,970 (+247, 3.741 -> 3.813). No page lowered. Every number logged before 2026-11-30 01:00 is slightly low on Spec 5. The
+"nondeterminism" two agents saw on 138300 p009 and p195 (+8 each) was this fix landing mid-run; three repeat runs agree.
+Retrospective: https://claude.ai/artifact/GMrpJETYFZwz7pEGgnMVnW
+
+**Missed bars read again with the checks (2026-11-30, US Eastern; Solution Review "heavy single beam read as two", option
+D2 by bar, approved by the user).** `seq_pages.page_readings` now reads a system again at its beam with the reading checks at
+weight 5 where one of its bars is missed (a voice with notes not adding up to the bar: the meter in force, else the one
+its measures suggest, `train/seq/missed_bars.py`), and takes only the missed bars the second reading fills. On by default
+with a beam (`--retry-weight`, default 5.0; 0 turns it off); each page's report line counts bars read again and taken.
+Why: BNE p022 writes no time signature and a page's meter is not carried from the page before, so 392 of 795 dev systems
+decoded with no bar in force and the checks charged nothing; given 4/4 they read bars 11-13 right. The misread itself is
+the mottled grey inside a 0.72-interline beam (filled solid it reads right; a synthetic cloud brings it back).
+Rescore on dpo_control's saved beam-4 readings (retry from the repo's code; gold and print fixes snapshot 07:31): cause
+48 -> 9 units; Spec 5 3.881 -> 3.771 (-0.110 [-0.217, -0.011]); Polish 56 pages 10.014 -> 10.021 (+0.007 [-0.083,
++0.103]), 49 pages 2.938 -> 2.942; pooled -0.051 [-0.120, +0.018] (49-page: -0.053 [-0.127, +0.021]): adoption rule not
+met. 742 bars read again, 198 taken; second readings about 40-60% of a beam-4 read's time. OLiMPiC scanned dev queued.
+Retrospective: https://claude.ai/artifact/2KRyDfQsiC7fAs5YCNRCNB
+
+## System crops judged by the crop: crop-edge gold census, and the crop model E' (2026-12-01, US Eastern)
+
+The user (2026-11-30, Solution Review "system crops"): a learned crop model, done properly with good evals; OMR-NED only as a
+guardrail. Problem Review https://claude.ai/artifact/4n9fyABcbf1L1vGKFDyLVX. Files: `runs/analysis_2026-12-01/crop_model/`.
+
+**Summary.** The crop-edge gold now covers every crop edge of the dev pages: 1,536 edges (Polish dev 478 on 49 piano
+pages, Spec 5 1,058 on 90), from 907 gaps labelled by eye in two passes. Intervals are a bootstrap over pages. E keeps
+own ink on 98.5% (Polish) and 97.0% (Spec 5) of edges, against today's 85.1% and 80.5% and A's 96.2% and 95.7%. E and A
+take foreign ink on 10 to 31% of edges. E' (E retrained on renders with squeezed neighbours and page furniture) takes
+less foreign ink on Spec 5 (clean +2.3 points [+1.1, +3.5]) but cuts own ink on 0.8 points more Polish edges [-1.7,
+-0.2], mostly tempo text at the page top. OMR-NED E' - E: pooled -0.013 [-0.058, +0.025]. E' is not a clear win; not
+adopted (the user decides).
+
+**The gold** (`eval/crop_edge_labels.py`, `eval/crop_edge_labels.jsonl`, `eval/crop_edges_gold.jsonl`, scorer
+`eval/crop_edges.py`, tests `eval/test_crop_edges.py`). Labels are per gap, not per edge, so the two edges of a gap
+cannot disagree. Every mark (connected ink at seq_pages.INK) starts with the nearness rule's owner (upper, lower,
+furniture, noise, unscored). The 120 edge labels of 2026-11-30 seeded 55 gaps. Six reviewers corrected the sheets
+(first pass), then six others reviewed again, each on sheets another reviewer had done. The second pass changed 124
+marks and contradicted none of the first pass's corrections. A spot check of 32 random gaps after both passes found no
+error at sheet scale; the same check after the first pass alone found errors in about 1 gap in 5 (long slurs left
+furniture, tempo text given to the upper system). In all, 2,656 of 52,950 non-noise marks (5%) changed owner on 375 of
+907 gaps. The largest groups were upper to furniture (866: plate lines, page numbers) and upper to lower (825: slurs,
+fingerings and text over the lower system). Nine marks stay unscored for the user's ruling (Polish 056 "rechte" and
+Polish 077's accents, Problem Review section 5), with the first pass's reading noted. `export` rebuilds the gold
+byte for byte.
+
+**Metrics, census** (95% interval over pages; clean = no own ink cut and no avoidable foreign ink):
+
+| set | crop | own kept % | takes foreign % | foreign il²/edge | clean % | signed error median / p10 / p90, il |
+|---|---|---|---|---|---|---|
+| Polish | today | 85.1 (80.6-89.3) | 4.2 (2.5-6.1) | 0.03 | 81.0 (75.2-86.5) | +1.26 / -1.10 / +4.45 |
+| Polish | A | 96.2 (94.4-98.1) | 10.5 (6.4-14.7) | 0.23 | 85.8 (80.1-91.0) | +1.41 / 0.00 / +4.50 |
+| Polish | E | 98.5 (97.5-99.6) | 11.7 (7.6-15.6) | 0.47 | 86.8 (82.5-91.6) | +1.47 / 0.00 / +4.53 |
+| Polish | E' (run 2) | 97.7 (96.5-98.8) | 10.5 (6.4-14.8) | 0.56 | 87.2 (82.8-91.8) | +1.42 / 0.00 / +4.57 |
+| Spec 5 | today | 80.5 (76.9-84.3) | 14.8 (11.3-18.8) | 0.19 | 65.7 (60.0-71.6) | +0.54 / -1.17 / +2.73 |
+| Spec 5 | A | 95.7 (94.0-97.2) | 31.0 (25.8-35.8) | 1.13 | 64.7 (59.1-70.5) | +0.90 / 0.00 / +3.10 |
+| Spec 5 | E | 97.0 (95.6-98.0) | 29.6 (24.3-34.8) | 1.28 | 67.4 (61.8-73.1) | +0.91 / 0.00 / +3.14 |
+| Spec 5 | E' (run 2) | 97.5 (96.5-98.5) | 27.9 (22.4-33.4) | 0.99 | 69.7 (63.9-75.4) | +0.82 / 0.00 / +2.87 |
+
+Paired E' - E: Polish own kept -0.8 [-1.7, -0.2], clean +0.4 [-1.3, +2.2]; Spec 5 own kept +0.6 [-0.2, +1.4], takes
+foreign -1.7 [-2.9, -0.6], clean +2.3 [+1.1, +3.5]. The sample-based numbers of 2026-11-30 held up: E 99.5 to 98.5 on
+Polish and 97.8 to 97.0 on Spec 5. A on Polish is 96.0 then and 96.2 now.
+
+**E'.** It keeps E's architecture (crop_net.CropNet, 4.4M parameters) and its edge search (crop_rule_e: model owner at a
+mean probability of 0.5, no reach). It was retrained from scratch for 20k steps (batch 16, local RTX 5080, about 55 min
+a run) on the same 11,984 Verovio pages, rendered again locally, with `page_augment.py`:
+- squeezed: each neighbour, with probability 0.7, moved toward the trained system, to between 2 interlines and its
+  original gap between staff lines, so its ink interleaves.
+- with_furniture: numbered margin text (page, piece and plate numbers) at least 3 interlines from any system ink, and
+  scan edges (dark bands, border lines), all nobody's.
+- with_own_text (run 3 only): tempo and expression words next to the trained system's staves, labelled its own.
+- One window in three set against a page side.
+Checkpoints were chosen on augmented render validation, not dev. Runs, all on dev (three variants were compared on dev,
+so the E' row is mildly tuned to it):
+- Run 1 (furniture words included plain words): Polish own kept -2.9. It cut tempo text at the page top (010, 026, 062,
+  066).
+- Run 2 (numbered furniture only): as in the table.
+- Run 3 (+ own text): the same as run 2 within the intervals (Spec 5 clean +1.9). It still cuts "Moderato tristamente"
+  (Polish 010) and Czerny p059 system 1 top.
+E''s remaining errors (`breakdown.py`, share of edges, Spec 5): neighbour ink taken 14.3% (E 16.2%), furniture or
+border 13.6% (E 13.4%), own ink cut between systems 2.4% (E 3.0%). Its largest claims take the upper system's Ped. row
+(Mendelssohn Op. 85 p001 system 5 top, Sibley Op. 38 p021).
+
+**OMR-NED guardrail** (Voicing, whole-page alignment, slurs by note, gold print fixes; dpo_control beam 4; 49 + 90 piano
+pages). today, A and E are the remote (Vast) reads of 2026-11-30. E' reuses a reading wherever its crop equals today's,
+A's or E's crop at both heights (201 systems), and reads its 54 new crops locally (`guardrail.py`).
+
+| comparison | Polish | Spec 5 | pooled |
+|---|---|---|---|
+| A - today | -0.143 [-0.303, -0.008] | -0.024 [-0.118, +0.091] | -0.066 [-0.150, +0.022] |
+| E - today | -0.177 [-0.353, -0.031] | +0.038 [-0.069, +0.155] | -0.038 [-0.131, +0.058] |
+| E' - today | -0.177 [-0.360, -0.029] | +0.017 [-0.074, +0.122] | -0.051 [-0.141, +0.037] |
+| E' - E | -0.000 [-0.025, +0.030] | -0.021 [-0.087, +0.036] | -0.013 [-0.058, +0.025] |
+
+GPU about 3 h 10 min (three trainings and one read), local, under the shared lock; no Vast.
+
+## The learned crop E adopted, rescored, and where it still falls short (2026-12-01, US Eastern)
+
+**Summary.** E (the learned system crop, as trained; not E') is now `eval/seq_pages.py`'s default crop
+(`--crop learned`; `--crop emptiest` keeps the old one). Crop correctness on the 1,536-edge census: own ink kept
+Polish 85.1 -> 98.5, Spec 5 80.5 -> 97.0; takes foreign 4.2 -> 11.7 and 14.8 -> 29.6; clean 81.0 -> 86.8 and
+65.7 -> 67.4. OMR-NED guardrail: Polish -0.263 [-0.457, -0.097], Spec 5 -0.042 [-0.180, +0.092], pooled -0.120
+[-0.230, -0.014], which clears the dev adoption bar. 408 edges are still wrong; six causes, all measured: rows never
+move inward 147, least-ink row past interleaved ink 83, neighbour's notes/slurs/text owned 57, page furniture and
+borders owned 53, own fingering given away 38, upper system's Ped. row owned 29. Retrospective:
+https://claude.ai/artifact/CWhzRDwZtnSXDHgTziZRQS ; Problem Review: https://claude.ai/artifact/8ZF24z9u9GsobAAYh216Kb
+
+**Code.** `train/crop_net.py` (network and window), `train/render_crop_masks.py` (deterministic training pages from
+`data/synth` SVGs), `train/train_crop.py`, `scripts/train_crop.sh` (a stage of `train.sh`: 12,000 pages, 20,000 steps,
+batch 16; settings `NW_CROP_PAGES`, `NW_CROP_STEPS`, `CROP_MODEL` in `scripts/common.sh`), `eval/crop_rows.py` (the
+`Cropping` protocol and the old `EmptiestRows`), `eval/learned_crop.py` (E's inference and row search),
+`eval/dev_crop_rows.py` (rows for `crop_edges.py`). `seq_pages.page_readings` and every benchmark take the cropping
+explicitly; `recognize.sh` and `benchmark_pages.sh` pass `--crop-model "$CROP_MODEL"`. Tests: `eval/test_learned_crop.py`
+(14), `train/test_crop_net.py` (7). Checkpoint `runs/crop_model/best.pt` (the 2026-11-30 Vast run, step 16,000,
+SHA-1 5f34b017...), not committed. The repo's E reproduces the archived E rows on all 795 dev systems, GPU and CPU.
+No fallback: the outward search always ends with no owned mark cut (each move is strictly outward), so the prototype's
+20-move cap was dropped; a missing checkpoint stops the run.
+
+**Guardrail method** (`runs/analysis_2026-12-01/crop_adopt/`: `reread.py`, `score.sh`, `compare.py`, `guardrail.log`):
+the 292 systems on 120 piano pages whose rows change were read under both crops (dpo_control average_001500, beam 4,
+both heights, better by bar fill; no retry, no meter context, as the stored reads), every other system keeping its
+stored reading. Polish print gold rebuilt today (`gold_overrides.py`, 3,642 overrides on 109 pages); Voicing, slurs by
+note, whole-page alignment, `--ambiguous-marks --either-ottava`, print fixes; 5,000 page resamples. Polish 3.002 ->
+2.738 (26 pages better, 10 worse); Spec 5 3.856 -> 3.814 (41 / 28). Re-reading the old crop reproduced 250 of 292
+stored readings exactly, hence both sides re-read. Worst pages: MacDowell p045 +2.90, Heller Op. 45 p019 +1.96.
+
+**Where E falls short** (`pr/`: `mechanism.py` replays E per wrong edge and records the network's mean own-probability
+for each census mark; `tally.py` gives each edge one mechanism; `content_labels.jsonl` is each edge's ink read by eye;
+`whatif.py` ablations; `recipe/` page edits and render repros). Row-search ablations, network unchanged: starting the
+search at the staff side (no floor) gives Spec 5 clean +2.2 [+1.1, +3.3] but Polish own kept -1.9 [-3.1, -1.0];
+stopping at the first row past the last needed mark gives Spec 5 clean +5.5 [+3.5, +7.5], takes foreign -6.7, own kept
+-1.2 [-1.9, -0.6]. Both trade foreign ink for small own marks E cannot see. Network causes share one rule: a mark goes
+to the nearer system. Moving the Op. 85 p001 Ped. row 1 interline up turns 0.53 into 0.02 (clean edge); Ped. rows moved
+to the dev distance on renders are taken by the neighbour in 12 of 14 (control 0 of 14); fingering moved to the dev
+placement is given away in 15 of 15 (control 0 of 15). Training renders never place Ped. (none under 3 il) or fingering
+(0 of 2,305 pieces) nearer the neighbour. E keeps Polish 010's "Moderato tristamente" (that failure was E''s). 8 edges
+may be gold errors (listed in the Problem Review), for the user's ruling; nothing changed.
+
+GPU: 69 minutes (68 for the two reads, 1 for rows), local, under the shared lock; everything else on the CPU. No Vast.
+
+## Row search of the learned crop E: Solution Reviews for causes 3.1 and 3.2 (2026-12-02, US Eastern)
+
+**Summary.** One change covers both row-search causes of the Problem Review "the learned crop E still crops 27% of
+edges wrong": **give back**. After E's unchanged search, each row moves inward only as far as it must to leave out ink
+the network is sure is foreign (mean own-probability p < τ), marks hanging from the neighbour's staff (unless p ≥ 0.5),
+and page-edge marks. It never passes any other mark, and wide marks are judged by p, not as borders. At τ = 0.005 it
+cleans 52 of E's 408 wrong edges (3.1: 36, 3.2: 16) and loses own ink on none. Paired against E:
+
+| | Clean | Takes foreign | Own kept |
+|---|---|---|---|
+| Spec 5 | +4.7 [+2.5, +7.6] | −4.7 [−7.6, −2.5] | 0.0 [0.0, 0.0] |
+| Polish | +0.4 [0.0, +1.0] | — | 0.0 [0.0, 0.0] |
+
+OMR-NED (96 systems re-read): pooled −0.021 [−0.060, +0.012], Polish −0.011 [−0.028, −0.001]. Nothing is adopted.
+The reviews are `pending_docs/crop_sr_3_1.md` and `crop_sr_3_2.md`; the Problem Review links are in
+`crop_pr_links_3_1_3_2.md`.
+
+The main finding corrects the Problem Review. The own ink that the row-search ablations cut is not small dots or marks
+beside the staff (at most 2 edges). It comes from three sources:
+- own marks the network gives away (the 3.5/3.6 mechanism: Ped. rows, tempo text, slurs, notes, p 0.008–0.47);
+- own marks past E's 1-interline NEAR chain (staff start);
+- long own slurs that E's 40-interline width test calls scan borders: 61 of 63 such own marks have p ≥ 0.5.
+
+So the prerequisite for larger gains is the ownership-by-distance retrain, not small-mark training. A gold oracle
+(own marks never given away) lets give-back run at τ = 0.5: 155 edges cleaned (3.1: 76, 3.2: 79), Spec 5 clean
++12.8 [+9.2, +16.6], Polish +4.2 [+1.9, +6.7], no own ink lost. Its reads are flat: pooled +0.019 [−0.077, +0.113].
+That also answers the least-ink rule's premise: cutting through a neighbour's ink does not read worse.
+Recommended order: give back at τ = 0.005 behind a new flag, then the ownership retrain, then re-tune τ with a
+two-fold page check.
+
+**Log** (`runs/analysis_2026-12-02/crop_row_search/`):
+
+Scripts:
+- `cache_probs.py` runs E's network once (GPU, 25 s) and caches each E gap mark's and census mark's p.
+- `edges.py` is the shared CPU walk.
+- `variants.py`: the ablations, and why each own cut happens.
+- `give_back.py`, `touch.py` (`ink_<tau>` is the recommended rule), `extra.py` (small τ, short reach, give-back
+  oracle), `ink_ownfix.py` (pixel oracle).
+- `attribute.py` (per-cause cleaned and broken), `tradeoff.py`, `crossval.py`, `figures.py`.
+- `reread_rows.py` + `run_reads.sh` (guardrail; `reads.log`).
+
+E's replayed rows equal `rows_learned.json` on every census system.
+
+Edges cleaned and own-kept edges lost, all 1,536 edges, against E:
+
+| Variant | Cleaned | Own-kept edges lost |
+|---|---|---|
+| Staff start | 40 | 14 |
+| Stop at the mark | 73 | 15 |
+| Both | 164 | 79 |
+| Short reach 0.5 il | 7 | 4 |
+| Give-back τ = 0.002 | 45 | 0 |
+| Give-back τ = 0.005 | 52 | 0 |
+| Give-back τ = 0.01 | 54 | 1 (Op. 38 p008's own Ped. row, p ≤ 0.008) |
+| Give-back τ = 0.02 | 61 | 2 |
+| Give-back τ = 0.1 | 106 | 15 |
+| Give-back τ = 0.5 | 138 | 38 |
+
+The two-fold page split chose τ = 0.02 on one half, which cut 2 edges on the other half, and τ = 0.005 on the
+other, which cut none; so τ is safe only at about 0.005 with today's network.
+
+Marks touching the neighbour's side of a gap: 0 of 15,601 are the system's own after review. Giving them back adds 16
+edges. Of the 3.1 edges left at τ = 0.005, 67 hold a foreign mark the network owns (3.3/3.4) and 42 hold marks with
+p from 0.005 to 0.5. Of the 3.2 edges left, 65 hold marks with p from 0.005 to 0.5. Note for the ownership agent: no
+hanging mark is ever own on the census, and 18 have p ≥ 0.5.
+
+The first version of the oracle tested bounding boxes and over-protected beams. It was replaced by a pixel test
+(143 → 155 cleaned). The stopped first guardrail run is in `reads_killed_0702*`.
+
+whatif's at_mark own kept on Polish differs from this run by 0.2–0.3 points: whatif ran on the CPU in float32,
+this on GPU bf16. E's own rows are identical either way.
+
+The 8 possible gold issues and 9 unscored marks are untouched and wait for the user.
+
+GPU: about 99 minutes, local, under the shared lock (two 25 s caches, 96 min of reads). No Vast.
+
+## Ownership by distance in the learned crop E: Solution Reviews for causes 3.3 and 3.5 (2026-12-02, US Eastern)
+
+**Summary.** The two causes where E's network gives a gap mark to the nearer system are 3.3 (the neighbour's notes,
+slurs and text owned, 57 edges) and 3.5 (own fingering and dots given away, 38). Both need the network retrained;
+nothing at inference fixes them. The owner's own pass agrees with the wrong owner on most marks: on 3.3, 156 of 225
+offending marks are below 0.5 for their owner too, and the joint-owner rule cleans 7. On 3.5, the neighbour's pass
+claims 54 of 60. Paper inserted at the old crop row fixes some ownership but cuts own ink: Spec 5 own kept −1.5 to −4.7.
+
+Pilot: E fine-tuned 6,000 steps per arm on the 11,984 training pages, all scored at step 6,000, with a control
+fine-tune with no new augmentation.
+
+| arm | 3.3 ownership fixed / cleaned | 3.5 own kept / cleaned | cut edges (E 39) | Spec 5 own kept − control |
+|---|---|---|---|---|
+| control | 18 / 9 | 3 / 0 | 45 | — |
+| gap squeeze | 35 / 16 | 5 / 2 | 43 | +0.3 [−0.3, +0.9] |
+| squeeze + stretch | 31 / 14 | 6 / 2 | 43 | +0.3 [−0.3, +0.9] |
+| squeeze + fingering class moves | 35 / 17 | 11 / 5 | 39 | +0.8 [+0.2, +1.4] |
+
+The squeeze's Spec 5 clean against the control is +0.9 [+0.1, +1.7]. The fine-tune itself drifts: the control spoils
+13 edges E has clean and cuts own ink on 9 that E keeps, so every arm dips against E on Polish own kept (−0.2 to −0.6).
+That is why a full retrain is recommended, not a fine-tune.
+
+The two fixes and the row search need each other. With gold owners, E's search cleans only 25 of the 57 3.3 edges
+(the row then lands past the same ink, as in 3.2). With the 3.1/3.2 review's give-back on top, 402 of all 408 edges
+come out clean. On the squeezed network, give-back at τ = 0.005 cleans 103 edges in all (E with give-back: 52).
+
+Held-out render reproductions (the crop training's validation pages): no arm passes fingering placed 7.9 interlines
+from its own staff and 0.7 from the neighbour (7/7 given away, p 0.000). The Problem Review's example, Czerny p064
+system 2, stays at 0.00 too. The tempo reproduction is fixed in every fine-tune, the control included (E 1/7).
+
+Recommendations (nothing adopted):
+- **3.3:** the gap squeeze in a full retrain, after give-back.
+- **3.5:** fingering class moves plus the squeeze in the same retrain, after one more short pilot on the dev corner
+  (fingering 0.3–1 interline from the neighbour, 6–9 from its own staff).
+- τ is re-tuned only on the retrained network.
+- The Problem Review's grouping note should read "E must stop giving away its own far marks", not "see small dots".
+
+All 8 possible gold issues are 3.5 edges (so 3.5 is 30 to 38 edges); no arm keeps those marks, and nothing was changed.
+
+Reviews: `pending_docs/crop_sr_3_3.md`, `crop_sr_3_5.md`; Problem Review links: `crop_pr_links_3_3_3_5.md`.
+
+**Log** (`runs/analysis_2026-12-02/crop_ownership/`):
+
+Code:
+- `train/gap_squeeze.py` (`--squeeze`, `--stretch`), `train/class_moves.py` (`--move-classes`, `--move-chance`,
+  `--move-weight`), and `--init` on `train/train_crop.py`; the defaults train exactly as before.
+- Tests: `train/test_gap_squeeze.py` (9), `train/test_class_moves.py` (4).
+- Fingering masks come from the 3.4/3.6 review's `train/render_class_masks.py --class fing`.
+
+Scripts:
+- `cache_own.py`: one network pass per network, E's gap marks with the system's and the neighbour's p; `--paper IL`
+  for the paper option.
+- `variants_own.py`: E's search, the joint owner, and give-back via the 3.1/3.2 review's `touch.py`.
+- `oracle_own.py`: gold owners.
+- `tally.py` (per-cause cleaned, spoiled, newly cut), `ownership.py`, `both_views.py`, `kept.py`.
+- `repro_heldout.py`: the Problem Review's `repro.py` on held-out pages and any checkpoint. It drops a pre-filter that
+  passed almost no page.
+- `run_pilot.sh`, `run_stretch.sh`, `run_class.sh`, `figure.py`, `squeeze_figure.py`.
+- Scores in `scored/metrics_*.txt`.
+
+The replayed E reproduces `rows_learned.json` on all 768 census systems. Training pages were rendered into the
+scratchpad with `render_crop_masks.py` (11,984 pages, the adopted recipe).
+
+GPU: about 70 minutes, local, under the shared lock (four 17-minute fine-tunes; the run_pilot best.pt passes). All
+census network passes ran on the CPU. No Vast. The reader guardrail was not run: the fine-tunes are not candidates.
+
+## Page furniture and Ped. rows in the learned crop E: Solution Reviews for causes 3.4 and 3.6 (2026-12-02, US Eastern)
+
+**Summary.** Both causes are the "ownership by distance" mechanism, and both reviews recommend the same thing: add
+their augmentation to the one ownership retrain the 3.3/3.5 reviews recommend (gap squeeze + fingering class moves),
+as a full run from scratch, and keep the 3.1/3.2 review's give-back after it. Nothing is adopted. Reviews:
+`pending_docs/crop_sr_3_4.md`, `crop_sr_3_6.md`; Problem Review links in `crop_pr_links_3_4_3_6.md`.
+
+- **3.4 (footers, page numbers, edge lines; 53 edges).** Footers are owned by distance alone: Verovio pages have no
+  foreign ink under a last system (0 of 1,998 sampled), and on Czerny p023 inserting 4 il of paper above the footer
+  takes p from 0.98 to 0.09 (whiting out the system's own ink nearby: 0.97). Renders: footers at the dev distance
+  owned 19 of 19, at 12 il 1 of 20. New `--furniture` (footers, page numbers, headers, margin lines labelled
+  nobody's) cuts owned 3.4 marks from 419 to 151 of 502 and cleans 8 of 53 (control 1), but alone it cuts own ink
+  mid-page (Spec 5 own kept −0.9 [−1.7, −0.2] against the control). In one fine-tune with the squeeze and the Ped.
+  pull it cleans 14 (18 with give-back) and own kept does not fall (+0.3 [−0.5, +1.1]). A tall-thin-line rule for
+  the Heller edge lines matches no own mark on the census (+5 edges with give-back) but is not certainly true, so it
+  is not recommended; a position rule is ruled out (own ink reaches 9–12 il past the staff on page-edge sides).
+- **3.6 (Ped. row taken by the lower system; 29 edges).** With gold owners E's search cleans only 10 of 29 (28
+  with give-back at τ 0.5), so give-back is required. The generic squeeze adds nothing for 3.6 over a plain
+  fine-tune (owned-mark edges 17 vs 16). New `--pull-pedal` (Ped. rows moved 1–4 il over the next staff) on top of
+  the squeeze: owned-mark edges 10, cleaned 9 (squeeze 4); against the control Spec 5 clean +0.9 [+0.3, +1.8],
+  own kept unchanged. Give-back adds 1 edge at any τ ≤ 0.1: the remaining Ped. marks sit at p 0.1–0.5.
+- **Combined fine-tune + give-back τ 0.005 against E:** Spec 5 clean +8.7 [+5.8, +12.3], Polish +2.5 [+0.6, +4.6],
+  own kept −0.4 [−1.5, +0.6] / −0.4 [−1.1, 0.0]; 111 edges cleaned, 7 spoiled. OMR-NED (180 changed systems re-read): pooled −0.025
+  [−0.074, +0.025], Polish −0.012 [−0.056, +0.027], Spec 5 −0.032 [−0.108, +0.042].
+
+**Log** (`runs/analysis_2026-12-02/crop_furniture_pedal/`, scratchpad `sr34/`):
+
+- Code: `train/page_furniture.py`, `train/class_pull.py`, `train/render_class_masks.py` (with tests
+  `test_page_furniture.py`, `test_class_pull.py`), flags `--furniture`, `--pull-pedal`, `--pull-chance` on
+  `train/train_crop.py` (defaults train as before). Pedal masks: 861 of 11,997 training pages, 721 gaps with a Ped. row
+  over a next system (nearest 3.8 il, median 12.6). `class_pull.py` overlaps the 3.3 agent's `class_moves.py`, which
+  is a superset; they should be merged (pedal masks fed to class_moves).
+- Arms (6,000 steps from E, lr 5e-4, batch 16; compared at last.pt, one seed each, CPU census caches):
+  `ft_furniture`, `ft_squeeze_pull`, `ft_combined`; control and squeeze are the 3.3 agent's. best.pt (step 2,000) of
+  the furniture arm cleans 13 3.4 edges with less own loss (−0.3 [−1.0, +0.4]) than last.pt; the protocol uses last.pt.
+- `edge_line.py` (rule replay and census check), `figures.py`, `run_pilot.sh`, `run_combined.sh`, `cpu_rows.sh`,
+  `run_reads.sh`; metrics in `metrics_*.txt`; scored rows in `scored/`.
+- Held-out Ped. reproduction (5 cases only, and it slices ink): 4 of 5 taken for E, control, squeeze and
+  squeeze + pull at the dev placement.
+- Possible gold issues (8, all 3.5 edges) and the 9 unscored marks are untouched and wait for the user.
+- `train/render_class_masks.py` was overwritten by the 3.3 agent at about 09:35 and restored by it at 09:41; checked
+  against this agent's version (same behaviour; `rf` → `f` in one regex with no backslashes). No run of this agent
+  imported it in that window (pedal masks rendered 09:10; the furniture arm started 09:29 and does not use it; the
+  pull arm started 10:05).
+
+GPU: about 95 minutes, local, under the shared lock (three 17-minute fine-tunes, two best.pt census passes from the
+pilot script, and the reader re-read). Census passes for comparison ran on the CPU. No Vast.

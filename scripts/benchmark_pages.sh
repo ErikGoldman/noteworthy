@@ -42,7 +42,7 @@ while read -r half page; do
 done < "$ROOT/eval/polish_split.txt"
 
 (cd "$ROOT/eval" && "$PY" seq_pages.py "$SEQ_CHECKPOINT" pages --pages "$out/pages" --binary "$binary" --model "$SEGMENTER" \
-  --out "$out/ours")
+  --crop-model "$CROP_MODEL" --out "$out/ours")
 "$TRANSCODA_PY" "$ROOT/eval/transcoda_predict.py" "$RAW/transcoda/b529f8a" --out "$baselines/transcoda" --beams 3 "${pages[@]}"
 "$ROOT/eval/copisteria_pages.sh" "$baselines/copisteria" "${pages[@]}"
 "$ROOT/eval/homr_pages.sh" "$baselines/homr" "0-$(( $(nproc) - 1 ))" "${pages[@]}"
@@ -76,9 +76,10 @@ score audiveris "$baselines/audiveris" musicxml
   (cd "$ROOT/eval" && "$PY" polish_report.py "$out/scores" "$out/gold/corrected")
   echo "== Mutopia $split, note F1"
   (cd "$ROOT/eval" && "$PY" seq_pages.py "$SEQ_CHECKPOINT" mutopia --binary "$binary" --model "$SEGMENTER" \
-    --out "$out/mutopia" --split "$split")
+    --crop-model "$CROP_MODEL" --out "$out/mutopia" --split "$split")
   echo "== OLiMPiC pages $split, note F1"
   (cd "$ROOT/eval" && "$PY" olimpic_benchmark.py pages --split "$split" --binary "$binary" --model "$SEGMENTER" \
     --out "$out/olimpic-layouts" --jobs 3 --threads $(( $(nproc) / 3 )) >/dev/null \
-    && "$PY" seq_pages.py "$SEQ_CHECKPOINT" olimpic --layouts "$out/olimpic-layouts" --out "$out/olimpic" --split "$split")
+    && "$PY" seq_pages.py "$SEQ_CHECKPOINT" olimpic --layouts "$out/olimpic-layouts" --crop-model "$CROP_MODEL" \
+       --out "$out/olimpic" --split "$split")
 } | tee "$out/report.txt"

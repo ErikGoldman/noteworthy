@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import unittest
 
-from seq.decoding import Decoding, is_timing
+import argparse
+
+from seq import decoding
+from seq.decoding import RETRY_WEIGHT, Decoding, is_timing
 from seq.vocab import EOS
 
 
@@ -35,6 +38,30 @@ class Options(unittest.TestCase):
         self.assertIsNone(Decoding(beam=4).branch_on(tokens))
         self.assertEqual(Decoding(beam=4, branch="timing").branch_on(tokens).tolist(),
                          [i == EOS or t in ("eighth", "measure") for i, t in enumerate(tokens)])
+
+
+class Retry(unittest.TestCase):
+    def parsed(self, *argv: str) -> Decoding:
+        ap = argparse.ArgumentParser()
+        decoding.add_arguments(ap)
+        return decoding.from_arguments(ap.parse_args(list(argv)))
+
+    def test_a_beam_retries_missed_bars_by_default(self):
+        self.assertEqual(self.parsed("--beam", "4").retry_weight, RETRY_WEIGHT)
+
+    def test_greedy_does_not(self):
+        self.assertIsNone(self.parsed().retry())
+
+    def test_it_can_be_turned_off(self):
+        self.assertIsNone(self.parsed("--beam", "4", "--retry-weight", "0").retry())
+
+    def test_the_second_reading_keeps_the_beam_with_the_checks_at_the_retry_weight(self):
+        self.assertEqual(Decoding(beam=4, branch="timing", retry_weight=5.0).retry(),
+                         Decoding(beam=4, check_weight=5.0, branch="timing"))
+
+    def test_greedy_takes_no_retry(self):
+        with self.assertRaises(ValueError):
+            Decoding(beam=1, retry_weight=5.0)
 
 
 if __name__ == "__main__":

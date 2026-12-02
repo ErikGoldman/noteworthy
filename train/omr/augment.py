@@ -13,6 +13,8 @@ photometric degradations touch the image only. Two regimes:
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import cv2
 import numpy as np
 
@@ -69,6 +71,47 @@ def stroke_weight(rng: np.random.Generator, image: np.ndarray, interline: float,
     t = np.clip(t + rng.uniform(-0.8, 0.8), -1 if thin else 0, 1)
     out = np.where(t > 0, image * (1 - t) + heavier * t, image * (1 + t) - lighter * t)
     return out.astype(np.uint8)
+
+
+@dataclass(frozen=True)
+class InkBleed:
+    """Ink spread into the paper, drawn on `share` of crops: a Gaussian blur of `blur` interlines, then every pixel
+    darker than `level` of the way from the crop's ink to its paper taken as ink (ranges, drawn per crop). White gaps
+    narrower than the blur reaches close (a grace's two flags fuse into one wedge, its flag joins a beam beside it),
+    and every stroke grows. The threshold sits between the crop's own ink and paper tones, as binarize's does, so
+    grey paper is not blackened."""
+    blur: tuple[float, float]
+    level: tuple[float, float]
+    share: float
+
+    def apply(self, rng: np.random.Generator, image: np.ndarray, interline: float) -> np.ndarray:
+        blurred = cv2.GaussianBlur(image, (0, 0), rng.uniform(*self.blur) * interline)
+        ink, paper = np.percentile(image, 1), np.median(image)
+        threshold = ink + rng.uniform(*self.level) * (paper - ink)
+        return np.where(blurred < threshold, 0, 255).astype(np.uint8)
+
+
+@dataclass(frozen=True)
+class InkPooling:
+    """Ink pooled in narrow white, drawn on `share` of crops: a morphological closing of the ink with a disc
+    `width` interlines across (a range, drawn per crop). White narrower than the disc fills (a grace's flags fuse,
+    its flag joins the beam beside it) while strokes keep their thickness, so beams stay as thick as the scans'
+    (Problem Review: scan beam runs 0.35-0.38 interline, about Verovio's) where bleed thickens them to 0.52-0.61."""
+    width: tuple[float, float]
+    share: float
+
+    def apply(self, rng: np.random.Generator, image: np.ndarray, interline: float) -> np.ndarray:
+        radius = max(1, round(rng.uniform(*self.width) * interline / 2))
+        disc = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radius + 1, 2 * radius + 1))
+        return cv2.morphologyEx(image, cv2.MORPH_OPEN, disc)  # ink is dark: opening the white closes the ink
+
+
+Bleed = InkBleed | InkPooling
+
+# The Problem Review's bleed, the setting that made renders fail like the scans (0.08 interline, 215 of 255): every
+# draw closes Verovio's 0.2-interline white between a grace's flags, none a third of an interline. It overshoots the
+# scans' grace strokes (beam runs 0.52-0.61 interline against 0.35-0.38), and its pilot at share 0.15 failed (Q13).
+HEAVY_BLEED = InkBleed(blur=(0.07, 0.10), level=(210 / 255, 225 / 255), share=0.15)
 
 
 def fade_staff_lines(rng: np.random.Generator, image: np.ndarray, packed_masks: np.ndarray) -> np.ndarray:

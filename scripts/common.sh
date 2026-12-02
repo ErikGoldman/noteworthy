@@ -22,6 +22,8 @@ NW_RENDER_WORKERS=${NW_RENDER_WORKERS:-$(nproc)}
 NW_TRAIN_WORKERS=${NW_TRAIN_WORKERS:-$(( $(nproc) < 10 ? $(nproc) : 10 ))}
 NW_SMASHCIMA_WORKERS=${NW_SMASHCIMA_WORKERS:-6}  # each holds MUSCIMA++'s glyphs in memory (about 2 GB)
 NW_BENCH_COUNT=${NW_BENCH_COUNT:-100}
+NW_CROP_PAGES=${NW_CROP_PAGES:-12000}       # synthetic pages the crop model trains on (train_crop.sh)
+NW_CROP_STEPS=${NW_CROP_STEPS:-20000}
 
 RAW="$NW_DATA/raw"
 NW_SEQ_RUN=${NW_SEQ_RUN:-sequence}         # the sequence model's run directory under NW_RUNS
@@ -29,6 +31,7 @@ NW_SEQ_RUN=${NW_SEQ_RUN:-sequence}         # the sequence model's run directory 
 # model's averaged weights at the end of its fixed schedule (best.pt is chosen on real scans).
 SEGMENTER="$NW_RUNS/finetune/model.onnx"
 SEQ_CHECKPOINT="$NW_RUNS/$NW_SEQ_RUN/average_$(printf '%06d' "$NW_SEQ_STEPS").pt"
+CROP_MODEL="$NW_RUNS/crop_model/best.pt"   # the learned system crop (train_crop.sh), seq_pages.py --crop-model
 export MC_ASSETS_CACHE="$RAW/smashcima"   # where Smashcima keeps its glyphs and paper
 
 log() { echo "[$(date +%H:%M:%S)] $*"; }

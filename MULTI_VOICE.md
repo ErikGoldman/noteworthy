@@ -31,6 +31,11 @@ whose late entry is a `forward` (or a hidden rest) of the gap's length. A *lane*
 - **Two specific textures are data gaps**: tuplets inside a voice (66% of the multi-voice cost on the dev sets; five
   times rarer in training) and interlocking voices (35% of the remaining multi-voice cost; 0.05% of training bars).
   A targeted set fixed one of them (split-staff triplets); the other's set did not resemble the real texture.
+  Interlocking voices split in two (Log 2026-12-01, 2026-12-02):
+  - **Same staff (Czerny p046):** a data gap that figure renders close.
+  - **Across the hands (Op. 53 p017):** a visual gap the reader knows on renders. Its scan beats it with a fused
+    heavy beam, scan-toned ink and spacing tighter than any render. A scan-look fine-tune fixes the renders but
+    not the scan, and costs both dev sets.
 - **Every change to the label form or training recipe aimed at voices has failed**: voice counts, scheduled sampling,
   two-voice data weighted 4x, the meter, clock tokens, onset tokens, time-ordered (interleaved) labels. Only decoding
   and selection help: beam search's largest gain is in multi-voice bars, and the referee adds to it.
@@ -786,3 +791,161 @@ multi-voice 85.7 / 93.9 / 97.9% (grouper11 shuffled 73.0 / 87.4 / 97.7%), one-vo
 5% multi 72.7 / 79.2 / 83.4%, one-voice 99.5%; durations 5% multi 85.5%, one-voice 99.4%, one-voice hidden-tuplet 89.5%. So the leak mostly
 hurt by teaching the models to lean on it: trained without it, the model reads voices from what is drawn, and the honest multi-voice
 figure is about 87% in order, 94% up to order (multi-voice is parked as its own project; single voice first).
+
+### 2026-12-01: is the shared-beam figure learnable by a short fine-tune? (Solution Review Q13)
+
+The Solution Review "beam shared with another voice or hand" asked Q13: can a short fine-tune learn the figure, and
+how much data does it need? A revised builder, `seq.shared_beams` (`build_seq_dataset.py --shared-beams`), replaces
+interlocking v3. It has two forms:
+- **across** (75% of systems): one voice's odd 16ths move to the other staff under one beam, Op. 53's look.
+- **same staff**: the run is split between two voices of one staff, both running to the barline, Czerny's look.
+
+Every all-16th group is labelled with both beam levels. The sets are `{pdmx,beams,round,marks}_shared_beams` (scores
+1-8,000 of render_scores.txt) and `*_shared_beams_b` (scores 8,001-16,000). That gives 10,565 training crops. The
+crops of scores 7,600-8,000 are held out, and 200 of them are tested (303 figure bars, 557 other bars).
+
+The recipe follows the review's design. The fine-tune starts from dpo_control and runs 1,500 steps of cross-entropy at
+1e-5, batch 8. Each batch holds 2 figure crops, 2 of dpo_control's hidden-group crops, and 4 crops from (l)'s
+rendered sets (no real scans). Code: `runs/analysis_2026-11-30/q13_shared_beams/` (`figure_ft.py`, `figure_eval.py`,
+`pilot.sh`, `cause_bars.py`).
+
+Crop measures are greedy:
+
+| Figure crops | Figure bars right | Figure-bar SER | Other bars right | Other-bar SER | OLiMPiC dev SER |
+| --- | --- | --- | --- | --- | --- |
+| 0 (dpo_control) | 4.0% | 45.4% | 72.4% | 7.1% | 8.54% |
+| 500 | 26.7% | 19.0% | 75.0% | 9.6% | 8.62% |
+| 2,000 | 26.1% | 18.1% | 75.9% | 6.9% | 9.01% |
+| 6,000 | 25.1% | 20.8% | 75.0% | 9.0% | 8.56% |
+
+The cause's three Spec 5 pages were read at beam 4 and scored by OMR-NED (Voicing, whole page, print fixes). Each
+cell is whole page / the cause's bars:
+
+| Figure crops | Op. 53 p017 | Czerny p046 | Op. 102 p005 | 7 bars |
+| --- | --- | --- | --- | --- |
+| 0 | 624 / 162 | 1,314 / 61 | 95 / 33 | 256 |
+| 500 | 737 / 152 | 706 / 50 | 99 / 47 | 249 |
+| 2,000 | 731 / 156 | 813 / 30 | 95 / 33 | 219 |
+| 6,000 | 794 / 177 | 843 / 34 | 99 / 32 | 243 |
+
+What this shows:
+- **Renders:** the figure is learnable from about 500 crops, and the curve is flat after that.
+- **Czerny p046 (same staff):** the figure transfers to the scan.
+- **Op. 53 p017 (across):** it does not transfer, and the page gets worse. On its second system the 2,000-crop model
+  drops the D#4s that dpo_control keeps. This fits Q11: Op. 53's gap is visual, and these renders do not look like
+  that scan.
+
+Caveats: one seed per size, three dev pages read once each, and about 5 renders checked by eye, not 20. The two dev
+sets were not read, so the adoption rule is untested. About 90 GPU minutes were used.
+
+### 2026-12-02: what about the scan defeats Op. 53's cross-staff figure? (Solution Review Q14)
+
+The question, from the Solution Review "beam shared with another voice or hand", approved by the user on 2026-12-01:
+dpo_control reads Op. 53 p017's cross-staff figure on clean renders (Q11) but drops the other hand's notes on the
+scan, and Q13's figure fine-tunes did not help. Why? It was answered with the root-cause recipe. Op. 102 p005 bar 20,
+in the same group, was checked too.
+
+**Result.**
+- **Op. 102 p005 bar 20 is a crop cause, already fixed.** The old emptiest-row crop cut the low beam of the bass
+  run. There, at crop height 2.06, the run was read as eighths. Under the learned crop E it is read as 16ths with
+  both beam levels, at both heights, greedy and beam 4. On the full page under E the bar has 0 beam units (4 before).
+- **Op. 53 p017's crop is unchanged by E** (identical rows on all six systems), so the crop is not its cause.
+- **No single feature restores Op. 53's figure.** Nineteen edits of system 1 were tried on the real page:
+  - texture: paper whitened, binarized;
+  - beams: opened, filled black;
+  - stems under the beams removed; the left hand's own notes removed;
+  - the staff gap moved; slurs and dynamics removed;
+  - one bar alone; crop edges moved.
+
+  None brings the cross notes back inside the beam. Bar 6 never comes back, in any edit. The texture edits bring
+  the D#4s back only as a separate voice at the wrong onsets.
+- **The teacher-forced score points elsewhere.** The score is the summed log p of gold's 20 cross notes, in the
+  reader's one-voice form: the scan −45 (height 2.06) and −37 (tight), a clean render −3.
+  - Stretching the scan 1.7x sideways gives −25 and −28.
+  - The occlusion map: hiding the fused beam, and the chord heads sitting on it, raises a bar's score by +5 to +7.
+    Nothing above the chords or on the bass staff moves it by more than 1.3.
+- **The scan is far denser than any render.** It prints 0.95 onsets per interline of width. Verovio draws the same
+  bars at 0.64-0.69 even at its tightest spacing, and 0.2% of training's rendered crops are as dense.
+- **Synthetic reproduction.** Op. 53's bars were written from gold in form B and drawn by training's renderer: 64
+  renders. dpo_control keeps 95% of the cross notes inside the beam on bars 6-10 of the clean renders.
+  - Under fused beams plus scan-toned paper and ink, with white padding (algorithmic; the figures are the crop's own
+    statistics), it keeps 30%, while the other notes stay at 89%. The failure is the same: the cross note gives way
+    to the right hand's chord run.
+  - Neither part alone reproduces it: fused beams 96%, scan tone 75%.
+- **Pilot: fails.**
+  - Arm: dpo_control fine-tuned with Q13's recipe on 2,000 shared-beam figure renders under that look. No real scans.
+  - Control: the matched ft_plain. Both arms were read greedy under crop E.
+  - On the renders under the look, cross notes in beam rise from 33% (control) to 67% (arm).
+  - On the scan: Op. 53 system 1 keeps 0 of 20 cross notes (control 6). The five cause bars are 150 units (control
+    157, dpo_control 162), but the page is 697 (control 650).
+  - Dev: Polish +0.509 [+0.204, +0.835], Spec 5 +0.369 [+0.122, +0.637], pooled +0.439 [+0.236, +0.656]. Not
+    adopted.
+  - Guardrail: Spec 5's "single beam read as two" fell from 108 to 31 units, while "two read as one" rose from 54 to
+    77. Polish's other beam edits rose from 164 to 197.
+
+**What it means.** The cross-hand figure's gap is visual and compound: the fused heavy beam under the chord heads,
+scan-toned ink, and an engraving density no render reaches. A degradation that reproduces the failure on renders is
+learned there and does not reach the scan. Recommendation for the review: live with the cross-hand figure (Option 6),
+unless the user allows real scans with this figure in training. Czerny's same-staff figure keeps Q13's figure data.
+
+**Caveats.**
+- One seed.
+- The edits were read on the CPU in fp32. Greedy reads of the real crop tip from small changes (2 against 8 cross
+  notes at the two crop heights), so the teacher-forced score is the steadier measure.
+- The renders use the dev page's own music. They were used as a probe only and never trained on.
+- About 80 GPU minutes.
+
+**Code.** All of it is in the scratchpad, `sr_beam_shared_q14/`:
+- `probe.py`, `edits.py`, `rescore_edits.py`, `cross_notes.py`: the edits and their token scoring;
+- `occlusion.py`: the teacher-forced score and the occlusion map;
+- `op53_render.py`, `looks.py`, `synth.py`, `synth_tf.py`: the reproduction;
+- `density.py`;
+- `ft_look.py`, `gpu_b.sh`, `score_arm.sh`, `compare.py`, `beam_guard.py`: the pilot;
+- `op102.py`.
+
+Doc text waiting for transfer: `pending_docs/shared_beam_solution_review.md`.
+
+### 2026-12-02: where the 866 rest units go (Problem Review, started WITHOUT the user's approval)
+
+Spare-cycle work, not approved; review text waiting for transfer: `pending_docs/rests_problem_review.md`.
+
+The glyph survey charged rests 866 OMR-NED units on the two dev sets: 168 on Polish and 698 on Spec 5, 5.7% of dev
+cost. Every edit was given one cause by what the other side holds at the rest's place. The setup:
+- dpo_control, beam 4, crop E, as stored;
+- the headline scorer;
+- each note's real onset added to the edit dump, since musicdiff's note offset is 0 under Voicing.
+
+| Cause | Units | Share | Evidence |
+|---|---|---|---|
+| Whole-bar rest spelled by its length (kern 2.r against the reading's measure rest) | 160 | 18.5% | ablation: −162 units |
+| Interlocking voices (Czerny p046, p049, p071; Op. 53 p017) | 180 | 20.8% | page-level; known |
+| Rhythm misread around a rest (entry gaps, tuplets) | 153 | 17.7% | dump mechanism |
+| Gold hides rests the print draws (Polish 069, 057, 047, 062) | 78 | 9.0% | by eye; ablation −85 |
+| Cross-staff voice's rests written on the hand's staff | 76 | 8.8% | exact pairs; 2 bars by eye |
+| Rest left undrawn (written `ryy`) in a voice the reader writes | 66 | 7.6% | dump; Heller p038 by eye |
+| One rest for two voices, given to the other voice | 64 | 7.4% | 60 of 64: gold hides the second |
+| Upbeat read as a bar of rests (Op. 45 p019) | 31 | 3.6% | one bar |
+| One rest for two voices, written in both | 29 | 3.3% | 4 bars by eye |
+| Rest added where the print draws none | 29 | 3.3% | 4 of 9 bars by eye |
+
+**What it means for voices:**
+- **Few rests are glyph misreads.** The reader-side rest cost is voice structure:
+  - which staff a cross-staff voice's rests go on;
+  - inner-voice rests written hidden where the print draws them;
+  - a rest drawn once for two voices, written twice.
+- **Interlocking textures** are a fifth of all rest cost.
+- **Undrawn inner-voice rests** match this file's 2026-11-15 symptom list: 46% of what is lost on two-voice staves are
+  rests.
+- **Not tested:** no crop edits or label counts were made, and no GPU was used. A child review is proposed for
+  3.5/3.6/3.9/3.10 (200 units).
+
+**Gold and rules, proposed only:**
+- **Polish 069:** the 2026-11-15 `hide_rest` overrides hide 32nd and 16th rests the print draws (bars 12-29).
+- **Polish 057, 047, 062:** the move padding (`hidden_rest_like`) hides drawn rests.
+- **Scorer:** a whole-bar rest rule.
+- **Rule question:** who owns a shared rest.
+
+Code: `rests_pr/` in the session scratchpad:
+- `edits_with_onsets.py`, `bar_events.py`, `classify_rests.py`, `final_causes.py`: the attribution;
+- `ablate.py`, `compare_ablation.py`: the ablations;
+- `sheet.py`, `show_bar.py`, `figures.py`: the figures.

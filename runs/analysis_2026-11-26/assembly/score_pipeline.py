@@ -1,13 +1,13 @@
 """The pipeline scored by OMR-NED with Voicing (2026-11-27; the project's metric): every dev system read by the detector and the bridge
 (detected_bars.system_events), each detected bar assembled (assemble_model3, its placements kept), the system written as MusicXML
-(write_musicxml), and OUT/pred scored against OLiMPiC's own MusicXML of the same systems (copied to OUT/gold) by eval/omr_ned.py in its own
-environment. Systems in song order, the meter carrying. Prints the counts of what is not written yet.
+(write_musicxml), and OUT/pred scored against OLiMPiC's own MusicXML of the same systems (copied to OUT/gold) by scoring.scored: the
+headline with whole-page bar alignment, the authors' bar matching beside it. Systems in song order, the meter carrying. Prints the
+counts of what is not written yet.
 usage: score_pipeline.py SEG_MODEL.pt SEG_DEV_DIR CALIBRATION.json GROUPER.pt OUT_DIR [--limit N] [--jobs N] [--no-score]"""
 from __future__ import annotations
 
 import json
 import shutil
-import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
@@ -17,6 +17,7 @@ import torch
 
 sys.argv += ["--lattice"]
 import assemble as A  # noqa: E402
+from scoring import scored  # noqa: E402
 import assemble_model3 as M  # noqa: E402
 import detected_bars as D  # noqa: E402
 from drawn import Bar  # noqa: E402
@@ -95,8 +96,7 @@ def main():
     print(f"{len(rows)} systems written; not written: {dict(stats)}; the bridge's fallbacks: {dict(D.STATS)}; the writer's: {dict(W.STATS)}", flush=True)
     if "--no-score" in sys.argv:
         return
-    subprocess.run([str(ROOT / ".venv-musicdiff/bin/python"), str(ROOT / "eval/omr_ned.py"), str(out / "pred"), str(out / "gold"),
-                    "--out", str(out / "results.json"), "--pred-format", "musicxml", "--gold-format", "musicxml", "--jobs", jobs], check=True)
+    scored(out, jobs)
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@ from __future__ import annotations
 import unittest
 from fractions import Fraction
 
-from seq.lmx_tuplets import (ALL_RULES, PageRule, bar_at_end, bars_in_force, dots_mended, extra_beams_dropped, imply_tuplets,
+from seq.lmx_tuplets import (ALL_RULES, PageRule, bar_at_end, bars_in_force, dots_mended, imply_tuplets,
                               length_at, measures_of, runs_as_tuplets, with_page_rules)
 
 THREE_FOUR = Fraction(3)
@@ -167,26 +167,6 @@ class RunawayTuplets(unittest.TestCase):
     def test_marked_notes_in_a_full_bar_stay(self):
         lmx = measure(*[beamed(["C4", "D4", "E4"], "eighth", "3in2")] * 2, "F4 quarter")
         self.assertEqual(imply_tuplets(lmx, THREE_FOUR), lmx)
-
-
-class ExtraBeams(unittest.TestCase):
-    def test_triplet_32nds_beamed_with_an_eighth_become_16ths(self):
-        # Polish 042 bar 3: the triplet has three beams where the print has two
-        group = ("G4 32nd 3in2 beam:begin beam:begin beam:begin tuplet:start A4 32nd 3in2 "
-                 "B4 32nd 3in2 beam:end beam:end tuplet:stop C5 eighth beam:end")
-        dropped = extra_beams_dropped(measure(group, "D5 quarter", "E5 half"), Fraction(4))
-        self.assertIn("G4 16th 3in2 beam:begin beam:begin tuplet:start", dropped)
-        self.assertNotIn("32nd", dropped)
-
-    def test_32nds_that_should_be_16ths_lose_a_beam(self):
-        lmx = measure(beamed(["C5", "D5", "E5", "F5"], "32nd"), "G5 quarter", "A5 quarter")
-        self.assertIn("16th", extra_beams_dropped(lmx, THREE_FOUR))
-
-    def test_a_grace_eighth_read_into_a_16ths_beam_leaves_it_alone(self):
-        # Polish 065 (seq514): every note in the group would lose a beam, and the grace has none to lose
-        lmx = measure("grace:slash A4 eighth beam:begin G4 16th beam:end beam:backward-hook",
-                      "B4 half", "C5 eighth")
-        self.assertEqual(extra_beams_dropped(lmx, THREE_FOUR), lmx)
 
 
 class Dots(unittest.TestCase):

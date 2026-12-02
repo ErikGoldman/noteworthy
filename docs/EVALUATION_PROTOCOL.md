@@ -51,7 +51,7 @@ synthetic. No labelled real scans." until then.*
 No model weights were fitted to real scans, but these choices were made looking at OLiMPiC's
 scanned dev split and Mutopia dev: `CROP_HEIGHT_RATIOS`, the rules in `lmx_tuplets.py`,
 `rewind_to_measure_start`, and the decision to read twice. On the 56 Polish dev pages (and,
-from 2026-11-22, Spec 5's 90): the crop cut at the gap's middle, `extra_beams_dropped`, and every
+from 2026-11-22, Spec 5's 90): the crop cut at the gap's middle, `extra_beams_dropped` (removed 2026-11-30), and every
 rule in `eval/page_musicxml.py`, the referee choosing among several readings (2026-11-22) and its
 order of readings. The U-Net model was trained with
 PDMX scores flagged `license_conflict`, and on handwritten pages (MUSCIMA++).

@@ -11,9 +11,11 @@ and prints the symbol error rate (SER) over the whole split.
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 import sys
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
@@ -28,6 +30,7 @@ SCANNED = OLIMPIC / "olimpic-1.0-scanned"
 sys.path.insert(0, str(OLIMPIC / "code" / "repo"))
 
 from app.linearization.Delinearizer import Delinearizer  # noqa: E402
+from app.linearization.vocabulary import BEAM_TOKENS  # noqa: E402
 from app.symbolic.part_to_score import part_to_score  # noqa: E402
 from seq.data import SystemDataset, collate, samples, split_names  # noqa: E402
 from seq.model import Seq2Seq, StaffSeq2Seq  # noqa: E402
@@ -55,29 +58,95 @@ def rewind_to_measure_start(part: ET.Element) -> None:
                 position = 0
 
 
-def delinearize(lmx: str, bar: Fraction | None = None, rules: frozenset[PageRule] = ALL_RULES) -> str:
+LOG = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class BeamMend:
+    """A beam the reading left unbalanced, which OLiMPiC's delinearizer mends on its own."""
+    measure: int  # from 0, within the system
+    kind: str     # CLOSED_UNOPENED or DROPPED_OPEN
+    grace: bool
+
+
+CLOSED_UNOPENED = "a beam:end with no beam open, taken as closing beams it pretends were open"
+DROPPED_OPEN = "a beam still open at a backup, forward or barline, dropped"
+IGNORED_ON_CHORD_OR_REST = "beam tokens on a chord member or a rest, ignored"
+
+
+class BeamMendingDelinearizer(Delinearizer):
+    """OLiMPiC's delinearizer, recording each beam it mends (the user's loud-fallbacks rule, 2026-11-30):
+    it raises its open-beam count when a note closes more beams than are open, resets open beams at
+    each backup, forward and measure, and ignores beam tokens on chord members and rests. Its output is unchanged."""
+
+    def __init__(self):
+        super().__init__(errout=None)
+        self.mends: list[BeamMend] = []
+        self._measure = -1
+
+    def process_measure(self, tokens):
+        self.record_open_beams()
+        self._measure += 1
+        return super().process_measure(tokens)
+
+    def process_forward_backup(self, element, tree):
+        self.record_open_beams()
+        return super().process_forward_backup(element, tree)
+
+    def process_note(self, tree):
+        prefixes = {t.terminal for t in tree.prefixes}
+        if prefixes & {"chord", "rest"} and any(t.terminal in BEAM_TOKENS for t in tree.suffixes):
+            self.mends.append(BeamMend(self._measure, IGNORED_ON_CHORD_OR_REST, "grace" in prefixes))
+        return super().process_note(tree)
+
+    def emit_beams(self, note_element, beam_tokens, open_beam_count):
+        closing = sum(t.terminal == "beam:end" for t in beam_tokens) - sum(t.terminal == "beam:begin" for t in beam_tokens)
+        if closing > open_beam_count:
+            self.mends.append(BeamMend(self._measure, CLOSED_UNOPENED, note_element.find("grace") is not None))
+        return super().emit_beams(note_element, beam_tokens, open_beam_count)
+
+    def record_open_beams(self) -> None:
+        """Called where the delinearizer is about to forget its open beams, and once after the last measure."""
+        for open_count, grace in ((self._open_beam_count, False), (self._open_beam_count_grace, True)):
+            if open_count > 0:
+                self.mends.append(BeamMend(self._measure, DROPPED_OPEN, grace))
+
+
+def delinearized(lmx: str, bar: Fraction | None = None,
+                 rules: frozenset[PageRule] = ALL_RULES) -> tuple[str, list[BeamMend]]:
     """MusicXML of an LMX string, the page rules in rules applied (seq.lmx_tuplets.with_page_rules:
     unmarked tuplets and overbeamed groups restored; bar: see imply_tuplets) and ottava tokens
-    drawn as signs over sounding pitches. Tokens OLiMPiC's delinearizer does not know are taken
-    out and drawn afterwards: barlines and time symbols first, hidden tuplet numbers after the
-    tuplet repairs, which drop one with a group they clear. A sequence the delinearizer cannot
-    parse becomes an empty part, as OLiMPiC's TEDn evaluation treats it (its error reporting
-    itself can crash)."""
-    delinearizer = Delinearizer(errout=None)
+    drawn as signs over sounding pitches, with the beams the delinearizer mended. Tokens OLiMPiC's
+    delinearizer does not know are taken out and drawn afterwards: barlines and time symbols
+    first, hidden tuplet numbers after the tuplet repairs, which drop one with a group they clear.
+    A sequence the delinearizer cannot parse becomes an empty part, as OLiMPiC's TEDn evaluation
+    treats it (its error reporting itself can crash)."""
+    delinearizer = BeamMendingDelinearizer()
     numbered, barlines = without_barlines(sounding(lmx))
     plain, time_symbols = without_time_symbols(numbered)
     restored, hidden_numbers = without_hidden_numbers(with_page_rules(plain, bar, rules))
     try:
         delinearizer.process_text(restored)
+        delinearizer.record_open_beams()
         part = delinearizer.part_element
         rewind_to_measure_start(part)
         add_octave_shifts(part, shifts_of(lmx))
         add_barlines(part, barlines)
         add_time_symbols(part, time_symbols)
         hide_numbers(part, hidden_numbers)
+        mends = delinearizer.mends
     except Exception:
-        part = ET.Element("part")
-    return ET.tostring(part_to_score(part).getroot(), encoding="unicode", xml_declaration=True)
+        part, mends = ET.Element("part"), []
+    return ET.tostring(part_to_score(part).getroot(), encoding="unicode", xml_declaration=True), mends
+
+
+def delinearize(lmx: str, bar: Fraction | None = None, rules: frozenset[PageRule] = ALL_RULES) -> str:
+    """delinearized's MusicXML, each mended beam logged as a warning."""
+    musicxml, mends = delinearized(lmx, bar, rules)
+    for mend in mends:
+        LOG.warning("beam mended in measure %d of the system%s: %s", mend.measure + 1,
+                    " (grace notes)" if mend.grace else "", mend.kind)
+    return musicxml
 
 
 def load_model(checkpoint: Path, device) -> Seq2Seq | StaffSeq2Seq:

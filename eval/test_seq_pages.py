@@ -1,9 +1,13 @@
-"""Tests for seq_pages' layout handling. Run from eval/: python -m unittest test_seq_pages"""
+"""Tests for seq_pages' layout handling and the retry of missed bars. Run from eval/: python -m unittest test_seq_pages"""
 from __future__ import annotations
 
 import unittest
+from fractions import Fraction
+from unittest import mock
 
-from seq_pages import without_duplicate_staves
+import seq_pages
+from seq.decoding import Decoding
+from seq_pages import PageReadings, with_missed_bars_reread, without_duplicate_staves
 
 PIANO = [[100, 180], [400, 480]]
 
@@ -23,6 +27,40 @@ class DuplicateStaves(unittest.TestCase):
         systems = [{"page": 1, "staves": PIANO}, {"page": 1, "staves": [[700, 780], [1000, 1080]]},
                    {"page": 2, "staves": PIANO}]
         self.assertEqual(without_duplicate_staves(systems), systems)
+
+
+LOWER = "backup whole F3 voice:5 whole staff:2"
+FULL = f"measure C5 voice:1 whole staff:1 {LOWER}"
+MISREAD = "measure " + " ".join(["C5 16th 3in2"] * 12) + " backup half F3 voice:5 whole staff:2"
+RIGHT = "measure " + " ".join(["C5 eighth 3in2"] * 12) + f" {LOWER}"
+
+
+class MissedBarsReadAgain(unittest.TestCase):
+    """with_missed_bars_reread with the model's reading replaced by a script of second readings."""
+
+    def reread(self, first: list[str], second: list[str]):
+        calls = []
+
+        def transcribe(model, vocab, crops, device, batch, bars, how):
+            calls.append((crops, bars, how))
+            return second[:len(crops)]
+        with mock.patch.object(seq_pages, "transcribe", transcribe):
+            out = with_missed_bars_reread(None, None, first, [f"crop{k}" for k in range(len(first))], "cpu", 8,
+                                          Decoding(beam=4, check_weight=5.0))
+        return out, calls
+
+    def test_only_systems_with_a_missed_bar_are_read_again_from_their_crop_with_its_bar(self):
+        out, calls = self.reread([f"{FULL} {FULL}", f"{FULL} {MISREAD}"], [f"{FULL} {RIGHT}"])
+        self.assertEqual(calls, [(["crop1"], [Fraction(4)], Decoding(beam=4, check_weight=5.0))])
+        self.assertEqual(out, PageReadings([f"{FULL} {FULL}", f"{FULL} {RIGHT}"], bars_missed=1, bars_taken=1))
+
+    def test_a_second_reading_that_still_misses_is_counted_and_left(self):
+        out, _ = self.reread([f"{FULL} {MISREAD}"], [f"{FULL} {MISREAD}"])
+        self.assertEqual(out, PageReadings([f"{FULL} {MISREAD}"], bars_missed=1, bars_taken=0))
+
+    def test_a_page_that_fills_is_not_read_again(self):
+        out, calls = self.reread([f"{FULL} {RIGHT}"], [])
+        self.assertEqual((out, calls[0][0]), (PageReadings([f"{FULL} {RIGHT}"]), []))
 
 
 if __name__ == "__main__":

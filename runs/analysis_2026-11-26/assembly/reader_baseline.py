@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT / "train"), str(ROOT / "eval")]
 from seq_predict import delinearize  # noqa: E402
+from scoring import scored  # noqa: E402
 SOURCE = ROOT / "data/raw/olimpic/olimpic-1.0-synthetic"
 dev_dir, checkpoint, out = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
 data = out / "data"; (data / "samples").mkdir(parents=True, exist_ok=False)
@@ -29,5 +30,4 @@ for r in map(json.loads, open(readings)):
     stem = r["name"].replace("/", "_")
     (out / "pred" / f"{stem}.musicxml").write_text(delinearize(" ".join(r["free"]) if isinstance(r["free"], list) else r["free"]))
     shutil.copy(SOURCE / f"{r['name']}.musicxml", out / "gold" / f"{stem}.musicxml")
-subprocess.run([str(ROOT / ".venv-musicdiff/bin/python"), str(ROOT / "eval/omr_ned.py"), str(out / "pred"), str(out / "gold"), "--out",
-                str(out / "results.json"), "--pred-format", "musicxml", "--gold-format", "musicxml", "--jobs", "16"], check=True)
+scored(out)

@@ -141,6 +141,143 @@ def blobs(mask: np.ndarray) -> np.ndarray:
     return cv2.connectedComponents(mask.astype(np.uint8), connectivity=8)[1]
 
 
+INK_GAP_INTERLINES = 3.0  # the widest gap between two pieces of one beam line looked at
+COLLINEAR_DEGREES = 3.0  # two pieces' slopes at most this far apart
+COLLINEAR_INTERLINES = 0.25  # one piece's line carried across the gap meets the other's end within this
+INK_DARK = 128  # a printed pixel: darker than this
+
+
+@dataclass
+class BeamPiece:
+    id: int
+    left: int  # first and last column
+    right: int
+    slope: float  # its centre line: y = slope * x + offset
+    offset: float
+    thickness: float  # rows it covers, the median over its columns
+
+    def y(self, x: float) -> float:
+        return self.slope * x + self.offset
+
+
+def beam_piece(id_: int, ys: np.ndarray, xs: np.ndarray) -> BeamPiece | None:
+    """A piece of the beam mask as a straight band: each column's middle row fitted with a line; None for a piece under three columns."""
+    columns = np.unique(xs)
+    if len(columns) < 3:
+        return None
+    middles = np.array([ys[xs == x].mean() for x in columns])
+    heights = np.array([np.ptp(ys[xs == x]) + 1 for x in columns])
+    slope, offset = np.polyfit(columns, middles, 1)
+    return BeamPiece(id_, int(columns[0]), int(columns[-1]), float(slope), float(offset), float(np.median(heights)))
+
+
+def joined_by_ink(a: BeamPiece, b: BeamPiece, image: np.ndarray, interline: float) -> bool:
+    """b, to a's right, continues a's line: their slopes within COLLINEAR_DEGREES, each one's line carried across the gap meets the
+    other's end within COLLINEAR_INTERLINES, and in every column of the gap the page is dark across the beam's thickness (a printed beam
+    is unbroken ink; two groups side by side have paper between them, and a staff line under a level beam is too thin to fill it)."""
+    gap = b.left - a.right
+    if not 1 < gap <= INK_GAP_INTERLINES * interline:
+        return False
+    if abs(np.degrees(np.arctan(a.slope) - np.arctan(b.slope))) > COLLINEAR_DEGREES:
+        return False
+    if abs(a.y(b.left) - b.y(b.left)) > COLLINEAR_INTERLINES * interline or abs(b.y(a.right) - a.y(a.right)) > COLLINEAR_INTERLINES * interline:
+        return False
+    half = max(1, int(0.35 * min(a.thickness, b.thickness)))
+    for x in range(a.right + 1, b.left):
+        y = round(a.y(a.right) + (b.y(b.left) - a.y(a.right)) * (x - a.right) / gap)
+        band = image[max(y - half, 0):y + half + 1, x]
+        if len(band) == 0 or (band >= INK_DARK).any():
+            return False
+    return True
+
+
+def beam_lines_joined(labels: np.ndarray, image: np.ndarray, interline: float) -> np.ndarray:
+    """The beam mask's pieces with those that continue one printed line joined (joined_by_ink; one id, the smaller): the mask can break
+    a slanted beam where it crosses a staff line (seg9, 6491377's two-note 16ths), and each half then reads as a group of its own."""
+    ys, xs = np.nonzero(labels)
+    ids = labels[ys, xs]
+    pieces = [p for k in np.unique(ids) if (p := beam_piece(int(k), ys[ids == k], xs[ids == k])) is not None]
+    pieces.sort(key=lambda p: p.left)
+    merged = {}
+    for i, a in enumerate(pieces):
+        for b in pieces[i + 1:]:
+            if b.left - a.right > INK_GAP_INTERLINES * interline:
+                continue
+            if joined_by_ink(a, b, image, interline):
+                merged[b.id] = merged.get(a.id, a.id)
+    if not merged:
+        return labels
+    STATS["beam pieces joined by unbroken ink"] += len(merged)
+    out = labels.copy()
+    for k, target in merged.items():
+        out[labels == k] = target
+    return out
+
+
+ARC_GAP_INTERLINES = 1.0  # the widest gap between two pieces of one arc looked at (a barline or a stem cutting it)
+ARC_TURN_DEGREES = 25.0  # an arc's direction may turn at most this much across the gap
+ARC_SHIFT_INTERLINES = 0.5  # one piece's end carried across the gap meets the other's within this
+ARC_END_CLEAR_INTERLINES = 0.6  # no arc end or start read within this of the gap: there one arc ends and another begins
+
+
+def arc_tips(ys: np.ndarray, xs: np.ndarray, interline: float):
+    """A piece of the arc mask's two tips as ((x, y, slope) at its left, at its right): the middle row of its outermost column, and its
+    slope over the last half interline of columns."""
+    columns = np.unique(xs)
+    span = max(2, int(0.5 * interline))
+    left, right = columns[:span], columns[-span:]
+    lm = np.array([ys[xs == x].mean() for x in left]); rm = np.array([ys[xs == x].mean() for x in right])
+    ls = float(np.polyfit(left, lm, 1)[0]) if len(left) >= 2 else 0.0
+    rs = float(np.polyfit(right, rm, 1)[0]) if len(right) >= 2 else 0.0
+    return (float(left[0]), float(lm[0]), ls), (float(right[-1]), float(rm[-1]), rs)
+
+
+def arc_continues(a_right, b_left, image: np.ndarray, ends: list[dict], interline: float) -> bool:
+    """A piece's right tip runs on into another's left tip: the gap at most ARC_GAP_INTERLINES wide, the two directions within
+    ARC_TURN_DEGREES, each tip carried across the gap meeting the other within ARC_SHIFT_INTERLINES, the page dark along the straight
+    line between them, and no arc end or start read near the gap (a tie ending where a slur begins also meets over a notehead's ink)."""
+    (x0, y0, s0), (x1, y1, s1) = a_right, b_left
+    gap = x1 - x0
+    if not 1 < gap <= ARC_GAP_INTERLINES * interline:
+        return False
+    if abs(np.degrees(np.arctan(s0) - np.arctan(s1))) > ARC_TURN_DEGREES:
+        return False
+    if abs(y0 + s0 * gap - y1) > ARC_SHIFT_INTERLINES * interline or abs(y1 - s1 * gap - y0) > ARC_SHIFT_INTERLINES * interline:
+        return False
+    for x in range(int(x0) + 1, int(x1)):
+        y = round(y0 + (y1 - y0) * (x - x0) / gap)
+        if not (0 <= y < image.shape[0]) or image[max(y - 1, 0):y + 2, x].min() >= INK_DARK:
+            return False
+    mid = ((x0 + x1) / 2, (y0 + y1) / 2)
+    return not any(((e["cx"] - mid[0]) ** 2 + (e["cy"] - mid[1]) ** 2) ** 0.5 <= ARC_END_CLEAR_INTERLINES * interline for e in ends)
+
+
+def arc_pieces_joined(labels: np.ndarray, image: np.ndarray, ends: list[dict], interline: float) -> np.ndarray:
+    """The arc mask's pieces with those that continue one printed arc joined (arc_continues; one id, the smaller): the mask cuts an arc
+    where a barline or stem crosses it, and its thin tip can break off, and then its start and end are on different pieces (1,079 of
+    dev's 7,630 arcs with seg9)."""
+    ys, xs = np.nonzero(labels)
+    ids = labels[ys, xs]
+    tips = {int(k): arc_tips(ys[ids == k], xs[ids == k], interline) for k in np.unique(ids)}
+    parent = {}
+    def root(k):
+        while parent.get(k, k) != k:
+            k = parent[k]
+        return k
+    for a, (_, a_right) in tips.items():
+        for b, (b_left, _) in tips.items():
+            if a != b and root(a) != root(b) and arc_continues(a_right, b_left, image, ends, interline):
+                hi, lo = sorted((root(a), root(b)), reverse=True)
+                parent[hi] = lo
+    if not parent:
+        return labels
+    STATS["arc pieces joined"] += len(parent)
+    out = labels.copy()
+    for k in parent:
+        out[labels == k] = root(k)
+    return out
+
+
 def oracle_detections(row, dev_dir):
     """The true instances and arc ends as if detected with certainty (each attribute one-hot), and the true beam and arc masks' blobs: what
     the bridge loses on its own, with a perfect detector."""
@@ -169,21 +306,57 @@ def beam_of(c, labels, masks, interline) -> int | None:
     """The beam group a chord's stem ends in, or None: the beam line met first coming in from past the stem's tip (stem_column, from the
     head the stem leaves) is the outermost, the primary line every note of the group shares; a 16th's stem crosses its secondary line
     first, a blob of its own in the mask. Where no stem is found in the mask, the walk out from the head (beam_walk), counted."""
-    up = c["stem"] == "up"
-    far = max(c["heads"], key=lambda d: d["cy"]) if up else min(c["heads"], key=lambda d: d["cy"])
-    found = stem_column(masks, far["cx"], far["cy"], up, interline)
-    if found is None:
+    far = far_head(c)
+    pieces = pieces_along_stem(c, labels, masks, interline)
+    if pieces is None:
         STATS["beamed chords with no stem found: beam walked to"] += 1
         return beam_walk(far, labels, interline, c["stem"])
+    return pieces[0] if pieces else None
+
+
+def far_head(c) -> dict:
+    """The head the chord's stem leaves from (the lowest for a stem up, the highest for one down)."""
+    return max(c["heads"], key=lambda d: d["cy"]) if c["stem"] == "up" else min(c["heads"], key=lambda d: d["cy"])
+
+
+def pieces_along_stem(c, labels, masks, interline) -> list[int] | None:
+    """The beam-mask pieces the chord's stem meets, coming in from BEYOND_TIP past its tip to BEAM_SPAN inside it, in that order (the
+    first the outermost line); None where no stem is found in the mask."""
+    up = c["stem"] == "up"
+    far = far_head(c)
+    found = stem_column(masks, far["cx"], far["cy"], up, interline)
+    if found is None:
+        return None
     x, tip = found
     outer, inner = (tip - BEYOND_TIP * interline, tip + BEAM_SPAN * interline) if up else (tip + BEYOND_TIP * interline, tip - BEAM_SPAN * interline)
-    step = 1 if up else -1
-    for y in range(int(outer), int(inner), step):
+    out = []
+    for y in range(int(outer), int(inner), 1 if up else -1):
         if 0 <= y < labels.shape[0]:
             hit = labels[y, max(x - 1, 0):x + 2]
-            if hit.any():
-                return int(hit[hit > 0][0])
-    return None
+            out += [int(k) for k in hit[hit > 0] if int(k) not in out]
+    return out
+
+
+def beam_groups(chords, events, labels, masks, interline) -> dict[int, int]:
+    """Each beam-mask piece's beam group (the smallest piece id in it): pieces one stem runs through are one group's lines. A group's
+    lines are drawn apart, so each is a piece of its own, and a stem whose tip is placed a line off meets an inner line first
+    (4985973's 32nds, four lines: one run read as several groups); the stems tie the lines together. Events' beams become their group's."""
+    parent = {}
+    def root(k):
+        while parent.get(k, k) != k:
+            k = parent[k]
+        return k
+    for c, e in zip(chords, events):
+        if e.beam is None or not c["stem"]:
+            continue
+        for k in pieces_along_stem(c, labels, masks, interline) or []:
+            a, b = sorted((root(e.beam), root(k)))
+            if a != b:
+                parent[b] = a
+    for e in events:
+        if e.beam is not None:
+            e.beam = root(e.beam)
+    return {k: root(k) for k in parent}
 
 
 def beam_walk(d, labels, interline, stem):
@@ -307,17 +480,39 @@ def near_label(labels: np.ndarray, x: float, y: float, reach: int) -> int:
     return int(np.bincount(found).argmax()) if found.size else 0
 
 
-def arcs_of(ends, chords, arc_labels, interline) -> list[tuple[int, int, str]]:
+def chord_reach(c, masks, interline) -> tuple[list[tuple[float, float]], tuple[float, float, float] | None]:
+    """Where an arc may meet a chord: its heads, and its stem (x, from row, to row) as the mask draws it, from the head it leaves to its
+    tip (a slur is drawn at the heads or past the stem's end)."""
+    heads = [(h["cx"], h["cy"]) for h in c["heads"]]
+    if not c["stem"] or masks is None:
+        return heads, None
+    far = far_head(c)
+    found = stem_column(masks, far["cx"], far["cy"], c["stem"] == "up", interline)
+    return heads, (None if found is None else (float(found[0]), far["cy"], float(found[1])))
+
+
+def distance_to_chord(e, reach) -> float:
+    heads, stem = reach
+    d = min(((x - e["cx"]) ** 2 + (y - e["cy"]) ** 2) ** 0.5 for x, y in heads)
+    if stem is not None:
+        x, y0, y1 = stem
+        y = min(max(e["cy"], min(y0, y1)), max(y0, y1))
+        d = min(d, ((x - e["cx"]) ** 2 + (y - e["cy"]) ** 2) ** 0.5)
+    return d
+
+
+def arcs_of(ends, chords, arc_labels, interline, masks=None) -> list[tuple[int, int, str]]:
     """Arcs as (start chord, end chord, kind): each arc start paired with the arc end on the same blob of the arc mask (the nearest to its right
-    if several), each end joined to the chord of the head nearest it; a tie where the two chords share a pitch and are adjacent, else a slur
+    if several), each end joined to the nearest chord, by its heads and its stem (chord_reach: a slur's end lies by the stem's tip as often
+    as by a head, a median of 4.3 interlines from its head where the nearest head was another chord's); a tie where the two chords share a pitch and are adjacent, else a slur
     (in one voice a tie joins consecutive notes; on dev with true pitches this calls 33 of 33 ties right, and 5 of 162 slurs ties: slurs
     between two adjacent notes of one pitch)."""
     reach = max(1, int(0.3 * interline))
     starts = [e for e in ends if e["kind"] == "arc start"]; finishes = [e for e in ends if e["kind"] == "arc end"]
-    heads = [(k, h) for k, c in enumerate(chords) if not c["rest"] for h in c["heads"]]
-    if not heads:
+    reaches = {k: chord_reach(c, masks, interline) for k, c in enumerate(chords) if not c["rest"]}
+    if not reaches:
         return []
-    chord_at = lambda e: min(heads, key=lambda kh: (kh[1]["cx"] - e["cx"]) ** 2 + (kh[1]["cy"] - e["cy"]) ** 2)[0]
+    chord_at = lambda e: min(reaches, key=lambda k: distance_to_chord(e, reaches[k]))
     used, out = set(), []
     for s in starts:
         label = near_label(arc_labels, s["cx"], s["cy"], reach)
@@ -419,7 +614,7 @@ def as_event(c, row, labels, exists_of, W, masks=None) -> Event:
         other = next((name for name, _ in top if name != counted), None)
         top = [(counted, 0.95)] + ([(other, 0.05)] if other else [])
     drawn = None if top[0][0] == "bar" or top[0][0] not in LENGTH_OF else with_dots(LENGTH_OF[top[0][0]], dots)
-    beam = beam_of(c, labels, masks, L) if beamed and c["stem"] else None
+    beam = beam_of(c, labels, masks, L) if c["stem"] else None  # beamed where its stem's tip meets a beam line, whatever the attribute
     e = Event(c["staff"], (first["cx"] - HALF_HEAD_INTERLINES * L) / W, c["rest"], [p for p in c["pitches"]], drawn, None, c["stem"], beam,
               False, None,
               int(sum(ATTRIBUTES["accid"][int(d["accid"].argmax())] is not None for d in c["heads"])), dots)
@@ -438,6 +633,7 @@ def system_events(row, image, detector, device, exists_of, dev_dir, locked=False
     """One system's crop read through the detector (or the true instances, ORACLE): a SystemReading."""
     W = image.shape[1]
     found, labels = oracle_detections(row, dev_dir) if ORACLE else detections(detector, image, row["interline"], device)
+    labels["beam"] = beam_lines_joined(labels["beam"], image, row["interline"])
     arc_ends = [d for d in found if d["kind"] in ("arc start", "arc end") and exists_of(d["height"]) >= 0.5]
     found = [d for d in found if d["kind"] not in ("arc start", "arc end")]
     if locked:
@@ -458,13 +654,15 @@ def system_events(row, image, detector, device, exists_of, dev_dir, locked=False
             d["read pitch"] = read[j]
     with_width_ratios(found, labels["masks"])
     chords = events_of(found, row, [t for t in row["instances"] if t["kind"] == "notehead"], exists_of, W)
-    arcs = arcs_of(arc_ends, chords, labels["arc"], row["interline"])
+    arcs = arcs_of(arc_ends, chords, arc_pieces_joined(labels["arc"], image, arc_ends, row["interline"]), row["interline"], labels["masks"])
     if not TRUE_PITCH:
         carry_through_ties(chords, arcs)
     detected = [as_event(ch, row, labels["beam"], exists_of, W, labels["masks"]) for ch in chords]
+    group_of = beam_groups(chords, detected, labels["beam"], labels["masks"], row["interline"])
     rests_in_beams(detected)
     with_marks(detected, marks, row, W)
     numbers, unattached = tuplet_numbers([d for d in digits if d["kind"].startswith("tuplet")], labels["beam"], row["interline"])
+    numbers = {group_of.get(k, k): n for k, n in numbers.items()}
     STATS["tuplet numbers with no beam"] += unattached
     for e in detected:
         if e.beam in numbers and e.drawn is not None:

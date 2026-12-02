@@ -13,6 +13,9 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "eval"))
 
 
+SLUR_REFUND = "slur timing refunded (slurs charged by note, omr_ned's default)"
+
+
 def kind_of(operation) -> str:
     """The edit's name, and for an extra (a mark beside the notes: dynamic, wedge, articulation, ...) also what kind of extra it is."""
     name = operation[0]
@@ -34,7 +37,10 @@ def page_costs(job) -> tuple[str, dict, int]:
         operations, _ = metric.Comparison.annotated_scores_diff(pred_ann, gold_ann)
         costs = Counter()
         for operation in operations:
-            costs[kind_of(operation)] += next(x for x in reversed(operation) if isinstance(x, int))  # a tie's or slur's edit ends in its positions
+            if operation[0] != "notepair":  # the alignment's free record of the notes it lined up
+                costs[kind_of(operation)] += next(x for x in reversed(operation) if isinstance(x, int))  # a tie's or slur's edit ends in its positions
+        refunds = N.slur_timing_refunds(operations, pred_ann, gold_ann, pred_score, gold_score, metric.Comparison)
+        costs[SLUR_REFUND] -= sum(refunds.values())
         return gold.stem, dict(costs), pred_ann.notation_size() + gold_ann.notation_size()
     except Exception as e:  # noqa: BLE001  a page the authors' code cannot compare is reported, not charged
         return gold.stem, {"failed: " + type(e).__name__: 1}, 0
