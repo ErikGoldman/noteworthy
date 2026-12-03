@@ -1,7 +1,7 @@
 """Each dev system's crop rows under one cropping, for crop_edges.py: every page of Polish dev and Spec 5 that
 crop_edges.READS holds, its systems as the stored readings' layouts give them.
 
-usage: dev_crop_rows.py learned|emptiest OUT.json [--crop-model CHECKPOINT] [--device cuda|cpu]
+usage: dev_crop_rows.py learned|emptiest OUT.json [--crop-model CHECKPOINT] [--no-give-back] [--device cuda|cpu]
 Writes OUT.json {"<set>/<page>/<system index>": [top, bottom]} and prints the time per page of each set.
 """
 from __future__ import annotations
@@ -31,6 +31,7 @@ def main() -> None:
     ap.add_argument("crop", choices=["learned", "emptiest"])
     ap.add_argument("out", type=Path)
     ap.add_argument("--crop-model", type=Path, default=s.CROP_MODEL)
+    s.add_give_back_argument(ap)
     ap.add_argument("--device", default="cuda")
     args = ap.parse_args()
     cropping = s.cropping_from_arguments(args, torch.device(args.device))

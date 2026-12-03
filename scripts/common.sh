@@ -31,7 +31,8 @@ NW_SEQ_RUN=${NW_SEQ_RUN:-sequence}         # the sequence model's run directory 
 # model's averaged weights at the end of its fixed schedule (best.pt is chosen on real scans).
 SEGMENTER="$NW_RUNS/finetune/model.onnx"
 SEQ_CHECKPOINT="$NW_RUNS/$NW_SEQ_RUN/average_$(printf '%06d' "$NW_SEQ_STEPS").pt"
-CROP_MODEL="$NW_RUNS/crop_model/best.pt"   # the learned system crop (train_crop.sh), seq_pages.py --crop-model
+CROP_MODEL="$NW_RUNS/crop_model_own/best.pt"   # the learned system crop (train_crop.sh), seq_pages.py --crop-model
+CROP_MODEL_E="$NW_RUNS/crop_model/best.pt"     # its predecessor E (adopted 2026-12-01), for comparison runs
 export MC_ASSETS_CACHE="$RAW/smashcima"   # where Smashcima keeps its glyphs and paper
 
 log() { echo "[$(date +%H:%M:%S)] $*"; }

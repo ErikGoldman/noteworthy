@@ -59,6 +59,24 @@ class GapTests(unittest.TestCase):
         self.assertEqual([(m.x0, m.beam, m.big) for m in marks], [(200, True, True), (400, False, False)])
         self.assertEqual((marks[0].y0, marks[0].y1), (120, 122))
 
+    def test_wide_and_page_side_marks_are_kept_apart(self):
+        page = page_with_system()
+        page[110:112, 60:500] = 0           # 44 interlines wide: a long slur, or a border
+        page[130:133, 0:40] = 0             # touches the page's left edge
+        gap = L.gap_on(page, gaps(), "top")
+        self.assertEqual([m.x0 for m in gap.wide_marks], [60])
+        self.assertEqual([m.x0 for m in gap.page_side_marks], [0])
+        self.assertEqual(gap.marks, [])
+
+    def test_hanging_from_the_neighbour_needs_a_neighbour(self):
+        page = page_with_system(height=600)
+        page[52:60, 300:303] = 0            # a stem down from the staff above, touching the gap's far end
+        neighbour_above = R.system_gaps(system_at(), 50.0, 600.0)
+        gap = L.gap_on(page, neighbour_above, "top")
+        (stem,) = gap.marks
+        self.assertTrue(gap.hangs_from_neighbour(stem))
+        self.assertFalse(L.gap_on(page, R.system_gaps(system_at(), 0.0, 600.0), "top").hangs_from_neighbour(stem))
+
     def test_no_gap_when_staves_touch_the_neighbour(self):
         self.assertIsNone(L.gap_on(page_with_system(), R.system_gaps(system_at(), 148.0, 400.0), "top"))
 
@@ -90,9 +108,60 @@ class RowPastTests(unittest.TestCase):
         self.assertEqual(L.row_past(page, "top", 90, [self.mark(60, 95), self.mark(20, 70)], 65, IL), 20)
 
 
+class GiveBackTests(unittest.TestCase):
+    """Rows of a bottom edge at 200 (crop rows < 200), the staff above row 100."""
+
+    def gap(self, marks=(), wide=(), page_side=(), beside_neighbour=True):
+        labels = np.zeros((100, 600), np.int32)   # gap rows 100..199
+        return L.Gap("bottom", 100, labels, list(marks), list(wide), list(page_side), beside_neighbour)
+
+    def mark(self, y0, y1, label, x0=100, x1=130):
+        return L.Mark(y0, y1, x0, x1, label, False, False)
+
+    def row(self, gap, probability, edge=200):
+        return L.row_given_back("bottom", edge, L.judged_for_give_back(gap, probability))
+
+    def test_mark_the_network_is_sure_is_foreign_is_given_back(self):
+        sure, unsure = self.mark(170, 180, 1), self.mark(170, 180, 2)
+        self.assertEqual(self.row(self.gap([sure]), {1: 0.004}), 170)
+        self.assertEqual(self.row(self.gap([unsure]), {2: 0.006}), 200)
+
+    def test_mark_hanging_from_the_neighbour_is_given_back_unless_owned(self):
+        hanging = self.mark(150, 198, 1)             # reaches the gap's last row: the neighbour's stem
+        self.assertEqual(self.row(self.gap([hanging]), {1: 0.3}), 150)
+        self.assertEqual(self.row(self.gap([hanging]), {1: 0.5}), 200)
+        self.assertEqual(self.row(self.gap([hanging], beside_neighbour=False), {1: 0.3}), 200)
+
+    def test_mark_at_the_page_side_is_given_back_whatever_its_probability(self):
+        border = self.mark(160, 199, 1, x0=0, x1=20)
+        self.assertEqual(self.row(self.gap(page_side=[border]), {}), 160)
+
+    def test_never_passes_a_kept_mark(self):
+        foreign, own = self.mark(150, 190, 1), self.mark(170, 175, 2)
+        self.assertEqual(self.row(self.gap([foreign, own]), {1: 0.0, 2: 0.9}), 176)
+
+    def test_blank_paper_past_the_given_mark_stays(self):
+        foreign = self.mark(170, 180, 1)             # blank rows 120..169 are not taken out
+        self.assertEqual(self.row(self.gap([foreign]), {1: 0.0}), 170)
+
+    def test_wide_marks_are_judged_by_probability(self):
+        slur, border = self.mark(160, 170, 1, x1=560), self.mark(180, 185, 2, x1=560)
+        self.assertEqual(self.row(self.gap(wide=[slur, border]), {1: 0.96, 2: 0.001}), 180)
+
+    def test_marks_outside_the_crop_are_ignored(self):
+        outside = self.mark(205, 210, 1)
+        self.assertEqual(self.row(self.gap([outside]), {1: 0.0}), 200)
+
+    def test_top_edge_moves_down_to_the_given_marks_end(self):
+        gap = L.Gap("top", 0, np.zeros((100, 600), np.int32), [self.mark(20, 30, 1), self.mark(50, 60, 2)], [], [],
+                    True)
+        self.assertEqual(L.row_given_back("top", 10, L.judged_for_give_back(gap, {1: 0.0, 2: 0.9})), 31)
+
+
 class LearnedRowsTests(unittest.TestCase):
     def rows_with_probability(self, value: float) -> list[tuple[int, int]]:
         rows = L.LearnedRows.__new__(L.LearnedRows)
+        rows.give_back = True
         rows.own_probability = lambda page, bands, k, il: (np.full(page.shape, value, np.float32), 0)
         page = page_with_system()
         page[60:63, 200:300] = 0     # a beam 9 interlines above the top staff, past EmptiestRows' reach
@@ -100,6 +169,17 @@ class LearnedRowsTests(unittest.TestCase):
 
     def test_marks_the_model_gives_the_system_are_kept(self):
         self.assertLessEqual(self.rows_with_probability(1.0)[0][0], 60)
+
+    def test_give_back_moves_the_row_off_ink_nobody_owns(self):
+        rows = L.LearnedRows.__new__(L.LearnedRows)
+        rows.own_probability = lambda page, bands, k, il: (np.zeros(page.shape, np.float32), 0)
+        page = page_with_system()
+        page[300:303, 200:300] = 0   # under the bottom staff, inside EmptiestRows' crop, scored nobody's
+        rows.give_back = False
+        bottom_without = rows.page_rows([page], [system_at()])[0][1]
+        rows.give_back = True
+        self.assertGreater(bottom_without, 303)
+        self.assertEqual(rows.page_rows([page], [system_at()])[0][1], 300)
 
     def test_marks_the_model_gives_away_keep_the_emptiest_rows(self):
         page = page_with_system()

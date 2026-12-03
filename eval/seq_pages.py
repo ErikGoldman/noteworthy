@@ -72,7 +72,7 @@ LEFT_MARGIN_HEIGHTS = 0.1
 # the model trained on. It helps most systems and wrecks a few, which the tight crop (0: no
 # padding) reads well, so each system is read at both and the better reading kept.
 CROP_HEIGHT_RATIOS = (2.06, 0.0)
-CROP_MODEL = ROOT / "runs/crop_model/best.pt"   # scripts/train_crop.sh; common.sh's CROP_MODEL
+CROP_MODEL = ROOT / "runs/crop_model_own/best.pt"   # scripts/train_crop.sh; common.sh's CROP_MODEL (E: runs/crop_model)
 
 
 @dataclass(frozen=True)
@@ -163,9 +163,18 @@ def page_crops(pages: list[np.ndarray], systems: list[SystemCrop], height_ratio:
     return [crop_at_rows(pages[x.page - 1], x, top, bottom, height_ratio) for x, (top, bottom) in zip(systems, rows)]
 
 
+def add_give_back_argument(ap) -> None:
+    ap.add_argument("--no-give-back", action="store_true",
+                    help="--crop learned: keep its rows as its search leaves them (before 2026-12-02), without moving "
+                         "them inward past ink nobody owns")
+
+
 def cropping_from_arguments(args, device) -> Cropping:
-    """The crop rows' chooser --crop names: the learned crop (default) or the emptiest row, as before 2026-12-01."""
-    return LearnedRows(args.crop_model, device) if args.crop == "learned" else EmptiestRows()
+    """The crop rows' chooser --crop names: the learned crop (default; with give-back unless --no-give-back) or the
+    emptiest row, as before 2026-12-01."""
+    if args.crop == "emptiest":
+        return EmptiestRows()
+    return LearnedRows(args.crop_model, device, give_back=not args.no_give_back)
 
 
 def model_input(model, crop: Crop):
@@ -507,6 +516,7 @@ def main() -> None:
     ap.add_argument("--crop", choices=["learned", "emptiest"], default="learned",
                     help="each system's crop rows: the learned crop model, or the emptiest row (the crop before 2026-12-01)")
     ap.add_argument("--crop-model", type=Path, default=CROP_MODEL, help="--crop learned: its checkpoint")
+    add_give_back_argument(ap)
     decoding.add_arguments(ap)
     args = ap.parse_args()
     device = torch.device("cuda")

@@ -38,6 +38,12 @@ build_crops beams_broken_beams --systems-per-score 2 --thick-beams --broken-beam
 build_crops pdmx_long_accents --long-accents --tuplet-hiding often
 build_crops beams_long_accents --systems-per-score 2 --thick-beams --long-accents --tuplet-hiding often
 build_crops pdmx_v_accents --systems-per-score 10 --v-accents --tuplet-hiding often
+# Sixteenth runs shared across the hands or between two voices of a staff (seq.shared_beams; MULTI_VOICE.md, 2026-12-02),
+# in Q13's pilot styles. "_full": the pilot's sets, on scores 1-16,000, hold the plain names.
+build_crops pdmx_shared_beams_full --shared-beams
+build_crops beams_shared_beams_full --systems-per-score 2 --thick-beams --shared-beams
+build_crops round_shared_beams_full --systems-per-score 2 --thick-beams --round-heads --shared-beams
+build_crops marks_shared_beams_full --systems-per-score 2 --thick-beams --marks --shared-beams
 # v2: tuplet numbers drawn as the scores draw them (2026-11-17). The sets before it, olimpic_written
 # and olimpic_written_dev, are built by this script's history (git log scripts/build_seq_data.sh).
 (cd "$ROOT/train" && "$PY" build_olimpic_written.py "$olimpic/olimpic-1.0-synthetic" "$olimpic/lieder" "$data/olimpic_written_v2")
@@ -59,6 +65,8 @@ done
   "$crops/musescore:train" "$crops/unmarked:train" "$crops/smashcima:train" "$data/musicorpus:train" \
   "$crops/pdmx_broken_beams:train" "$crops/beams_broken_beams:train" "$crops/pdmx_long_accents:train" \
   "$crops/beams_long_accents:train" "$crops/pdmx_v_accents:train" \
+  "$crops/pdmx_shared_beams_full:train" "$crops/beams_shared_beams_full:train" \
+  "$crops/round_shared_beams_full:train" "$crops/marks_shared_beams_full:train" \
   "$olimpic/olimpic-1.0-scanned:dev")
 (cd "$ROOT/train" && "$PY" find_staff_positions.py "$outer_dev/staff_positions" "$outer_dev/synthetic:dev" \
   "$outer_dev/scanned:dev")
