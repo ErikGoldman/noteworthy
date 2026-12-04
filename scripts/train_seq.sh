@@ -23,7 +23,7 @@ MUSICORPUS_WEIGHT=30
   "$crops/pdmx:train" "$crops/beams:train" "$crops/round:train" "$crops/marks:train" "$crops/musescore:train" "$crops/unmarked:train" \
   "$crops/smashcima:train:$SMASHCIMA_WEIGHT" "$data/musicorpus:train:$MUSICORPUS_WEIGHT" \
   "$crops/pdmx_broken_beams:train" "$crops/beams_broken_beams:train" "$crops/pdmx_long_accents:train" \
-  "$crops/beams_long_accents:train" "$crops/pdmx_v_accents:train" \
+  "$crops/beams_long_accents:train" "$crops/pdmx_v_accents_dotted_rows:train" \
   "$crops/pdmx_shared_beams_full:train" "$crops/beams_shared_beams_full:train" \
   "$crops/round_shared_beams_full:train" "$crops/marks_shared_beams_full:train" --dev "$olimpic/olimpic-1.0-scanned:dev" --dev-samples "$clean_dev" --dev-count 615 \
   --out "$NW_RUNS/$NW_SEQ_RUN" --height 512 --batch 10 --lr 3e-4 --warmup 4800 --steps "$NW_SEQ_STEPS" \

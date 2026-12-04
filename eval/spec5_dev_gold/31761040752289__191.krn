@@ -1,0 +1,175 @@
+**kern	**kern
+*clefF4	*clefG2
+*k[f#c#]	*k[f#c#]
+*^	*
+2D 2Fn	2DD 2AA-	2cn 2fn
+=	=	=
+8r	2AAn	4r
+4.E	.	.
+.	.	8c#XL
+.	.	8aJ
+=	=	=
+8r	2A	4r
+4.e	.	.
+.	.	8cc#L
+.	.	8aa[J
+*v	*v	*
+*clefG2	*
+=	=
+2a[ 2ee[	2aa_ 2ccc#[ 2aaa[
+=	=
+2a] 2ee]	2aa] 2ccc#] 2aaa]
+*clefF4	*
+=||	=||
+*^	*^
+2Cn	2FFn[	8r	8ryy
+.	.	(8AL	8A[
+.	.	8fn	4A]
+.	.	8a)J	.
+=	=	=	=
+2BB	2FF_	8r	8ryy
+.	.	(8AL	8A[
+.	.	8fn	4A]
+.	.	8a)J	.
+=	=	=	=
+4Cn	2FFn_	8r	8ryy
+.	.	(8AL	8A[
+8BBL	.	8fn	4A]
+8CJ	.	8a)J	.
+=	=	=	=
+(4G	2FF]	8r	8ryy
+.	.	(8AL	8A[
+4Fn)	.	8fn	4A]
+.	.	8a)J	.
+=	=	=	=
+2E	2AA[	8r	8ryy
+.	.	(8cnL	8cn[
+.	.	8a	4cn]
+.	.	8ccn)J	.
+=	=	=	=
+2D#	2AA_	8r	8ryy
+.	.	(8cnL	8cn[
+.	.	8a	4cn]
+.	.	8ccn)J	.
+=	=	=	=
+4E	2AA_	8r	8ryy
+.	.	(8cnL	8cn[
+8D#L	.	8a	4cn]
+8EJ	.	8ccn)J	.
+=	=	=	=
+(4B	2AA]	8r	8ryy
+.	.	(8cnL	8cn[
+4A)	.	8a	4cn]
+.	.	8ccn)J	.
+=	=	=	=
+4G	2Cn[	8r	8ryy
+.	.	(8eL	8e[
+8F#L	.	8ccn	4e]
+8GJ	.	8ee)J	.
+=	=	=	=
+(4d^	2C]	8r	8ryy
+.	.	(8eL	8e[
+4cn)	.	8ccn	4e]
+.	.	8ee)J	.
+=	=	=	=
+4B	2E[	8r	8ryy
+.	.	(8gL	8g[
+8A#L	.	8ee	4g]
+8BJ	.	8gg)J	.
+=	=	=	=
+(4f#^	2E]	8r	8ryy
+.	.	(8gL	8g[
+4e)	.	8ee	4g]
+.	.	8gg)J	.
+*v	*v	*	*
+=	=	=
+8GL	2cc#X	4g 4gg
+8c#X	.	.
+8G	.	8f# 8ff#L
+8AAJ	.	8g 8ggJ
+=	=	=
+8GL	2aa 2ccc#	(4ff# 4fff#^
+8c#	.	.
+8G	.	4ee) 4eee
+8AAJ	.	.
+=	=	=
+8F#L	2ccn 2dd	4f# 4ff#
+8cn	.	.
+8F#	.	8e# 8ee#L
+8AAJ	.	8f# 8ff#J
+=	=	=
+8F#L	2ff#	(4een 4eeen^
+8cn	.	.
+8F#	.	4dd) 4ddd
+8AAJ	.	.
+*	*v	*v
+=	=
+8FnL	4r
+8B	.
+8F	8c#X 8cc#XL
+8GGJ	8d 8ddJ
+*	*^
+=	=	=
+8FnL	2b	(4a 4aa
+8B	.	.
+8F	.	4g) 4gg
+8GGJ	.	.
+*	*v	*v
+=	=
+8EL	4r
+8B-	.
+8E	8c#X 8cc#XL
+8GGJ	8d 8ddJ
+*	*^
+=	=	=
+8EL	2b- 2dd	(4a 4aa
+8B-	.	.
+8E	.	4g) 4gg
+8CCnJ	.	.
+=	=	=
+*^	*	*
+2Cn	2FFn[	8r	8ryy
+.	.	(8AL	8A[
+.	.	8fn	4A]
+.	.	8a)J	.
+=	=	=	=
+2BB	2FF_	8r	8ryy
+.	.	(8AL	8A[
+.	.	8fn	4A]
+.	.	8a)J	.
+=	=	=	=
+4Cn	2FFn_	8r	8ryy
+.	.	(8AL	8A[
+8BBL	.	8e	4A]
+8CJ	.	8a)J	.
+=	=	=	=
+(4G	2FF]	8r	8ryy
+.	.	(8AL	8A[
+4Fn)	.	8d#	4A]
+.	.	8a)J	.
+=	=	=	=
+.	(8AAq	.	.
+2E	2AA)[	8r	8ryy
+.	.	(8c#XL	8c#X[
+.	.	8a	4c#X]
+.	.	8cc#X)J	.
+=	=	=	=
+2D#	2AA_	8r	8ryy
+.	.	(8c#L	8c#[
+.	.	8f#	4c#]
+.	.	8cc#)J	.
+=	=	=	=
+4E	2AA_	8r	8ryy
+.	.	(8c#L	8c#[
+8D#L	.	8g#	4c#]
+8EJ	.	8cc#)J	.
+=	=	=	=
+(4B	2AA]	8r	8ryy
+.	.	(8c#L	8c#[
+4A)	.	8gn	4c#]
+.	.	8cc#)J	.
+=||	=||	=||	=||
+*v	*v	*	*
+*	*v	*v
+*k[b-e-a-d-g-]	*k[b-e-a-d-g-]
+*-	*-

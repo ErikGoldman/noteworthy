@@ -1,0 +1,273 @@
+**kern	**kern
+*clefF4	*clefG2
+*k[f#c#g#d#a#e#]	*k[f#c#g#d#a#e#]
+*M4/4	*M4/4
+*met(c)	*met(c)
+*	*^
+8G#	4ryy	16BLL
+.	.	16d#
+8r	.	16g#
+.	.	16bJJ
+4ryy	8dd#	16a#LL
+.	.	16g#
+.	8r	16f##
+.	.	16g#JJ
+8G#	4ryy	16BLL
+.	.	16d#
+8r	.	16g#
+.	.	16bJJ
+4ryy	8dd#	16a#LL
+.	.	16g#
+.	8r	16f##
+.	.	16g#JJ
+=	=	=
+8G#	4ryy	16BLL
+.	.	16d#
+8r	.	16g#
+.	.	16bJJ
+4ryy	4dd#(	16a#LL
+.	.	16g#
+.	.	16f##
+.	.	16g#JJ
+2ryy	4ee#	16bLL
+.	.	16g#
+.	.	16f##
+.	.	16g#JJ
+.	4dd#)	16bLL
+.	.	16g#
+.	.	16f##
+.	.	16g#JJ
+=	=	=
+8D#	4ryy	16d#LL
+.	.	16f##
+8r	.	16a#
+.	.	16cc#JJ
+4ryy	8dd#	16bLL
+.	.	16a#
+.	8r	16g##
+.	.	16a#JJ
+8D#	4ryy	16d#LL
+.	.	16f##
+8r	.	16a#
+.	.	16cc#JJ
+4ryy	8dd#	16bLL
+.	.	16a#
+.	8r	16g##
+.	.	16a#JJ
+=	=	=
+8D#	4ryy	16d#LL
+.	.	16f##
+8r	.	16a#
+.	.	16cc#JJ
+4ryy	4dd#(	16bLL
+.	.	16a#
+.	.	16g##
+.	.	16a#JJ
+2ryy	4ee#^	16cc#LL
+.	.	16a#
+.	.	16g##
+.	.	16a#JJ
+.	4dd#)	16cc#LL
+.	.	16a#
+.	.	16g##
+.	.	16a#JJ
+=	=	=
+8G#	16bLL	4ryy
+.	16dd#	.
+8r	16gg#	.
+.	16bbJJ	.
+4ryy	16aa#LL	8g# 8dd#
+.	16bb	.
+.	16aa#	8r
+.	16bbJJ	.
+8D#	16a#LL	4ryy
+.	16cc#	.
+8r	16ff##	.
+.	16aa#JJ	.
+4ryy	16gg##LL	8d# 8f## 8cc#
+.	16aa#	.
+.	16gg##	8r
+.	16aa#JJ	.
+=	=	=
+8E#	16g#LL	4ryy
+.	16b	.
+8r	16ee#	.
+.	16gg#JJ	.
+4ryy	16ff##LL	8e# 8g# 8b
+.	16gg#	.
+.	16ff##	8r
+.	16gg#JJ	.
+8C#	16e#LL	4ryy
+.	16g#	.
+8r	16a#	.
+.	16ee#JJ	.
+4ryy	16dd#LL	8c# 8g# 8a#
+.	16ee#	.
+.	16dd#	8r
+.	16ee#JJ	.
+*	*v	*v
+=	=
+8D#	16d#LL
+.	16g#
+8r	16b
+.	16dd#JJ
+8G# 8B	16cc##LL
+.	16dd#
+8r	16cc##
+.	16dd#JJ
+*^	*
+16F##	8DD#	16ryy
+16ryy	.	16c#
+8ryy	8r	16d#
+.	.	16f##
+*v	*v	*
+8AA# 8C# 8D#	16e##LL
+.	16f##
+8r	16e##
+.	16f##JJ
+=	=
+*^	*
+4ryy	8GG# 8D# 8G#	16BLL
+.	.	16d#
+.	8r	16g#
+.	.	16d#JJ
+16BLL	4r	4ryy
+16G#	.	.
+16D#	.	.
+16BBJJ	.	.
+2r	8GGG# 8GG#	2ryy
+.	8r	.
+.	4r	.
+*v	*v	*
+==	==
+*k[b-e-a-d-g-c-f-]	*k[b-e-a-d-g-c-f-]
+*M4/4	*M4/4
+*met(c)	*met(c)
+*	*^
+8AA-'	2ee-^	4r
+8r	.	.
+8r	.	24cc-LL
+.	.	24a-
+.	.	24e-JJ
+24c-LL	.	8r
+24A-	.	.
+24E-JJ	.	.
+8AA-'	2ee-^	4r
+8r	.	.
+8ryy	.	24cc-LL
+.	.	24a-
+.	.	24e-JJ
+24c-LL	.	8ryy
+24A-	.	.
+24E-JJ	.	.
+=	=	=
+*Xtuplet	*Xtuplet	*Xtuplet
+8AA-'	2ff-^	4r
+8r	.	.
+8ryy	.	24cc-LL
+.	.	24a-
+.	.	24f-JJ
+24c-LL	.	8ryy
+24A-	.	.
+24F-JJ	.	.
+8AA-'	2ff-^	4r
+8r	.	.
+8ryy	.	24cc-LL
+.	.	24a-
+.	.	24f-JJ
+24c-LL	.	8ryy
+24A-	.	.
+24F-JJ	.	.
+=	=	=
+8GGn'	2ff-	4r
+8r	.	.
+8ryy	.	24dd-LL
+.	.	24b-
+.	.	24f-JJ
+24d-LL	.	8ryy
+24B-	.	.
+24F-JJ	.	.
+8GG'	2ee-	4r
+8r	.	.
+8ryy	.	24dd-LL
+.	.	24b-
+.	.	24e-JJ
+24d-LL	.	8ryy
+24B-	.	.
+24E-JJ	.	.
+=	=	=
+8AA-'	2dd-(	4r
+8r	.	.
+8ryy	.	24a-LL
+.	.	24e-
+.	.	24d-JJ
+24A-LL	.	8ryy
+24E-	.	.
+24AA-JJ	.	.
+8FF-X'	2cc-	4r
+8r	.	.
+8ryy	.	24a-LL
+.	.	24f-X
+.	.	24c-JJ
+24A-LL	.	8ryy
+24F-	.	.
+24C-JJ	.	.
+=	=	=
+8DD-'	2cc-	4r
+8r	.	.
+8ryy	.	24f-LL
+.	.	24d-
+.	.	24c-JJ
+24F-LL	.	8ryy
+24D-	.	.
+24C-JJ	.	.
+8DD-'	2b-	4r
+8r	.	.
+8ryy	.	24f-LL
+.	.	24d-
+.	.	24B-JJ
+24F-LL	.	8ryy
+24D-	.	.
+24BB-JJ	.	.
+=	=	=
+8EE-'	2a-	4r
+8r	.	.
+8ryy	.	24e-LL
+.	.	24c-
+.	.	24A-JJ
+24E-LL	.	8ryy
+24C-	.	.
+24AA-JJ	.	.
+8EE-'	2gn	4r
+8r	.	.
+8ryy	.	24e-LL
+.	.	24d-
+.	.	24GnJJ
+24E-LL	.	8ryy
+24D-	.	.
+24BB-JJ	.	.
+=	=	=
+8AA-'	2a-)((	4r
+8r	.	.
+8ryy	.	24e-LL
+.	.	24c-
+.	.	24A-JJ
+24E-LL	.	8ryy
+24C-	.	.
+24AA-JJ	.	.
+8AAA-'	2cc-)	4r
+8r	.	.
+8ryy	.	24a-LL
+.	.	24e-
+.	.	24c-JJ
+24E-LL	.	8ryy
+24C-	.	.
+24AA-JJ	.	.
+*	*v	*v
+=	=
+8AAA-	1a-)
+8r	.
+4r	.
+2r	.
+==	==
+*-	*-

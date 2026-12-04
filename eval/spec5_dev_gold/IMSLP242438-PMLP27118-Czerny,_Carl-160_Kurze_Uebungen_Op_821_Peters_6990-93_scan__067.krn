@@ -1,0 +1,379 @@
+**kern	**kern
+*clefF4	*clefG2
+*k[b-e-]	*k[b-e-]
+*M4/4	*M4/4
+*met(c)	*met(c)
+*Xtuplet	*tuplet
+*	*^
+8B-	8ryy	24dLL
+.	.	24b-
+.	.	24f
+8ryy	8ff	24dd
+.	.	24b-
+.	.	24fJJ
+8A	8ryy	24cLL
+.	.	24a
+.	.	24f
+8ryy	8ff	24cc
+.	.	24a
+.	.	24fJJ
+*	*	*Xtuplet
+8G	8ryy	24B-LL
+.	.	24g
+.	.	24e-
+8ryy	8ee-	24b-
+.	.	24g
+.	.	24e-JJ
+8F	8ryy	24ALL
+.	.	24f
+.	.	24d
+8ryy	8dd	24a
+.	.	24f
+.	.	24dJJ
+=	=	=
+*^	*	*
+24G	8E- 8G	8ryy	24ryy
+24ryy	.	.	24e-
+24ryy	.	.	24c
+24ryy	8ryy	8cc	24g
+24ryy	.	.	24e-
+24ryy	.	.	24c
+*	*	*v	*v
+24FLL	8D 8F	8ryy
+24d	.	.
+24B-	.	.
+24f	8ryy	8b-
+24d	.	.
+24B-JJ	.	.
+24FLL	8C 8F	8ryy
+24e-	.	.
+24A	.	.
+24f	8ryy	8a
+24e-	.	.
+24AJJ	.	.
+24FLL	8BB- 8F	8ryy
+24d	.	.
+24B-	.	.
+24f	8ryy	8b-
+24d	.	.
+24B-JJ	.	.
+=	=	=
+*	*tuplet	*
+24FLL	8AA	8ryy
+24e-	.	.
+24c	.	.
+24f	4ryy	8cc(L
+24e-	.	.
+24cJJ	.	.
+24FLL	.	8ff)'J
+24e-	.	.
+24c	.	.
+24f	24FF(LL	4ryy
+24e-	24GG	.
+24cJJ	24AAJJ	.
+24FLL	8BB-)'	.
+24d	.	.
+24B-	.	.
+24f	4ryy	8dd(L
+24d	.	.
+24B-JJ	.	.
+24FLL	.	8b-)'J
+24d	.	.
+24B-	.	.
+24f	24BB-(LL	8ryy
+24d	24C	.
+24B-JJ	24DJJ	.
+=	=	=
+*	*	*^
+*v	*v	*	*
+*Xtuplet	*	*
+8C)'	8ryy	24ALL
+.	.	24f
+.	.	24c
+8ryy	8ccc	24a
+.	.	24f
+.	.	24cJJ
+8C	8ryy	24B-LL
+.	.	24en
+.	.	24c
+8ryy	8een	24g
+.	.	24e
+.	.	24cJJ
+*	*v	*v
+24FFLL	8A
+24AA	.
+24C	.
+24F	8a 8cc 8ff
+24A	.
+24cJJ	.
+*clefG2	*
+24fLL	4r
+24g	.
+24f	.
+24e-X	.
+24f	.
+24e-JJ	.
+=	=
+24dLL	8B-
+24b-	.
+24f	.
+24dd	8ff 8fff
+24b-	.
+24fJJ	.
+24cLL	8A
+24a	.
+24f	.
+24cc	8ff 8fff
+24a	.
+24fJJ	.
+*	*clefF4
+24B-LL	8G
+24g	.
+24e-	.
+*	*clefG2
+24b-	8ee- 8eee-
+24g	.
+24e-JJ	.
+*	*clefF4
+24ALL	8F
+24f	.
+24d	.
+*	*clefG2
+24a	8dd 8ddd
+24f	.
+24dJJ	.
+*clefF4	*clefF4
+=	=
+24GLL	8E-
+24e-	.
+24c	.
+*	*clefG2
+24g	8cc 8ccc
+24e-	.
+24cJJ	.
+*	*clefF4
+24FLL	8D
+24d	.
+24B-	.
+*	*clefG2
+24f	8b- 8bb-
+24d	.
+24B-JJ	.
+*	*clefF4
+24E-LL	8C
+24c	.
+24A	.
+*	*clefG2
+24e-	8a 8aa
+24c	.
+24AJJ	.
+*	*clefF4
+24DLL	8BB-
+24B-	.
+24F	.
+*	*clefG2
+24d	8b- 8bb-
+24B-	.
+24FJJ	.
+*	*clefF4
+=	=
+24CLL	8EE-
+24E-	.
+24G	.
+*	*clefG2
+24c	8cc 8ccc
+24G	.
+24cJJ	.
+*	*clefF4
+24E-LL	8CC
+24c	.
+24G	.
+*	*clefG2
+24c	8ee- 8eee-
+24G	.
+24cJJ	.
+*	*clefF4
+24E-LL	8FF
+24A	.
+24F	.
+*	*clefG2
+24c	8a 8aa
+24A	.
+24FJJ	.
+*	*clefF4
+24CLL	8FF
+24F	.
+24E-	.
+*	*clefG2
+24A	8cc 8ccc
+24F	.
+24E-JJ	.
+*	*clefF4
+=	=
+24DLL	8BB-
+24B-	.
+24F	.
+*	*clefG2
+24d	8g' 8gg'
+24B-	.
+24FJJ	.
+24B-LL	8dd' 8ddd'
+24F	.
+24D	.
+24BB-	8ff' 8fff'
+24FF	.
+24DDJJ	.
+*^	*
+8BBB-' 8BB-'	8D' 8F' 8B-'	2ryy
+8r	8r	.
+4r	4r	.
+==	==	==
+*k[b-e-]	*k[b-e-]	*k[b-e-]
+*M4/4	*M4/4	*M4/4
+*met(c)	*met(c)	*met(c)
+*v	*v	*
+2GG 2D 2B-	16r
+.	16dLL
+.	16dd
+.	16ddJJ
+*	*8va
+.	16ddddLL
+.	16ddd
+.	16dddd
+.	16cccc#JJ
+2FF# 2D 2A	16ddddLL
+.	16ddd
+*	*X8va
+.	16ddd
+.	16ddJJ
+.	16ddLL
+.	16d
+.	16dd
+.	16cc#JJ
+=	=
+2FFn 2BBn 2D 2A-	16ddLL
+.	16d
+.	16dd
+.	16ddJJ
+*	*8va
+.	16ddddLL
+.	16ddd
+.	16dddd
+.	16bbbnJJ
+2EE- 2C 2G	16ccccnLL
+.	16cccn
+*	*X8va
+.	16ccc
+.	16ccJJ
+.	16ccLL
+.	16c
+.	16cc
+.	16bnJJ
+=	=
+2FF# 2E- 2An	16ccLL
+.	16c
+.	16cc
+.	16ccJJ
+*	*8va
+.	16ccccLL
+.	16ccc
+.	16cccc
+.	16cccJJ
+*	*X8va
+2GG 2D 2G	16r
+.	16B-LL
+.	16b-
+.	16b-JJ
+.	16bb-LL
+.	16bb-
+.	16bbb-
+.	16bb-JJ
+=	=
+4C 4E- 4A- 4c	16aaa-LL
+.	16aa-
+.	16aa-
+.	16a-JJ
+4C# 4En 4G 4B-	16gLL
+.	16gg
+.	16gg
+.	16gggJJ
+4D 4F# 4An 4d	16fff#LL
+.	16ff#
+.	16aaan
+.	16fff#JJ
+4r	16dddLL
+.	16aan
+.	16ff#
+.	16ddJJ
+=	=
+16r	2dd 2gg 2bb- 2ddd
+16GGGLL	.
+16GG	.
+16GGJJ	.
+16GLL	.
+16G	.
+16g	.
+16GJJ	.
+16f#LL	2dd 2aa 2ddd
+16F#	.
+16F#	.
+16FF#JJ	.
+16FF#LL	.
+16FFF#	.
+16FFF#	.
+16FF#JJ	.
+=	=
+16r	2bn 2dd 2aa- 2bbn
+16FFFnLL	.
+16FFn	.
+16FFJJ	.
+16FnLL	.
+16F	.
+16fn	.
+16FJJ	.
+16enLL	2cc 2gg 2ccc
+16En	.
+16E	.
+16EEnJJ	.
+16EELL	.
+16EEEn	.
+16EEE	.
+16EEJJ	.
+=	=
+16EE-XLL	2cc# 2gg 2bb-X 2ccc#
+16EEE-X	.
+16EE-	.
+16EE-JJ	.
+16E-XLL	.
+16E-	.
+16e-X	.
+16E-JJ	.
+16dLL	4dd 4gg 4bb- 4ddd
+16D	.
+16D	.
+16DDJJ	.
+*	*clefF4
+16DDLL	16dLL
+16DDD	16D
+16DD	16d
+16DDJJ	16dJJ
+*	*clefG2
+=	=
+16DLL	16ddLL
+16D	16dd
+16d	16ddd
+16dJJ	16dddJJ
+*clefG2	*8va
+8dd'	16ddddLL
+.	16ddd
+8d( 8a 8cc	16ccc 16fff#
+.	16aaJJ
+16g)' 16b-'	16bb-'LL 16ggg'
+*clefF4	*X8va
+16gLL	16ggg
+16G	16gg
+16GJJ	16ggJJ
+8GG	8g
+8r	8r
+==	==
+*-	*-

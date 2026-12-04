@@ -3,7 +3,7 @@
 usage: omr_ned.py PREDICTIONS GOLD --out RESULTS.json [--pred-format kern|musicxml]
                   [--gold-format kern|musicxml] [--jobs N] [--ambiguous-marks] [--either-ottava]
                   [--either-display] [--whole-page-alignment] [--pooled-voices] [--either-voices]
-                  [--gold-print-fixes FILE] [--slurs-by-onset]
+                  [--gold-print-fixes FILE] [--slurs-by-onset] [--tuplet-spellings-as-written]
 
 Runs in .venv-musicdiff (requirements-omr-ned.txt). PREDICTIONS and GOLD are directories of
 <sample>.krn or <sample>.musicxml. A page that cannot be parsed or compared scores 100, the
@@ -20,8 +20,9 @@ into the pitch, and keeps the better: the protocol's rule for both Corrected and
 shown one, nor C against 4/4. The tuplet's ratio and the meter are still charged.
 
 --ambiguous-marks is for Print standard gold: where a reviewer could not tell a dot from a wedge
-(gold_overrides.py), a prediction's wedge is refunded the edit a staccato would not have cost. A
-missing mark is still charged. Everything else is the authors' metric.
+(gold_overrides.py), or the print fix either_staccato lists the note, a prediction's wedge is refunded
+the edit a staccato would not have cost. A missing mark is still charged. Everything else is the
+authors' metric.
 
 --whole-page-alignment aligns bars by the authors' own edit costs over the whole page. Their
 musicdiff first pins down the longest run of identical bars (Myers' diff) and aligns only between
@@ -57,6 +58,33 @@ alignment paired with the gold slur's ends, holding the same pitches; any other 
 Only lowers a score. Needs Voicing: the pooled default leaves no note pairs to read, so --pooled-voices charges
 slurs by onset.
 
+A reading's measure rest (MusicXML's <rest measure="yes"/>) fills its bar, whatever length it is written with: it
+takes the bar's actual length (a pickup bar's too, from the music on its staves) and is compared as the whole-rest
+glyph, in any meter, as gold's whole_bar_rest print fix makes gold's (2026-12-03, with the user). music21 gives it the
+meter's length and types it by that (a dotted half in 3/4), or reads one with no <duration> beside another voice as
+zero quarters. One sharing its voice with other notes would overfill the voice: it is compared as typed. A hidden one
+(the reader's blank staff) is left alone, as musicdiff skips it. Each drawn measure rest written with another length,
+or left as typed, is named on stderr and counted per page in the results' "measure_rests_written_otherwise". Applies
+whenever this file parses the scores itself (Voicing, the default, or any option here); the authors' own path,
+--pooled-voices alone, is left as theirs.
+
+Two hidden spellings of one tuplet rhythm count as equal (the user, 2026-12-03): one hidden 6:4 against two hidden
+3:2 on the same six sixteenths (Heller Op. 45 p019, Op. 38 p006 bar 23), where neither page draws a number. Only where
+the groups start and end on the same notes of one staff and voice, every note has the same onset, length and pitches,
+and nothing is drawn on either side (no number, no bracket); beams are compared as before (hidden_tuplets.py). Each
+group so taken is named on stderr and counted per page in the results' "hidden_tuplet_spellings_equal".
+--tuplet-spellings-as-written charges them as musicdiff does, 2 units a group: a diagnostic only, the scorer before
+2026-12-03. Applies whenever this file parses the scores itself, as the measure-rest rule does.
+
+Kern's `*met(C)` and `*met(C|)` are read as the common and cut time they print (the user, 2026-12-03). Humdrum spells
+the mensural signs with capitals and modern common and cut time `*met(c)` and `*met(c|)`; converter21 maps only the
+lower case and drops the capitals, as music21 has no mensural meter, so a gold that prints C under `*M4/4 *met(C)`
+reached musicdiff as the numbers 4/4 and a reading of C was charged 3 units a staff. The capitals are respelled in
+lower case before parsing (every one on the dev gold stands on the line under `*M4/4` or `*M2/2`), so C read
+against them is equal and the numbers 4/4 read against them are charged, as against `*met(c)`; a gold `*M4/4` with
+no `*met` stays the numbers. Each page's respelled signs are named on stderr and counted in the results'
+"mensural_meter_signs_read_modern". Applies wherever this file parses kern.
+
 --gold-print-fixes FILE sets on the parsed gold what the print draws and kern cannot say
 (2026-11-17, with the user), before it is compared. One JSON object per line
 (eval/polish_print_fixes.jsonl): page, bar (from 0, as the scorer counts), kind, reason, and
@@ -64,7 +92,8 @@ notes, each {"staff": "upper" or "lower", "onset": quarters into the bar (a stri
 "1/3"), "pitch": one it holds, as "B-3", and, where another note shares onset and pitch (a
 tied note's second voice, a grace note), "length" in quarters, "0" for a grace; where two voices
 share a notehead (Spec 5 Heller Op. 47 p038 bar 8, 2026-11-30), "voice", from 1 in the staff's
-kern spine order}. Kinds:
+kern spine order}; a rest is {"staff", "onset", "rest": true, and "voice" where the staff has more
+than one drawn rest there}. Kinds:
   beams            a beam joining notes on both staves, which music21 keeps as each note's beam
                    types on its own staff (lower: start, continue; upper: continue, stop); or a
                    beam on one staff that gold groups otherwise, leaves open or gives as flags
@@ -77,8 +106,19 @@ kern spine order}. Kinds:
   slur             the print's arc runs between the two notes of "drawn" ([first, last]), where
                    the gold's slur joins the two of "notes" (an end a note off), or gold has
                    none ("notes" empty); a note in another bar than the fix's gives its "bar"
-A listed note found nowhere, or twice, a hidden sign on a pitch with none, or a gold slur not
-found once between the listed notes, fails the page: a correction never silently does nothing.
+  whole_bar_rest   the listed rest fills its bar and the print draws it as the whole-rest glyph,
+                   as editions do in any meter; kern has no way to say so, and music21 types gold's
+                   2.r in 3/4 a dotted half (2026-12-03, with the user). Its type becomes whole, no
+                   dots; its length stays the bar's
+  either_staccato  the listed note's staccato is printed as a short vertical stroke, which the
+                   print leaves between staccato and staccatissimo (Spec 5 Mendelssohn Op. 19b FE
+                   mono, Op. 53 FE colour; 2026-12-03, with the user): flagged in gold as
+                   gold_overrides.py flags Polish's, for --ambiguous-marks. Each note gives only
+                   "staff", "onset", "pitch" and, where needed, "length", "voice", "bar"
+A fix listing no notes (but a slur's), an either_staccato note with another key or no staccato, a
+listed note or rest found nowhere, or twice, a hidden sign on a pitch with none, a whole-bar rest
+that does not fill its bar, or a gold slur not found once between the listed notes, fails the
+page: a correction never silently does nothing.
 """
 from __future__ import annotations
 
@@ -89,6 +129,7 @@ import importlib.util
 import json
 import multiprocessing as mp
 import os
+import re
 import resource
 import sys
 import tempfile
@@ -96,8 +137,10 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 from fractions import Fraction
 from pathlib import Path
+from typing import NamedTuple
 
 from gold_overrides import AMBIGUOUS_COLOR
+from hidden_tuplets import with_hidden_tuplet_spellings_alike
 
 ROOT = Path(__file__).resolve().parent.parent
 AUTHORS_METRIC = Path(os.environ.get("NW_DATA", ROOT / "data")) / "raw/transcoda_repo/src/src/evaluation/omr_ned.py"
@@ -105,6 +148,15 @@ PAGE_MEMORY_BYTES = 6 << 30
 PAGE_TIMEOUT_S = 900
 FAILED = 100.0
 SUFFIX = {"kern": ".krn", "musicxml": ".musicxml"}
+MENSURAL_METER = re.compile(r"(?<![^\t\n])\*met\((C\|?)\)(?![^\t\n])")  # a whole kern token: *met(C) or *met(C|)
+
+
+class PageResult(NamedTuple):
+    score: float | None
+    error: str | None
+    hidden_tuplet_spellings_equal: int = 0
+    measure_rests_written_otherwise: int = 0
+    mensural_meter_signs_read_modern: int = 0
 
 
 @dataclasses.dataclass(frozen=True)
@@ -116,6 +168,7 @@ class Options:
     either_voices: bool = False
     gold_print_fixes: Path | None = None
     slurs_by_note: bool = True
+    hidden_tuplet_spellings_alike: bool = True
 
     def __post_init__(self):
         if self.slurs_by_note and not self.voicing:
@@ -195,10 +248,11 @@ def with_note_pairs_listed(comparison) -> None:
 
 
 def ambiguous_notes(score) -> set[int]:
-    """Ids of the notes and chords flagged in gold; the metric's annotations keep these ids."""
+    """Ids of the notes and chords flagged in gold, a chord on itself (either_staccato) or on any of its notes (kern's
+    signifier); the metric's annotations keep these ids."""
     flagged = lambda note: note.hasStyleInformation and note.style.color == AMBIGUOUS_COLOR
     return {general.id for general in score.recurse().notes
-            if any(flagged(note) for note in (general.notes if general.isChord else [general]))}
+            if any(flagged(note) for note in [general, *(general.notes if general.isChord else [])])}
 
 
 def wedge_refund(operations, ambiguous: set[int]) -> int:
@@ -273,15 +327,24 @@ def slur_timing_refunds(operations, pred_ann, gold_ann, pred_score, gold_score, 
     return dict(refunds)
 
 
+def mensural_meter_signs(kern: str) -> int:
+    return len(MENSURAL_METER.findall(kern))
+
+
+def with_modern_meter_signs(kern: str) -> str:
+    """`*met(C)` and `*met(C|)` spelled `*met(c)` and `*met(c|)`, the spelling converter21 reads as common and cut time."""
+    return MENSURAL_METER.sub(lambda sign: f"*met({sign[1].lower()})", kern)
+
+
 def parsed_as_authors_do(metric, path: Path, prediction: bool):
-    """A score as compute_omr_ned would read it. Their **kern often has no header line (the
-    published gold, Transcoda's output), and without one the parser silently returns an empty
+    """A score as compute_omr_ned would read it, its kern meter signs read as the page prints them. Their **kern often
+    has no header line (the published gold, Transcoda's output), and without one the parser silently returns an empty
     score, which then scores 100. A prediction's syntax errors are repaired and counted."""
     m21 = metric.m21
     if path.suffix != SUFFIX["kern"]:
         return m21.converter.parse(str(path), forceSource=True)
     with tempfile.NamedTemporaryFile("w", suffix=SUFFIX["kern"], encoding="utf-8") as kern:
-        kern.write(metric._ensure_kern_header(path.read_text()))
+        kern.write(metric._ensure_kern_header(with_modern_meter_signs(path.read_text())))
         kern.flush()
         return m21.converter.parse(kern.name, forceSource=True, acceptSyntaxErrors=prediction)
 
@@ -363,9 +426,25 @@ def print_fixes(path: Path, page: str) -> list[dict]:
     return [c for c in map(json.loads, filter(str.strip, path.read_text().splitlines())) if c["page"] == page]
 
 
+def listed_place(score, bar: int, entry: dict):
+    """The listed entry's measure, and where in it to look: its voice if it names one."""
+    measure = list(score.parts[STAVES[entry["staff"]]].getElementsByClass("Measure"))[bar]
+    return measure, list(measure.voices)[entry["voice"] - 1] if "voice" in entry else measure
+
+
+def listed_rest(score, bar: int, rest: dict):
+    measure, searched = listed_place(score, bar, rest)
+    found = [r for r in searched.recurse().getElementsByClass("Rest")
+             if not r.style.hideObjectOnPrint and Fraction(r.getOffsetInHierarchy(measure)) == Fraction(rest["onset"])]
+    if len(found) != 1:
+        raise ValueError(f"bar {bar}, {rest['staff']} staff, rest at {rest['onset']}: {len(found)} drawn rests, not 1")
+    return found[0]
+
+
 def listed_note(score, bar: int, note: dict):
-    measure = list(score.parts[STAVES[note["staff"]]].getElementsByClass("Measure"))[bar]
-    searched = list(measure.voices)[note["voice"] - 1] if "voice" in note else measure
+    if note.get("rest"):
+        return listed_rest(score, bar, note)
+    measure, searched = listed_place(score, bar, note)
     onset = Fraction(note["onset"])
     found = [n for n in searched.recurse().notes
              if Fraction(n.getOffsetInHierarchy(measure)) == onset and note["pitch"] in (p.nameWithOctave for p in n.pitches)
@@ -398,6 +477,75 @@ def with_strong_accent(found, note: dict, m21) -> None:
     found.articulations = [a for a in found.articulations if a not in accents] + [m21.articulations.StrongAccent()]
 
 
+def drawn_as_whole_rest(rest) -> None:
+    rest.duration.linked = False  # the glyph changes, the bar's timing does not
+    rest.duration.type, rest.duration.dots = "whole", 0
+
+
+def with_whole_rest_drawn(found, rest: dict, m21) -> None:
+    bar = found.getContextByClass(m21.stream.Measure).barDuration.quarterLength
+    if Fraction(found.quarterLength) != Fraction(bar):
+        raise ValueError(f"{rest['staff']} staff, rest at {rest['onset']}: {found.quarterLength} quarters, not its bar's {bar}")
+    drawn_as_whole_rest(found)
+
+
+def is_measure_rest(note) -> bool:
+    return note.isRest and note.fullMeasure is True
+
+
+def is_drawn(note) -> bool:
+    return not note.style.hideObjectOnPrint
+
+
+def bar_length(measures: list) -> Fraction:
+    """How long one bar of the page is: where its last note or rest that is not a measure rest ends, on any staff (a
+    pickup bar is as long as its music); a bar of measure rests alone is as long as its meter says."""
+    ends = [Fraction(note.getOffsetInHierarchy(measure)) + Fraction(note.quarterLength)
+            for measure in measures for note in measure.recurse().notesAndRests if not is_measure_rest(note)]
+    return max(ends) if ends else Fraction(measures[0].barDuration.quarterLength)
+
+
+def with_rest_filling_its_bar(rest, bar: Fraction, measure) -> str | None:
+    """The measure rest made its bar's length and the whole-rest glyph; what was off about it, if anything."""
+    beside = [note for note in rest.activeSite.notesAndRests if note is not rest]
+    if beside:
+        return f"bar {measure.number}: beside {len(beside)} notes or rests in its voice, compared as typed"
+    written = Fraction(rest.quarterLength)
+    rest.quarterLength = bar
+    drawn_as_whole_rest(rest)
+    if written == bar:
+        return None
+    return f"bar {measure.number}: {'no length' if written == 0 else f'{written} quarters'} made the bar's {bar}"
+
+
+def with_measure_rests_full(score, m21) -> list[str]:
+    """A reading's <rest measure="yes"/> fills its bar whatever length it is written with (the user, 2026-12-03): it
+    takes the bar's actual length (a pickup's too) and the whole-rest glyph, which musicdiff compares by type. music21
+    gives it the meter's length and types it by that (a dotted half in 3/4; too long in a pickup, or where the reading
+    writes no meter), or reads one with no <duration> beside another voice as zero quarters. One sharing its voice with other notes would overfill the voice and is left as typed. A hidden
+    one (print-object="no", the reader's blank staff) is left alone: musicdiff skips what is not drawn. Returns a line
+    for each measure rest written with another length, or left as typed."""
+    parts = [list(part.getElementsByClass(m21.stream.Measure)) for part in score.parts]
+    off = []
+    for measures in parts:
+        for i, measure in enumerate(measures):
+            rests = [note for note in measure.recurse().notesAndRests if is_measure_rest(note) and is_drawn(note)]
+            if rests:
+                bar = bar_length([staff[i] for staff in parts if i < len(staff)])
+                off += [line for rest in rests if (line := with_rest_filling_its_bar(rest, bar, measure))]
+    return off
+
+
+def parsed_reading(metric, path: Path) -> tuple:
+    """A reading parsed as the authors do, with its measure rests filling their bars, and how many were written with
+    another length or left as typed; each is named on stderr."""
+    score = parsed_as_authors_do(metric, path, prediction=True)
+    off = with_measure_rests_full(score, metric.m21)
+    if off:
+        print(f"{path.stem}: {len(off)} measure rests written otherwise ({'; '.join(off)})", file=sys.stderr)
+    return score, len(off)
+
+
 def fixed_notes(score, fix: dict) -> list:
     return [listed_note(score, note.get("bar", fix["bar"]), note) for note in fix["notes"]]
 
@@ -423,7 +571,22 @@ def with_slur_drawn(score, fix: dict, m21) -> None:
             slur.replaceSpannedElement(gold_end, drawn_end)
 
 
-PRINT_FIXES = {"beams": with_beams_set, "hide_accidental": with_accidental_hidden, "strong_accent": with_strong_accent}
+EITHER_STACCATO_KEYS = {"staff", "onset", "pitch", "length", "voice", "bar"}
+
+
+def with_either_staccato(found, note: dict, m21) -> None:
+    """Gold's staccato on the listed note flagged as one the print leaves between staccato and staccatissimo, the way
+    gold_overrides.py flags Polish's, so --ambiguous-marks refunds a staccatissimo read there."""
+    if not note.keys() <= EITHER_STACCATO_KEYS:
+        unknown = sorted(note.keys() - EITHER_STACCATO_KEYS)
+        raise ValueError(f"{note['pitch']} at {note['onset']}: either_staccato takes no {unknown}")
+    if not any(type(a) is m21.articulations.Staccato for a in found.articulations):
+        raise ValueError(f"{note['pitch']} at {note['onset']}: no staccato to accept either mark for")
+    found.style.color = AMBIGUOUS_COLOR
+
+
+PRINT_FIXES = {"beams": with_beams_set, "hide_accidental": with_accidental_hidden, "strong_accent": with_strong_accent,
+               "whole_bar_rest": with_whole_rest_drawn, "either_staccato": with_either_staccato}
 FIXES_OF_A_SPAN = {"slur": with_slur_drawn}
 
 
@@ -432,17 +595,40 @@ def with_print_fixes(score, fixes: list[dict], m21) -> None:
         if fix["kind"] in FIXES_OF_A_SPAN:
             FIXES_OF_A_SPAN[fix["kind"]](score, fix, m21)
             continue
+        if not fix["notes"]:
+            raise ValueError(f"bar {fix['bar']}, {fix['kind']}: no notes listed")
         for found, note in zip(fixed_notes(score, fix), fix["notes"]):
             PRINT_FIXES[fix["kind"]](found, note, m21)
 
 
-def compare_parsed(metric, pred: Path, gold: Path, options: Options) -> tuple[float | None, str | None]:
+def respelled_hidden_tuplets(pred_score, gold_score, page: str) -> int:
+    """The reading's hidden tuplet groups respelled as gold's where the two print alike, each named on stderr."""
+    from musicdiff.m21utils import M21Utils  # polish_report.py imports this module from the training venv, which lacks musicdiff
+    taken = with_hidden_tuplet_spellings_alike(pred_score, gold_score, M21Utils)
+    if taken:
+        print(f"{page}: {len(taken)} hidden tuplet spellings scored as equal ({'; '.join(map(str, taken))})", file=sys.stderr)
+    return len(taken)
+
+
+def meter_signs_read_modern(pred: Path, gold: Path) -> int:
+    """How many `*met(C)` and `*met(C|)` the two pages' kern holds, each side named on stderr."""
+    counts = {side: mensural_meter_signs(path.read_text()) for side, path in (("reading", pred), ("gold", gold))
+              if path.suffix == SUFFIX["kern"]}
+    if any(counts.values()):
+        print(f"{gold.stem}: kern *met(C) or *met(C|) read as common or cut time "
+              f"({', '.join(f'{side} {n}' for side, n in counts.items() if n)})", file=sys.stderr)
+    return sum(counts.values())
+
+
+def compare_parsed(metric, pred: Path, gold: Path, options: Options) -> PageResult:
     """The authors' formula on scores parsed here, also for two files of different formats, which
     they never compare."""
+    meter_signs = meter_signs_read_modern(pred, gold)
     gold_score = parsed_as_authors_do(metric, gold, prediction=False)
-    pred_score = parsed_as_authors_do(metric, pred, prediction=True)
+    pred_score, rests_written_otherwise = parsed_reading(metric, pred)
     if options.gold_print_fixes:
         with_print_fixes(gold_score, print_fixes(options.gold_print_fixes, gold.stem), metric.m21)
+    respelled = respelled_hidden_tuplets(pred_score, gold_score, gold.stem) if options.hidden_tuplet_spellings_alike else 0
     if options.either_display:
         draw_display_alike(gold_score)
         draw_display_alike(pred_score)
@@ -456,7 +642,8 @@ def compare_parsed(metric, pred: Path, gold: Path, options: Options) -> tuple[fl
     if options.slurs_by_note:
         distance -= sum(slur_timing_refunds(operations, pred_ann, gold_ann, pred_score, gold_score, metric.Comparison).values())
     total = pred_ann.notation_size() + gold_ann.notation_size()
-    return (min(100.0 * (distance + pred_ann.num_syntax_errors_fixed) / total, 100.0) if total else 0.0), None
+    return PageResult(min(100.0 * (distance + pred_ann.num_syntax_errors_fixed) / total, 100.0) if total else 0.0, None, respelled,
+                      rests_written_otherwise, meter_signs)
 
 
 def score_page(pred: Path, gold: Path, pred_format: str, gold_format: str, options: Options, answer) -> None:
@@ -466,32 +653,33 @@ def score_page(pred: Path, gold: Path, pred_format: str, gold_format: str, optio
         if options.whole_page_alignment:
             metric.Comparison._non_common_subsequences_of_measures = staticmethod(one_block_of_bars)
         if pred_format != gold_format or options.ambiguous_marks or options.either_display or options.voicing or options.either_voices \
-                or options.gold_print_fixes or options.slurs_by_note:
+                or options.gold_print_fixes or options.slurs_by_note or options.hidden_tuplet_spellings_alike:
             answer.send(compare_parsed(metric, pred, gold, options))
             return
         compute = metric.compute_omr_ned if pred_format == "kern" else metric.compute_omr_ned_from_musicxml
         result = compute(pred.read_text(), gold.read_text())
-        answer.send((result.omr_ned, result.parse_error))
+        answer.send(PageResult(result.omr_ned, result.parse_error))
     except BaseException as e:  # noqa: B902  MemoryError and RecursionError count as failed pages
-        answer.send((None, f"{type(e).__name__}: {str(e)[:150]}"))
+        answer.send(PageResult(None, f"{type(e).__name__}: {str(e)[:150]}"))
 
 
-def page_score(job: tuple[Path, Path, str, str, Options]) -> tuple[str, float, str | None]:
+def page_score(job: tuple[Path, Path, str, str, Options]) -> tuple[str, PageResult]:
+    """The page's name and result; a failed page scores FAILED."""
     pred, gold, pred_format, gold_format, options = job
     if not pred.exists():
-        return gold.stem, FAILED, "no prediction"
+        return gold.stem, PageResult(FAILED, "no prediction")
     receive, send = mp.Pipe(duplex=False)
     worker = mp.get_context("spawn").Process(target=score_page, args=(pred, gold, pred_format, gold_format, options, send))
     worker.start()
     send.close()
     answered = receive.poll(PAGE_TIMEOUT_S)
     try:
-        score, error = receive.recv() if answered else (None, "timed out")
+        result = receive.recv() if answered else PageResult(None, "timed out")
     except EOFError:
-        score, error = None, "worker died"
+        result = PageResult(None, "worker died")
     worker.kill()
     worker.join()
-    return gold.stem, FAILED if score is None else score, error
+    return gold.stem, result._replace(score=FAILED) if result.score is None else result
 
 
 def without_octave_shifts(musicxml: Path, folder: Path) -> Path:
@@ -507,7 +695,7 @@ def without_octave_shifts(musicxml: Path, folder: Path) -> Path:
     return folded
 
 
-def better_of_signed_and_folded(job: tuple[Path, Path, str, str, Options], folder: Path) -> tuple[str, float, str | None]:
+def better_of_signed_and_folded(job: tuple[Path, Path, str, str, Options], folder: Path) -> tuple[str, PageResult]:
     """The page's better score of its ottavas as signs and folded into the pitch: gold signs
     some and folds others, and Corrected gold folds all (docs/EVALUATION_PROTOCOL.md)."""
     signed = page_score(job)
@@ -515,7 +703,7 @@ def better_of_signed_and_folded(job: tuple[Path, Path, str, str, Options], folde
     if pred.suffix != SUFFIX["musicxml"] or not pred.exists() or "<octave-shift" not in pred.read_text():
         return signed
     folded = page_score((without_octave_shifts(pred, folder), *job[1:]))
-    return min(signed, folded, key=lambda page: page[1])
+    return min(signed, folded, key=lambda page: page[1].score)
 
 
 def main() -> None:
@@ -540,21 +728,32 @@ def main() -> None:
                     help="what the print draws and kern cannot say (beams across the staves, signs left off), set on the parsed gold")
     ap.add_argument("--slurs-by-onset", action="store_true",
                     help="slurs charged by their first note's onset and their length, as the authors do: a diagnostic only")
+    ap.add_argument("--tuplet-spellings-as-written", action="store_true",
+                    help="hidden 6:4 against two hidden 3:2 on the same notes charged, as musicdiff does: a diagnostic only")
     ap.add_argument("--jobs", type=int, default=4)
     args = ap.parse_args()
     golds = sorted(args.gold.glob("*" + SUFFIX[args.gold_format]))
     options = Options(args.ambiguous_marks, args.whole_page_alignment, args.either_display, not args.pooled_voices, args.either_voices,
-                      args.gold_print_fixes, not (args.slurs_by_onset or args.pooled_voices))
+                      args.gold_print_fixes, not (args.slurs_by_onset or args.pooled_voices),
+                      not (args.tuplet_spellings_as_written or args.pooled_voices))
     jobs = [(args.predictions / (g.stem + SUFFIX[args.pred_format]), g, args.pred_format, args.gold_format, options) for g in golds]
     from multiprocessing.pool import ThreadPool
     with ThreadPool(args.jobs) as pool, tempfile.TemporaryDirectory() as folder:
         score = functools.partial(better_of_signed_and_folded, folder=Path(folder)) if args.either_ottava else page_score
         pages = pool.map(score, jobs)
-    scores = {name: score for name, score, _ in pages}
-    errors = {name: error for name, _, error in pages if error}
+    scores = {name: page.score for name, page in pages}
+    errors = {name: page.error for name, page in pages if page.error}
+    respelled = {name: page.hidden_tuplet_spellings_equal for name, page in pages if page.hidden_tuplet_spellings_equal}
+    rests_off = {name: page.measure_rests_written_otherwise for name, page in pages if page.measure_rests_written_otherwise}
+    meter_signs = {name: page.mensural_meter_signs_read_modern for name, page in pages if page.mensural_meter_signs_read_modern}
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps({"scores": scores, "errors": errors}, indent=0))
-    print(f"OMR-NED {sum(scores.values()) / len(scores):.2f} over {len(scores)} pages, {len(errors)} failed")
+    args.out.write_text(json.dumps({"scores": scores, "errors": errors, "hidden_tuplet_spellings_equal": respelled,
+                                     "measure_rests_written_otherwise": rests_off,
+                                     "mensural_meter_signs_read_modern": meter_signs}, indent=0))
+    print(f"OMR-NED {sum(scores.values()) / len(scores):.2f} over {len(scores)} pages, {len(errors)} failed, "
+          f"{sum(respelled.values())} hidden tuplet groups scored as equal on {len(respelled)} pages, "
+          f"{sum(rests_off.values())} measure rests written otherwise on {len(rests_off)} pages, "
+          f"{sum(meter_signs.values())} kern *met(C) or *met(C|) read as common or cut time on {len(meter_signs)} pages")
 
 
 if __name__ == "__main__":

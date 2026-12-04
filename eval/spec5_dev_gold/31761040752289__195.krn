@@ -1,0 +1,232 @@
+**kern	**kern
+*clefF4	*clefG2
+*k[f#]	*k[f#]
+2r	2b[
+=	=
+2r	2b](
+=	=
+2r	2B[)
+=	=
+2r	2B_
+=	=
+*^	*^
+4r	2BB[ 2EE[	4b(	4B]
+4D#(	.	8aL	4ryy
+.	.	8gJ	.
+=	=	=	=
+*	*	*v	*v
+4E	2BB] 2EE]	4e
+4F#)	.	4B)
+=	=	=
+4r	2BB[ 2EE[	4b(
+.	.	16aqqLL
+.	.	16bqqJJ
+4D#(	.	8aL
+.	.	8gJ
+=	=	=
+4E	2BB] 2EE]	8eL
+.	.	8d#J
+4F#)	.	4B[)
+=	=	=
+*	*^	*^
+4G(	2BB	4EE(	4b(	2B]
+4F#)	.	4FF#)	8a#L	.
+.	.	.	8f#J)	.
+=	=	=	=	=
+4E(	2BB	4GG(	4b(	2B
+.	.	.	16ccqqLL	.
+.	.	.	16bqqJJ	.
+4F#)	.	4FF#)	8a#L	.
+.	.	.	8f#J)	.
+=	=	=	=	=
+4G(	2BB	4EE(	8bL(	2B
+.	.	.	8a#	.
+4F#)	.	4FF#)	8f#	.
+.	.	.	8ccJ)	.
+=	=	=	=	=
+4E(	2BB	4GG(	8bL(	2B[
+.	.	.	8a#	.
+4F#)	.	4FF#)	8f#	.
+.	.	.	8ccJ)	.
+=	=	=	=	=
+*v	*v	*v	*	*
+2G[ 2BB 2EE[	4b	4B]
+.	4ee^[	4ryy
+=	=	=
+*	*v	*v
+2G] 2BB- 2EE]	8ee]L
+.	8d(J
+.	4c#)(
+=	=
+2G[ 2AA 2EE[	4c)
+.	4ee^[
+=	=
+*^	*
+*	*^	*
+2G]	4.AA#	2EE]	8ee]L
+.	.	.	8cn(J
+.	.	.	4B)[
+.	8BB	.	.
+=	=	=	=
+*v	*v	*	*
+8CL	4G# 4EE#	4B]
+8C#J	.	.
+.	.	16bqqLL(
+.	.	16ccqqJJ
+8DL	4A 4FF#	6b~)
+8D#J	.	.
+.	.	12g~
+=	=	=
+*v	*v	*
+2B 2E 2GG	12d#~L(
+.	12e~)
+.	12f#~J
+.	12g~L
+.	12b~
+.	12dd#~J
+=	=
+*	*^
+8CCq 8Cq	.	.
+2e[ 2c[ 2G[	4ff#^(	2cc[ 2g[
+.	8eeL)	.
+.	8ccJ	.
+=	=	=
+2e] 2c] 2G]	4ff#(	2cc] 2g]
+.	8eeL)	.
+.	8ccJ	.
+=	=	=
+*Xtuplet	*Xtuplet	*Xtuplet
+2c[ 2A#[ 2E[	12ff#L(	2a#[ 2e[
+.	12ee)	.
+.	12ccJ	.
+.	12ff#L(	.
+.	12ee)	.
+.	12ccJ	.
+=	=	=
+2c_ 2A#_ 2E_	12ff#L(	2a#_ 2e_
+.	12ee)	.
+.	12ccJ	.
+.	12ff#L(	.
+.	12ee)	.
+.	12ccJ	.
+=	=	=
+2c] 2A#] 2E]	8ff#L(	2a#] 2e]
+.	8ee)	.
+.	8cc	.
+.	8eeJ	.
+=	=	=
+*^	*	*
+4B(	2G 2BB[	8dd#L(	2e[
+.	.	8b	.
+4ryy	.	8dd#	.
+.	.	8ddnJ	.
+=	=	=	=
+4G)	2BB_	8b-L	4e]
+.	.	8dd	.
+4F#[	.	8cc#	4d#[
+.	.	8aJ	.
+=	=	=	=
+4F#]	2BB_	8cc#L	4d#]
+.	.	8ccn	.
+4Fn	.	8a-	4dn
+.	.	8ccJ	.
+=	=	=	=
+4E(	2BB]	8bL	4c#
+.	.	8gJ	.
+8F#XL	.	4b)[	4cn
+8GJ)	.	.	.
+=	=	=	=
+2F#	4E(	8b]L	2B[
+.	.	8f#J(	.
+.	4D)	4b)[	.
+=	=	=	=
+*v	*v	*	*
+4Fn 4D-	8b]L	2B_
+.	8fnJ(	.
+8GGq(	.	.
+4E[^) 4GG	4b)[	.
+=	=	=
+*^	*	*
+*	*^	*	*
+.	.	8FF#q(	.	.
+2A	4E](	2FF#)	2b_	2B_
+.	8D#L	.	.	.
+.	8C#J)	.	.	.
+=	=	=	=	=
+*	*v	*v	*	*
+2G(	2BB[ 2EE[	8b]L	8B]L(
+.	.	8eJ(	8e^J[
+.	.	4b)[	4e_
+=	=	=	=
+2F#)	2BB_ 2EE_	4b]	2e_)
+.	.	12aL(	.
+.	.	12b	.
+.	.	12ddJ)	.
+=	=	=	=
+2G(	2BB_ 2EE_	2b[	4e]
+.	.	.	4e^[
+=	=	=	=
+2F#)	2BB_ 2EE_	4b]	2e_
+.	.	12aL(	.
+.	.	12b	.
+.	.	12ddJ)	.
+=	=	=	=
+4G(	2BB_ 2EE_	4b	8e]
+.	.	.	4.e[
+4F#)	.	12aL(	.
+.	.	12b	.
+.	.	12ddJ)	.
+=	=	=	=
+4G(	2BB_ 2EE_	4b	8e]
+.	.	.	4.e[
+4F#)[	.	12aL(	.
+.	.	12b	.
+.	.	12ddJ)	.
+=	=	=	=
+2F#_	2BB_ 2EE_	12aL(	2e_
+.	.	12b	.
+.	.	12ddJ)	.
+.	.	12aL(	.
+.	.	12b	.
+.	.	12ddJ)	.
+=	=	=	=
+2F#]	2BB_ 2EE_	12aL(	2e_
+.	.	12b	.
+.	.	12ddJ)	.
+.	.	12aL(	.
+.	.	12b	.
+.	.	12ddJ)	.
+=	=	=	=
+2G[	2BB_ 2EE_	2b[	2e_
+=	=	=	=
+2G_	2BB_ 2EE_	2b](	2e]
+=	=	=	=
+*	*	*v	*v
+2G_	2BB_ 2EE_	2B[)
+=	=	=
+2G]	2BB] 2EE]	2B]
+=	=	=
+*	*	*^
+.	8AAq( 8AAAq	.	.
+2c#[ 2G[ 2E[	2AA[) 2AAA[	4bb^	4r
+.	.	8aa^L	4b^
+.	.	8gg^J	.
+=	=	=	=
+2c#] 2G] 2E]	2AA] 2AAA]	4ee^	8a^L
+.	.	.	8g^J
+.	.	4b^	4e^
+=	=	=	=
+*	*	*v	*v
+4r	4ryy	4B^
+4A[ 4E[	4GG[( 4GGG[	4c#[
+=	=	=
+2A] 2E]	4GG] 4GGG]	2c#]
+.	4FF#) 4FFF#	.
+=	=	=
+4r	4ryy	4r
+4B[ 4G[	4EE[ 4EEE[	4e[
+=	=	=
+2B] 2G]	2EE]; 2EEE]	2e];
+==	==	==
+*v	*v	*
+*-	*-

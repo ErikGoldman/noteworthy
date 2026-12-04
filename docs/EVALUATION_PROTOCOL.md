@@ -20,9 +20,10 @@ synthetic. No labelled real scans." until then.*
   chosen on real scans (OLiMPiC scanned dev), so it is not used. Here they differ: best.pt is
   step 160,000. seq512 (`runs/seq512/last.pt`) was the candidate before it.
 - Dev sets: Polish dev (the dev half, two-staff pages, Print gold) and, from 2026-11-22, Spec 5
-  (90 pages of other public-domain piano editions, `runs/spec5/val_2026-11-22`, gold reviewed
+  (90 pages of other public-domain piano editions, gold in `eval/spec5_dev_gold/`, reviewed
   from the images, about 0.8% wrong in an audit, with `eval/spec5_print_fixes.jsonl` for what
-  the print draws and kern cannot say). Decisions use both: each set is reported, with a pooled
+  the print draws and kern cannot say; Spec 5 gold edits go to `eval/spec5_dev_gold/`, the
+  tracked copy, not to the untracked `runs/spec5/gold*` it was copied from on 2026-12-04). Decisions use both: each set is reported, with a pooled
   figure (the two sets' page means averaged, since Spec 5's pages carry about twice the errors),
   and a change is adopted only when the pooled paired interval excludes zero and neither set gets
   clearly worse. *Amended 2026-11-23, before any test run; Polish dev alone until then. Why: per

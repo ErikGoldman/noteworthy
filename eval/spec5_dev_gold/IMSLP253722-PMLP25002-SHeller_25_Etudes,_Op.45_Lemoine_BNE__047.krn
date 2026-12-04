@@ -1,0 +1,296 @@
+**kern	**kern
+*clefF4	*clefG2
+*k[b-]	*k[b-]
+*M3/4	*M3/4
+4FF 4C'	12f(L
+.	12c
+.	12AJ
+4r	12cL
+.	12f
+.	12aJ
+4C'	12gL
+.	12e
+.	12c)J
+=	=
+4C'	12g(L
+.	12e
+.	12cJ
+4r	12eL
+.	12g
+.	12ccJ
+4FF 4C'	12aL
+.	12f
+.	12c)J
+=	=
+*Xtuplet	*Xtuplet
+4FF 4C'	12f(L
+.	12c
+.	12AJ
+4r	12cL
+.	12f
+.	12aJ
+4C'	12gL
+.	12e
+.	12c)J
+=	=
+4C'	12g(L
+.	12e
+.	12cJ
+4r	12eL
+.	12g
+.	12ccJ
+4FF 4C	12aL
+.	12f
+.	12c)J
+=	=
+4FF 4C'	12cc(L
+.	12a
+.	12fJ
+4r	12aL
+.	12cc
+.	12ffJ
+4B- 4d^^'	12ddL
+.	12b-
+.	12f)J
+=	=
+4D 4A'	12a(L
+.	12f#
+.	12dJ
+4r	12f#L
+.	12a
+.	12ddJ
+4G 4B-^^'	12b-L
+.	12g
+.	12d)J
+=	=
+4C 4G'	12g(L
+.	12e
+.	12cJ
+4r	12fnL
+.	12d
+.	12cJ
+4CC 4C'	12gL
+.	12e
+.	12c)J
+=	=
+*	*^
+4FF 4C'	12g#(L	4g#^^
+.	12e	.
+.	12cJ	.
+4r	12aL	2ryy
+.	12f	.
+.	12cJ	.
+4r	12fL	.
+.	12a	.
+.	12b-)J	.
+=	=	=
+*	*v	*v
+4F 4c'	12cc(L
+.	12a
+.	12fJ
+4r	12aL
+.	12cc
+.	12ffJ
+4B- 4d^^'	12ddL
+.	12b-
+.	12f)J
+=	=
+4D 4A'	12a(L
+.	12f#
+.	12dJ
+4r	12f#L
+.	12a
+.	12ddJ
+4G 4B-^^'	12b-L
+.	12g
+.	12d)J
+=	=
+4D 4A'	12a(L
+.	12f#
+.	12dJ
+4r	12gL
+.	12e
+.	12dJ
+4DD 4D'	12aL
+.	12f#
+.	12d)J
+=	=
+*	*^
+4GG 4D'	12a(L	4a^^
+.	12f#	.
+.	12dJ	.
+4r	12gL	2ryy
+.	12b-	.
+.	12ddJ	.
+4r	12b-L	.
+.	12g	.
+.	12d)J	.
+=	=	=
+2.BB-( 2.F	12b-(L	2b-
+.	12f	.
+.	12d-J	.
+.	12fL	.
+.	12b-	.
+.	12dd-J	.
+.	12b-L	4ryy
+.	12f	.
+.	12d-)J	.
+=	=	=
+4FF) 4F'	12a(L	8a
+.	12f	.
+.	.	8ryy
+.	12cJ	.
+4r	12fL	2ryy
+.	12a	.
+.	12ccJ	.
+4r	12aL	.
+.	12f	.
+.	12c)J	.
+=	=	=
+2.BB-( 2.F	12b-(L	2b-
+.	12f	.
+.	12d-J	.
+.	12fL	.
+.	12b-	.
+.	12dd-J	.
+.	12b-L	4ryy
+.	12f	.
+.	12d-)J	.
+=	=	=
+4FF) 4F'	12a(L	8a
+.	12f	.
+.	.	8ryy
+.	12cJ	.
+4r	12fL	2ryy
+.	12a	.
+.	12ccJ	.
+4r	12aL	.
+.	12f	.
+.	12c)J	.
+=	=	=
+*	*v	*v
+4CC'	12cc(L
+.	12b-
+.	12eJ
+4r	12b-L
+.	12cc
+.	12ddJ
+4C'	12ccL
+.	12b-
+.	12e)J
+=	=
+4FF'	12cc(L
+.	12a
+.	12fJ
+4r	12aL
+.	12cc
+.	12ddJ
+4F'	12ccL
+.	12a
+.	12f)J
+=	=
+4FF'	12cc#(L
+.	12a
+.	12fJ
+4r	12aL
+.	12cc#
+.	12ddJ
+4F'	12cc#L
+.	12a
+.	12f)J
+=	=
+4BB-'	12dd(L
+.	12b-
+.	12fJ
+4r	12b-L
+.	12dd
+.	12ee-J
+4B-	12ddL
+.	12b-
+.	12f)J
+=	=
+*^	*
+4d	2.F[	12ff(^^L
+.	.	12dd
+.	.	12b-J
+4r	.	12fL
+.	.	12b-
+.	.	12ffJ
+4B-	.	12ddL
+.	.	12b-
+.	.	12f)J
+=	=	=
+4A	4F]	12cc(^^L
+.	.	12a
+.	.	12fJ
+2ryy	4r	12cL
+.	.	12f
+.	.	12ccJ
+.	4F(	12aL
+.	.	12f
+.	.	12c)J
+=	=	=
+*v	*v	*
+4C)'	12g(L
+.	12e
+.	12cJ
+4CC'	12fL
+.	12d
+.	12cJ
+4C'	12gL
+.	12e
+.	12c)J
+=	=
+4FF'	12g#(L
+.	12e
+.	12cJ
+4r	12aL
+.	12f
+.	12cJ
+4F	12ccL
+.	12a
+.	12f)J
+=	=
+*^	*
+4d	2.F[	12ff(^^L
+.	.	12dd
+.	.	12b-J
+4r	.	12fL
+.	.	12b-
+.	.	12ffJ
+4B-	.	12ddL
+.	.	12b-
+.	.	12f)J
+=	=	=
+4A	4F]	12cc(^^L
+.	.	12a
+.	.	12fJ
+2ryy	4r	12cL
+.	.	12f
+.	.	12ccJ
+.	4F(	12aL
+.	.	12f
+.	.	12c)J
+=	=	=
+*v	*v	*
+4C)'	12cc(L
+.	12a
+.	12cJ
+4CC'	12bnL
+.	12g#
+.	12cJ
+4C'	12b-L
+.	12gn
+.	12c)J
+=	=
+4CC'	12a(L
+.	12f#
+.	12cJ
+4C'	12a-L
+.	12fn
+.	12cJ
+4CC'	12gL
+.	12e
+.	12c)J
+=	=
+*-	*-

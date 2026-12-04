@@ -2,6 +2,7 @@
 Run from train/: python -m unittest test_crop_net"""
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -76,6 +77,33 @@ class SampleTests(unittest.TestCase):
         self.assertEqual(weight[200 - top, 12], 1.0)
         self.assertEqual(weight[0, 0], T.PAPER_WEIGHT)
         self.assertEqual(x.shape[0], 2)
+
+
+
+class AugmentArgumentTests(unittest.TestCase):
+    def args(self, *extra):
+        return T.argument_parser().parse_args(["pages", "out", "--steps", "1", *extra])
+
+    def test_defaults_train_without_augments(self):
+        args = self.args()
+        self.assertEqual(T.page_augments(args), ())
+        items = [(Path("a.npz"), 0), (Path("b.npz"), 1)]
+        self.assertEqual(T.weighted(items, args), items)
+
+    def test_augments_apply_furniture_then_class_moves_then_squeeze(self):
+        args = self.args("--squeeze", "0.5", "--furniture", "0.5", "--move-class", "fing", "8", "--move-class", "ped", "1")
+        kinds = [type(a).__name__ for a in T.page_augments(args)]
+        self.assertEqual(kinds, ["Furniture", "ClassMove", "ClassMove", "GapSqueeze"])
+
+    def test_each_class_weights_its_own_pages(self):
+        with tempfile.TemporaryDirectory() as d:
+            fing, ped = Path(d) / "fing", Path(d) / "ped"
+            fing.mkdir(), ped.mkdir()
+            (fing / "a.npz").touch(), (ped / "a.npz").touch(), (ped / "b.npz").touch()
+            args = self.args("--move-class", str(fing), "3", "--move-class", str(ped), "2")
+            items = [(Path("pages/a.npz"), 0), (Path("pages/b.npz"), 0), (Path("pages/c.npz"), 0)]
+            counts = Counter(p.name for p, _ in T.weighted(items, args))
+        self.assertEqual(counts, {"a.npz": 1 + 2 + 1, "b.npz": 1 + 1, "c.npz": 1})
 
 
 if __name__ == "__main__":

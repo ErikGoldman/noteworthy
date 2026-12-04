@@ -1,0 +1,213 @@
+**kern	**kern
+*clefG2	*clefG2
+*k[b-]	*k[b-]
+*Xtuplet	*Xtuplet
+12e 12cc'L	12a'L
+12e 12cc'	12a'
+12e 12cc'J	12a'J
+12e 12cc'L	12a'L
+12e 12cc'	12a'
+12e 12cc'J	12a'J
+12e 12cc'^^L	12a'^^L
+12e 12cc'	12a'
+12e 12cc'J	12a'J
+12e 12cc'^^L	12a'^^L
+12e 12cc'	12a'
+12e 12cc'J	12a'J
+=	=
+12e- 12cc'^^L	12f 12a'^^L
+12e- 12cc'	12f 12a'
+12e- 12cc'J	12f 12a'J
+12e- 12cc'L	12f 12a'L
+12e- 12cc'	12f 12a'
+12e- 12cc'J	12f 12a'J
+12d 12b-'^^L	12f'^^L
+12d 12b-'	12f'
+12d 12b-'J	12f'J
+12c 12a'^^L	12f'^^L
+12c 12a'	12f'
+12c 12a'J	12f'J
+=	=
+12B- 12g'L	12f'L
+12B- 12g'	12f'
+12B- 12g'J	12f'J
+12B-( 12gL	12fL
+12d 12b-	12f
+12c 12aJ	12fJ
+12B-) 12g'L	12f'L
+12B-) 12g'	12f'
+12B-) 12g'J	12f'J
+12B-( 12gL	12fL
+12d 12b-	12f
+12c 12aJ	12fJ
+=	=
+*	*^
+12Bn) 12g'L	4r	12f'L
+12B 12g'	.	12f'
+12B 12g'J	.	12f'J
+12B 12g'^^L	4dd^^	12f'L
+12B 12g'	.	12f'
+12B 12g'J	.	12f'J
+12B 12g'^^L	4dd^^	12f'L
+12B 12g'	.	12f'
+12B 12g'J	.	12f'J
+12B 12g#'^^L	12dd'L	12f'L
+12B 12g#'	12ee'	12f'
+12B 12g#'J	12ff'J	12f'J
+=	=	=
+12c 12a'L	2ff	12f 12cc'L
+12c 12a'	.	12f 12cc'
+12c 12a'J	.	12f 12cc'J
+12c 12a'L	.	12f 12cc'L
+12c 12a'	.	12f 12cc'
+12c 12a'J	.	12f 12cc'J
+12c 12a'L	4cc(	12f'L
+12c 12a'	.	12f'
+12c 12a'J	.	12f'J
+*clefF4	*	*
+12c'L	4a)	12f'L
+12c'	.	12f'
+12c'J	.	12f'J
+=	=	=
+12C 12BnL	2g	12d: 12f:L
+12C 12B	.	12d 12f
+12C 12BJ	.	12d 12fJ
+12C 12BL	.	12d 12fL
+12C 12B	.	12d 12f
+12C 12BJ	.	12d 12fJ
+12C 12B-L	2cc	12c: 12e:L
+12C 12B-	.	12c 12e
+12C 12B-J	.	12c 12eJ
+12C 12B-L	.	12c 12eL
+12C 12B-	.	12c 12e
+12C 12B-J	.	12c 12eJ
+*	*v	*v
+=	=
+4F 4A'	4c 4f'
+4F[ 4A[	4c[ 4f[
+12F] 12A]L	12c] 12f]L
+12C(	12c(
+12DJ	12dJ
+12CL	12cL
+12AA	12A
+12BB-J	12B-J
+=	=
+4C)(	4c)(
+4AA	4A
+4FF)	4F)
+4DD 4D	4Bn 4g 4a
+=	=
+2CC 2C	2c 2f 2a
+2CCC( 2CC	4..c( 4..e 4..a 4..cc
+.	16c 16g 16b-
+=	=
+4FFF) 4FF	4c) 4f 4a
+4d[ 4f[	4a[ 4dd[ 4ff[ 4aa[
+12d] 12f]L	12a] 12dd] 12ff] 12aa]L
+12A(	12a(
+12B-J	12b-J
+12AL	12aL
+12F	12f
+12GJ	12gJ
+=	=
+4A)(	4a)(
+4F	4f
+4D)	4d)
+4BB- 4F 4B-	4d- 4f 4b- 4dd-
+=	=
+4..C( 4..F	4..A( 4..c
+16C 16A	16c 16f
+4C)( 4c	4f)( 4a
+4C 4B-	4c 4e 4g
+=	=
+4F) 4A	4c) 4f
+4B-[ 4d[	12f 12b- 12dd 12ffL
+.	12f 12b- 12dd 12ff
+.	12f 12b- 12dd 12ffJ
+12B-] 12d]L	12f 12b- 12dd 12ffL
+12FF( 12F'	12f 12b- 12dd 12ff
+12GG 12G'J	12f 12b- 12dd 12ffJ
+12FF 12F'L	12f 12b- 12dd 12ffL
+12DD 12D'	12f 12b- 12dd 12ff
+12EE 12E'J	12f 12b- 12dd 12ffJ
+=	=
+4FF) 4F	12f 12a 12cc 12ffL
+.	12f 12a 12cc 12ff
+.	12f 12a 12cc 12ffJ
+4B-[ 4d[	12f 12b- 12dd 12ffL
+.	12f 12b- 12dd 12ff
+.	12f 12b- 12dd 12ffJ
+12B-] 12d]L	12f 12b- 12dd 12ffL
+12FF( 12F'	12f 12b- 12dd 12ff
+12GG 12G'J	12f 12b- 12dd 12ffJ
+12FF 12F'L	12f 12b- 12dd 12ffL
+12DD 12D'	12f 12b- 12dd 12ff
+12EE 12E'J	12f 12b- 12dd 12ffJ
+=	=
+4FF) 4F	12f 12a 12cc 12ffL
+.	12f 12a 12cc 12ff
+.	12f 12a 12cc 12ffJ
+12B- 12dL	12f 12b- 12dd 12ffL
+12B- 12d	12f 12b- 12dd 12ff
+12B- 12dJ	12f 12b- 12dd 12ffJ
+12B- 12dL	12f 12b- 12dd 12ffL
+12F( 12f'	12ff('
+12G 12g'J	12gg'J
+12F 12f'L	12ff'L
+12D 12d'	12dd'
+12C 12c'J	12cc'J
+=	=
+12BB-) 12B-L	12b-)L
+12FF( 12F'	12f('
+12GG 12G'J	12g'J
+12FF 12F'L	12f'L
+12DD 12D'	12d'
+12CC 12C'J	12c'J
+4BBB-) 4BB-	4B-)
+4B- 4d	4f 4b- 4dd 4ff
+=	=
+12FFF 12FF'	12a 12cc 12ff 12aa'
+12F( 12A'L	12c( 12f'L
+12F 12A'J	12c 12f'J
+12F 12A'L	12c 12f'L
+12F 12A'	12c 12f'
+12F) 12A'J	12c) 12f'J
+12F( 12A'L	12c( 12f'L
+12F 12c'	12f 12a'
+12F 12c'J	12f 12a'J
+12F 12c'L	12f 12a'L
+12F 12f'	12a 12cc'
+12F) 12f'J	12a) 12cc'J
+=	=
+12F 12fL	12a( 12cc'L
+*clefG2	*
+12f( 12a'	12cc 12ff'
+12f 12a'J	12cc 12ff'J
+12f 12a'L	12cc 12ff'L
+12f 12cc'	12ff 12aa'
+12f 12cc'J	12ff 12aa'J
+12f 12cc'L	12ff 12aa'L
+12f 12ff'	12aa 12ccc'
+12f 12ff'J	12aa 12ccc'J
+12f 12ff'L	12aa 12ccc'L
+12ff 12aa'	12ccc 12fff'
+12ff) 12aa'J	12ccc) 12fff'J
+=	=
+12ff 12aaL	12ccc 12fffL
+*	*8va
+12ff 12ccc	12aa 12fff 12aaa
+12ff 12cccJ	12aa 12fff 12aaaJ
+12ff 12cccL	12aa 12fff 12aaaL
+12ff 12ccc	12aa 12fff 12aaa
+12ff 12cccJ	12aa 12fff 12aaaJ
+12ff 12cccL	12aa 12fff 12aaaL
+12ff 12ccc	12aa 12fff 12aaa
+12ff 12cccJ	12aa 12fff 12aaaJ
+12ff 12cccL	12aa 12fff 12aaaL
+12ff 12ccc	12aa 12fff 12aaa
+12ff 12cccJ	12aa 12fff 12aaaJ
+=	=
+1ff 1ccc	1aa 1fff 1aaa
+*	*X8va
+==	==
+*-	*-

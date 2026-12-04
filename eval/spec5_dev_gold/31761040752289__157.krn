@@ -1,0 +1,205 @@
+**kern	**kern
+*clefG2	*clefG2
+*k[f#c#]	*k[f#c#]
+2A 2d 2f#^	8.ccc#^L
+.	16bbk
+.	8.aa
+.	16ggk
+*clefF4	*
+4DD 4D	8.ff#
+.	16eeJk
+*clefG2	*
+=	=
+2G 2d 2e^	8.dd^L
+.	16eek
+.	8.ff#
+.	16ggk
+*clefF4	*
+4DD 4D	8.aa
+.	16bbJk
+*clefG2	*
+=	=
+2A 2d 2f#^	8.ccc#^L
+.	16bbJk
+.	16ccc#LL
+.	16bb
+.	16aa
+.	16ff#JJ
+*clefF4	*
+4DD 4D	4dd
+=	=
+*	*^
+2BBB 2BB^	8.a^L	2d 2f#
+.	16bJk	.
+.	12cc#L	.
+.	12a	.
+.	12cc#J	.
+4EE 4E	12bL	4d
+.	12g#	.
+.	12bJ	.
+*	*v	*v
+=	=
+2AA 2E	8c# 8a'
+.	8r
+.	2c# 2a~
+4AAA 4AA	.
+=	=
+2E 2G 2cn^	8.gn^L
+.	16ak
+.	8.b
+.	16ccnk
+4GGG 4GG	8.dd
+.	16eeJk
+=	=
+2D 2G 2B^	8.ff#^L
+.	16eek
+.	8.dd
+.	16ccnk
+4GGG 4GG	8.b
+.	16aJk
+=	=
+2Cn 2G 2A^	8.g^L
+.	16ak
+.	8.b
+.	16ccnk
+4GGG 4GG	8.dd
+.	16eeJk
+=	=
+2D 2G 2B^	8.ff#^L
+.	16eeJk
+.	16ff#LL
+.	16ee
+.	16dd
+.	16bJJ
+4GGG 4GG	4g
+=	=
+*^	*
+2G 2B	2EEE 2EE	8.d^L
+.	.	16eJk
+.	.	12f#L
+.	.	12d
+.	.	12f#J
+4G	4AAA 4AA	12eL
+.	.	12c#X
+.	.	12eJ
+=	=	=
+8F#	2DD 2AA	8d'
+8ryy	.	8r
+2F#	.	2d~
+.	4DDD 4DD	.
+*v	*v	*
+=	=
+4B 4d 4g'	12dd^L
+.	12ee
+.	12ff#J
+*Xtuplet	*Xtuplet
+4D'	12ddL
+.	12ee
+.	12ff#J
+4r	12ggL
+.	12aa
+.	12bbJ
+=	=
+4A 4d 4f#'	12ccc#^L
+.	12bb
+.	12aaJ
+4D'	12ccc#L
+.	12bb
+.	12aaJ
+4r	12ggL
+.	12ff#
+.	12eeJ
+=	=
+4G 4d 4e	12dd^L
+.	12ee
+.	12ff#J
+4D'	12ddL
+.	12ee
+.	12ff#J
+4r	12ggL
+.	12aa
+.	12bbJ
+=	=
+4A 4d 4f#'	12ccc#^L
+.	12bb
+.	12ccc#J
+4D'	12bbL
+.	12aa
+.	12ff#J
+4r	4dd
+=	=
+*tuplet	*tuplet
+*	*^
+2BB 2F#	8.a^L	2d
+.	16bJk	.
+.	12cc#L	.
+.	12a	.
+.	12cc#J	.
+4EE 4E	12bL	4d
+.	12g#	.
+.	12bJ	.
+*	*v	*v
+=	=
+2AA 2E	8c# 8a'
+.	8r
+.	2c# 2a~
+4AAA 4AA	.
+=	=
+*Xtuplet	*Xtuplet
+4E 4G 4cn'	12gn^L
+.	12a
+.	12bJ
+4GG'	12gL
+.	12a
+.	12bJ
+4r	12ccnL
+.	12dd
+.	12eeJ
+=	=
+4D 4G 4B'	12ff#^L
+.	12ee
+.	12ddJ
+4GG'	12ff#L
+.	12ee
+.	12ddJ
+4r	12ccnL
+.	12b
+.	12aJ
+=	=
+4Cn 4G 4A'	12g^L
+.	12a
+.	12bJ
+4GG'	12gL
+.	12a
+.	12bJ
+4r	12ccnL
+.	12dd
+.	12eeJ
+=	=
+4D 4G 4B'	12ff#^L
+.	12ee
+.	12ff#J
+4GG'	12eeL
+.	12dd
+.	12bJ
+4r	4g
+=	=
+*^	*
+2G	2EE 2BB	8.d^L
+.	.	16eJk
+*tuplet	*tuplet	*tuplet
+.	.	12f#L
+.	.	12d
+.	.	12f#J
+*Xtuplet	*Xtuplet	*Xtuplet
+4G	4AAA 4AA	12eL
+.	.	12c#X
+.	.	12eJ
+=	=	=
+8F#	2DD 2AA	8d'
+8ryy	.	8r
+2F#	.	2d~
+.	4DDD 4DD	.
+=:|!	=:|!	=:|!
+*v	*v	*
+*-	*-

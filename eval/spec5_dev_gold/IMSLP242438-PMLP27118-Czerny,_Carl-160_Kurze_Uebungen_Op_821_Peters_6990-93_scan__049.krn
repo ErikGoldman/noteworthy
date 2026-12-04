@@ -1,0 +1,260 @@
+**kern	**kern
+*clefF4	*clefG2
+*k[]	*k[]
+*M4/4	*M4/4
+*met(c)	*met(c)
+*Xtuplet	*Xtuplet
+(12C 12EL	(12c 12eL
+12D 12F	12d 12f
+12E 12GJ	12e 12gJ
+12F 12AL	12f 12aL
+12E 12G	12e 12g
+12D 12FJ	12d 12fJ
+12C 12EL	12c 12eL
+12D 12F	12d 12f
+12E 12GJ	12e 12gJ
+12F 12AL	12f 12aL
+12E 12G	12e 12g
+12D 12FJ	12d 12fJ
+=	=
+*tuplet	*tuplet
+12C) 12EL	12c) 12eL
+12r	12r
+12CC' 12C'J	12ee' 12ccc' 12eee'J
+*Xtuplet	*Xtuplet
+12DD' 12D'L	12dd' 12bb' 12ddd'L
+12EE' 12E'	12cc' 12aa' 12ccc'
+12FF' 12F'J	12b' 12gg' 12bb'J
+12GG' 12G'L	12a' 12ff' 12aa'L
+12AA' 12A'	12g' 12ee' 12gg'
+12BB' 12B'J	12f' 12dd' 12ff'J
+8C' 8c'	12e' 12cc' 12ee'L
+.	12g(
+8r	.
+.	12cc)J
+=	=
+(12G 12BL	(12g 12bL
+12A 12c	12a 12cc
+12B 12dJ	12b 12ddJ
+12c 12eL	12cc 12eeL
+12B 12d	12b 12dd
+12A 12cJ	12a 12ccJ
+12G 12BL	12g 12bL
+12A 12c	12a 12cc
+12B 12dJ	12b 12ddJ
+12c 12eL	12cc 12eeL
+12B 12d	12b 12dd
+12A 12cJ	12a 12ccJ
+=	=
+*tuplet	*tuplet
+12G) 12BL	12g) 12bL
+12r	12r
+12GGG' 12GG'J	12ff' 12ddd' 12fff'J
+*Xtuplet	*Xtuplet
+12AAA' 12AA'L	12ee' 12ccc' 12eee'L
+12BBB' 12BB'	12dd' 12bb' 12ddd'
+12CC' 12C'J	12cc' 12aa' 12ccc'J
+12DD' 12D'L	12b' 12gg' 12bb'L
+12EE' 12E'	12a' 12ff' 12aa'
+12FF' 12F'J	12g' 12ee' 12gg'J
+12GG' 12G'L	8f' 8dd' 8ff'
+12A'	.
+.	8r
+12B'J	.
+*clefG2	*
+=	=
+(12c 12eL	(12cc 12eeL
+12d 12f	12dd 12ff
+12e 12gJ	12ee 12ggJ
+12f 12aL	12ff 12aaL
+12e 12g	12ee 12gg
+12f 12aJ	12ff 12aaJ
+12B 12dL	12b 12ddL
+12c 12e	12cc 12ee
+12d 12fJ	12dd 12ffJ
+12e 12gL	12ee 12ggL
+12d 12f	12dd 12ff
+12e 12gJ	12ee 12ggJ
+=	=
+12A 12cL	12a 12ccL
+12B 12d	12b 12dd
+12c 12eJ	12cc 12eeJ
+12d 12fL	12dd 12ffL
+12c 12e	12cc 12ee
+12d 12fJ	12dd 12ffJ
+*clefF4	*
+12G 12BL	12g 12bL
+12A 12c	12a 12cc
+12B 12dJ	12b 12ddJ
+12c 12eL	12cc 12eeL
+12B 12d	12b 12dd
+12c) 12eJ	12cc) 12eeJ
+=	=
+12F' 12f'L	12a(L
+12r	12dd)'
+12F' 12f'J	12g' 12b' 12gg'J
+12E' 12e'L	12a' 12cc' 12aa'L
+12D' 12d'	12b' 12dd' 12bb'
+12C' 12c'J	12cc' 12ee' 12ccc'J
+12BB' 12B'L	12dd' 12ff' 12ddd'L
+12AA' 12A'	12ee' 12gg' 12eee'
+12GG' 12G'J	12ff' 12aa' 12fff'J
+*	*8va
+12FF' 12F'L	12gg' 12bb' 12ggg'L
+12EE' 12E'	12aa' 12ccc' 12aaa'
+12DD' 12D'J	12bb' 12ddd' 12bbb'J
+=	=
+12CC' 12C'L	12ccc' 12eee' 12cccc'L
+12EE'	12ggg'
+12GG'J	12eee'J
+12C'L	12ccc'L
+12E'	12gg'
+12G'J	12ee'J
+8c'	8cc'
+*	*X8va
+8r	8r
+4r	4r
+==	==
+*clefF4	*clefG2
+*k[]	*k[]
+*M4/4	*M4/4
+*met(c)	*met(c)
+*^	*^
+16ryy	16CC' 16C'LL	16r	2ryy
+16D#	16r	16d#'	.
+16E	16r	16e'	.
+16ryy	16DD#' 16D#X'JJ	16r	.
+16ryy	16EE' 16E'LL	16r	.
+16F#	16r	16f#'	.
+16G	16r	16g'	.
+16ryy	16FF#' 16F#'JJ	16r	.
+2ryy	16GG' 16G'LL	16r	4ryy
+.	16r	16B' 16b'LL	.
+.	16r	16c' 16cc'JJ	.
+.	16BB' 16B'JJ	16r	.
+.	16C' 16c'	16r	8.ryy
+.	16r	16d#X' 16dd#'LL	.
+.	16r	16e' 16ee'JJ	.
+.	16D#X'	16r	16d#X'
+=	=	=	=
+*v	*v	*	*
+16E'	16r	16e'
+16r	16f#' 16ff#'LL	16ryy
+16r	16g' 16gg'JJ	16ryy
+16F#'	16r	16f#'
+16G'	16r	16g'
+16ryy	16b' 16bb'LL	16r
+16ryy	16cc' 16ccc'JJ	16r
+16B'	16r	16b'
+16c'	16r	16cc'
+16ryy	16dd#' 16ddd#'LL	16r
+16ryy	16ee' 16eee'JJ	16r
+16ryy	16r	16d#' 16dd#'
+4ryy	16r	16e' 16ee'LL
+.	16ff#X' 16fff#'LL	16r
+.	16gg' 16ggg'JJ	16r
+.	16r	16e' 16ee'JJ
+=	=	=
+4ryy	16r	16fn' 16ffn'LL
+.	16gg#' 16ggg#'LL	16r
+.	16aa' 16aaa'JJ	16r
+.	16r	16c#' 16cc#'JJ
+8.ryy	16r	16d' 16dd'
+.	16ee' 16eee'LL	16r
+.	16ff' 16fff'JJ	16r
+16A#'	16r	16a#'
+16B'	16r	16b'
+16ryy	16cc#X' 16ccc#'LL	16r
+16ryy	16dd' 16ddd'JJ	16r
+16F#'	16r	16f#'
+16G'	16r	16g'
+16r	16a#X' 16aa#'LL	16ryy
+16r	16b' 16bb'JJ	16ryy
+16E'	16r	16e'
+=	=	=
+16Fn'	16r	16fn'
+16r	16g# 16gg#LL	16ryy
+16r	16a 16aaJJ	8ryy
+16C# 16c#	16r	.
+16D 16dLL	16r	4ryy
+16r	16e 16eeLL	.
+16r	16f 16ffJJ	.
+16AA# 16A#JJ	16r	.
+16BB 16BLL	16r	2ryy
+16r	16c# 16cc#LL	.
+16r	16d 16ddJJ	.
+16FF# 16F#JJ	16r	.
+16GG 16GLL	16r	.
+16r	16A# 16a#LL	.
+16r	16B 16bJJ	.
+16FFn 16FnJJ	16r	.
+=	=	=
+*	*v	*v
+8EE' 8E'	16r
+.	16cn 16ccnLL
+(4GG 4G	16d 16dd
+.	16e 16eeJJ
+.	16fn 16ffnLL
+.	16g 16gg
+8FF)' 8F'	16a 16aa
+.	16b 16bbJJ
+*	*8va
+8EE' 8E'L	16cc 16cccLL
+.	16dd 16ddd
+8GG' 8G'J	16ee 16eee
+.	16ff 16fffJJ
+8EE' 8E'L	16gg 16gggLL
+.	16aa 16aaa
+8CC' 8C'J	16bb 16bbb
+.	16ccc 16ccccJJ
+=	=
+16r	8ddd' 8bbb' 8dddd'
+16FFF 16FFLL	.
+16GGG 16GG	4ccc^ 4aaa^ 4cccc^
+16AAA 16AAJJ	.
+16BBB 16BBLL	.
+16CC 16C	.
+16DD 16D	4bb^ 4ggg^ 4bbb^
+16EE 16EJJ	.
+16FF 16FLL	.
+16GG 16G	.
+16AA 16A	8aa' 8fff' 8aaa'L
+16BB 16BJJ	.
+16C 16cLL	8gg' 8eee' 8ggg'
+16D 16d	.
+16E 16e	8ff' 8ddd' 8fff'J
+16F 16fJJ	.
+=	=
+8G 8g	16ee 16ccc 16eeeLL
+.	16gg 16eee 16ggg
+*clefG2	*
+16d# 16f# 16dd#LL	16ff# 16ddd# 16fff#
+16e 16g 16eeJJ	16gg 16eee 16gggJJ
+16fn 16a 16ffnLL	16aa 16fffn 16aaaLL
+16e 16g 16ee	16gg 16eee 16ggg
+16dn 16f 16ddn	16ffn 16dddn 16fff
+16c 16e 16ccJJ	16ee 16ccc 16eeeJJ
+*	*X8va
+16B 16d 16bLL	16dd 16bb 16dddLL
+16A 16c 16a	16cc 16aa 16ccc
+16G 16B 16g	16b 16gg 16bb
+16F 16A 16fJJ	16a 16ff 16aaJJ
+*clefF4	*
+16E 16G 16eLL	16g 16ee 16ggLL
+16D 16F 16d	16f 16dd 16ff
+16C 16E 16c	16e 16cc 16ee
+16BB 16D 16BJJ	16d 16b 16ddJJ
+=	=
+16C 16cLL	16e 16ccLL
+16C 16c	16e 16cc
+16BB 16B	16d 16f 16dd
+16AA 16AJJ	16e 16g 16eeJJ
+16GG 16GLL	16f 16a 16ffLL
+16FF 16F	16g 16b 16gg
+16EE 16E	16a 16cc 16aa
+16DD 16DJJ	16b 16dd 16bbJJ
+8CC 8C	8cc 8ee 8ccc
+8r	8r
+4r	4r
+==	==
+*-	*-

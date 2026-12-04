@@ -8273,3 +8273,253 @@ as a full run from scratch, and keep the 3.1/3.2 review's give-back after it. No
 
 GPU: about 95 minutes, local, under the shared lock (three 17-minute fine-tunes, two best.pt census passes from the
 pilot script, and the reader re-read). Census passes for comparison ran on the CPU. No Vast.
+
+## 2026-12-02 evening: learned crop give-back adopted (crop Solution Reviews 3.1 and 3.2, Retrospective)
+
+Retrospective: https://claude.ai/artifact/LJLFSw6qgJgEqTAqZtBWhd (approved by the user 2026-12-02).
+
+**Summary:** give-back at τ = 0.005 (`learned_crop.GIVE_BACK_TAU`) is now on by default after E's row search
+(`seq_pages --crop learned`; `--no-give-back` on `seq_pages.py` and `dev_crop_rows.py` restores E's rows). Each row
+moves inward only as far as it must to leave out marks the network scores p < τ, marks hanging from the neighbour's
+staff with p < 0.5, and marks at the page's side edge; it never passes another mark, and marks wider than 40 il are
+judged by p. Rows match the pilot (`crop_row_search/v4/ink_0.005.json`, and `v1/E.json` without give-back) on all 768
+census systems, on the GPU and in a CPU replay from the cached probabilities.
+
+- **Census** (`crop_edges.py --paired`, 1,000 page draws): wrong edges 408 → 356 (Polish 63 → 61, Spec 5 345 → 295);
+  3.1 147 → 111, 3.2 83 → 67; 52 cleaned, 0 worse on any count. Clean Polish 86.8 → 87.2 (+0.4 [0.0, +1.0]), Spec 5
+  67.4 → 72.1 (+4.7 [+2.5, +7.6]); own kept 0.0 [0.0, 0.0] on both; takes foreign −0.4 [−1.0, 0.0] / −4.7 [−7.6, −2.5];
+  foreign il²/edge −0.03 [−0.06, −0.00] / −0.19 [−0.30, −0.09].
+- **OMR-NED** (96 changed systems on 50 pages re-read under both, dpo_control, beam 4; headline scorer, 5,000 draws):
+  Polish −0.007 [−0.017, +0.000] (5 better, 1 worse), Spec 5 −0.030 [−0.095, +0.027] (12 / 13), pooled −0.022
+  [−0.064, +0.015]. Flat, as in the pilot.
+- **BSG 7_1NOR p008 (+1.13 again):** caused by the change. Each changed system read alone 3× reproduces its own
+  reading from each crop; systems 1, 3, 4 always read differently between the two. The crops are right (8 of 10 edges
+  cleaned, on the tight row, no own ink cut); system 3's tighter crop loses a 6-in-4 grouping, a grace and a staccato
+  and repeats a bar. Reader sensitivity to a correct crop's edge, not a crop error.
+- Verdict: Keep, with follow-up (re-tune τ with the two-fold check after the ownership retrain; ceiling 155 of 230).
+
+**Log** (`runs/analysis_2026-12-02/give_back_adopt/`): code in `eval/learned_crop.py` (`Gap.wide_marks`,
+`Gap.page_side_marks`, `Gap.hangs_from_neighbour`, `mark_probabilities`, `owned`, `judged_for_give_back`,
+`row_given_back`, `LearnedRows(give_back=True)`), `eval/seq_pages.py` (`add_give_back_argument`), `eval/dev_crop_rows.py`;
+11 new tests in `eval/test_learned_crop.py` (25 pass). `rows.sh` (rows both ways), `replay_check.py`,
+`census_paired.txt`, `counts.py`/`counts.txt`, `guardrail.sh`/`guardrail.log`, `p008_crops.py`, `p008/` (crops, page
+figure, `stability.json`). Crop gold untouched; the 8 possible gold issues still wait for the user. Nothing committed.
+GPU: about 28 minutes local under the shared lock (rows 1 min, re-reads 24 min, p008 stability 3 min). No Vast.
+
+## 2026-12-02/03: learned crop ownership retrain (3.3–3.6), adopted
+
+Retrospective: https://claude.ai/artifact/34eg9viySqr8bQtkH1R4Lq (Solution Reviews 3.3–3.6 approved 2026-12-02).
+One retrain of E from scratch with the four reviews' augmentations: gap squeeze 0.5, fingering class moves (weight 8)
+and Ped. class moves (weight 1) at chance 0.8, page furniture 0.5. Baseline: E with give-back (τ 0.005).
+
+- **Merge:** `train/class_pull.py` folded into `train/class_moves.py` (`ClassMove`, fed the pedal masks); the squeeze is
+  a page-augment hook (`GapSqueeze`); `train_crop.py --move-class MASKS WEIGHT` (repeatable), `--move-chance`,
+  `--move-corner`, `--seed`. Defaults sample exactly as before (checked on 300 samples per setting). 37 train tests and
+  25 learned_crop tests pass. `class_pull.py`/`test_class_pull.py` marked superseded; deleting them was refused here.
+- **Corner pilot** (fingering 0.3–1 il from the neighbour and 6–9 il from its own staff, 16 GPU min, against the
+  matched class arm): held-out dev-corner reproduction still 7/7 given away; census flat (Polish own kept +0.6
+  [0.0, +1.4]). No setting change; retrain with `--move-corner 0`.
+- **Runs** (local RTX 5080, 6.4 steps/s, 20k steps, batch 16, seed 0, 52 min each): `runs/crop_model_own/` (best step
+  18,000) and the matched recipe rerun of E `runs/crop_model_recipe/` (best step 8,000). `runs/crop_model/` untouched.
+- **Census** (`crop_edges.py --paired`, page bootstrap), own + give-back vs E + give-back: wrong edges 356 → 299 (−57
+  [−83, −33]; Polish 61 → 49, Spec 5 295 → 250). Per cause: 3.1 111 → 106 (−5 [−11, +2]); 3.2 67 → 56 (−11 [−22, −2]);
+  3.3 57 → 36 (−21 [−32, −12]); 3.4 53 → 36 (−17 [−26, −10]); 3.5 38 → 29 (−9 [−15, −4]); 3.6 29 → 18 (−11 [−19, −4]);
+  newly wrong 0 → 17. Own kept Polish −0.4 [−1.1, 0.0], Spec 5 +0.8 [−0.1, +1.7]; clean +2.5 [+0.8, +4.5] / +4.3
+  [+2.3, +6.7]; takes foreign −2.9 [−4.7, −1.3] / −3.5 [−5.8, −1.5]; foreign il²/edge −0.04 [−0.16, +0.12] / −0.46
+  [−0.76, −0.20]. Cut edges 39 → 33. All four causes inside the reviews' expected ranges.
+- **Recipe rerun** (no augmentations, same seed): wrong 356 → 362 (+6 [−11, +24]); own kept −1.5 [−2.8, −0.4] / −2.0
+  [−3.0, −1.1]. The gain is the augmentations', not the draw.
+- **τ:** two-fold check finds no free τ on the new network (half 0 picks 0.002, half 1 none); 0.005 cuts own ink on 2
+  edges (Czerny p071 s5, Op. 46 p011 s2), 0.002 on 1 (308 wrong). Default stays 0.005; comment in `learned_crop.py`.
+- **OMR-NED** (181 of 795 dev systems change; 172 re-read under both, dpo_control, beam 4, headline scorer): Polish
+  +0.043 [−0.051, +0.164], Spec 5 +0.016 [−0.055, +0.087], pooled +0.026 [−0.032, +0.086]. Flat. GPU rows match the CPU
+  replay on 766 of 768 census systems (300 wrong instead of 299).
+- **Newly worse, by eye:** Polish 026 s0's own "Moderato." cut (3.4 guardrail regression); Polish 060 page number and
+  31761040752289 p122 s1/s2 Ped. rows are likely gold issues; 8 first-system top edges newly take foreign ink (untraced).
+- **Adopted:** `CROP_MODEL` → `runs/crop_model_own/best.pt` (`scripts/common.sh`, `eval/seq_pages.py`); E reachable
+  as `CROP_MODEL_E` / `--crop-model runs/crop_model/best.pt`. `scripts/train_crop.sh` now renders the fing and pedal
+  masks and trains this recipe. Verdict: Keep, with follow-up.
+
+**Log** (`runs/analysis_2026-12-02/crop_ownership_retrain/`): `run_corner.sh`, `run_retrain.sh`, `run_guardrail.sh`/
+`guardrail.log`, `tau_rows.py`, `tau_twofold.py`/`tau_own.txt`, `per_cause.py`, `repro_*`, `scored/`, `look/`,
+`newly_wrong_own.txt`. Crop gold untouched; edge-line rule and the gold issues wait for the user. Nothing committed.
+GPU: about 165 minutes local under the shared lock (pilot 16, two retrains 104, dev rows 1, re-reads 43). No Vast.
+
+## 2026-12-03: rest gold changes 3.1 and 3.4 (gold, not a model change); ready to land
+
+Gold fixes ruled 2026-12-03 from the 866-rest Problem Review; details in MULTI_VOICE.md (2026-12-03 05:30). Measured on
+dpo_control's stored dev readings (beam 4, crop E), headline scorer, paired page bootstrap 95% CIs.
+- **3.4:** 13 listed 069 hide_rest overrides undone; new `show_rest` override op, 7 entries (057, 047, 062). Polish
+  units −90 [−242, −4] (expected about −85), OMR-NED −0.057 [−0.137, −0.004].
+- **3.1:** new `whole_bar_rest` print-fix kind; 20 Polish + 70 Spec 5 entries, each checked by eye; 45 bars gold hides
+  left out. Pooled −37 units against an expected −124: readings that write a measure rest with a duration and no type
+  are typed by length (dotted half), adding +100 that the ablation's two-sided fix hid. The user's call.
+- **Both:** pooled OMR-NED 3.435 → 3.401 (−0.034 [−0.081, +0.006]); Polish −0.054 [−0.137, +0.013]; Spec 5 −0.023
+  [−0.080, +0.026]. l_system_100k (stored pre-learned-crop reads): pooled 4.401 → 4.368 (−0.033 [−0.081, +0.007]).
+- **Not landed:** the agent_status.txt gate held (V-accent measuring). Ready in the scratchpad with land.py (dry-run
+  checked). Scorer default dirs unchanged. Verdict: ready to land; 3.1 waits on the user's call above.
+
+## 2026-12-03: Problem Review, tuplets on today's reader (diagnosis only)
+
+Doc: https://claude.ai/artifact/V9Kbeh6FZX4rjh778wmeVp (supersedes the 2026-11-24 hidden-tuplet review for today's
+reader). Reader: dpo_control beam 4 on stored crop-E readings (runs/crop_model/best.pt rows); headline scorer; gold
+snapshot taken 2026-12-03 before rest gold changes 3.1/3.4 (Polish glyph_survey/gold_P_print, Spec 5
+runs/spec5/val_2026-11-22/gold, print fixes as of 2026-12-02 12:28).
+- **Size:** tuplet marks 2,025 units (Polish 219, Spec 5 1,806); hidden 1,728, shown 297. Knock-on estimate in the
+  same bars about 4,000 (co-located, not proven caused).
+- **Not the reader, about 450:** gold writes 6:4 where Heller Op. 45 p019-020 and Op. 46 p016-017 print "3 3" or
+  break the second beam 3+3 (about 253; gold fix proposed, user's call); hidden 6:4 against two hidden 3:2 of the same
+  notes (unbroken beam, Op. 38) and cross-staff bookkeeping are charged though the print is identical (about 180);
+  brackets gold cannot record (about 19).
+- **dpo_control against l_system_100k, both on crop-E rows (l_system read today, 87 GPU min):** tuplet marks 4,061 →
+  2,025. Hidden left out −1,612, hidden drawn as shown −750, invented +350 (156 → 506). 18 pages worse, 55 better;
+  the worse pages are invented tuplets (Op. 19b p006/p011/p013 180, Czerny p046 +72, p039 +48). Whole-page cost
+  l_system 17,213, dpo_control 15,251. The tuning set is 100% hidden-group crops: the likely mechanism.
+- **Real-crop white-outs (teacher-forced p):** Czerny p067 bar 5, fingering on the beam side: p(hidden) 0.15-0.16 →
+  0.86-0.87 with the digits whited out; the beam-4 reread then matches gold. Polish 065 bar 1, printed 3 near a slur:
+  p(hidden) 0.83 as printed, 0.92 with the 3 removed, 0.62 with the slur removed (the 3 barely registers).
+- **Synthetic (8 conditions with controls, 24 seeds, clean and degraded, dpo_control):** no failure reproduced (0
+  left out, 0 invented, 0 flips in 1,152 bars), including inner-voice and rest-led hidden triplets, fingering above
+  triplets, and 3/8 with the time signature hidden. So no augmentation is proposed yet.
+- **By texture:** hidden one-note groups (the rest of the group rests or on the other staff) are left out 44% (Spec 5)
+  and 60% (Polish), against 2-4% for groups of 3+ notes.
+- **Children recommended:** hidden left plain in rare textures (708 marks); invented from hidden-only tuning (506);
+  numbers and fingerings confused (147). Verdict: diagnosis, no change made.
+
+**Log** (scratchpad `tuplet_pr/`): groups.py, pairs.py, classify.py (cls_*), score_reads.sh (reproduces the stored
+dump exactly), read_pages.py (reads_lsys_b4), label_counts.py, synth.py + score_synth.py, probe.py + spec.json
+(probe.jsonl), eye/. GPU 109 min under the shared lock (l_system read 87, probe and synthetic 22). No Vast. Nothing
+committed; no repo file changed except this entry.
+
+## 2026-12-03 13:30: rest gold changes 3.1 and 3.4 landed, with the measure-rest scorer fix
+
+Approved by the user about 12:50 ET. Details in MULTI_VOICE.md (2026-12-03 13:30) and the Retrospective
+(https://claude.ai/artifact/USwqZDnECDHYTWwP431UTm).
+- **What changed:** Polish overrides (3.4: 13 069 hide_rests out, 7 show_rest in), whole_bar_rest print fixes
+  (3.1: 20 Polish, 70 Spec 5), and a scorer fix: a reading's measure rest filling its bar is compared as whole
+  (eval/omr_ned.py, default). Polish Print gold: runs/analysis_2026-12-03/rest_gold/gold_polish_print.
+- **dpo_control (crop-E stored reads), old → new:** pooled OMR-NED 3.435 → 3.371 (−0.064 [−0.107, −0.029]); Polish
+  −0.077 [−0.161, −0.019]; Spec 5 −0.057 [−0.110, −0.017]; units −227 [−415, −93] (3.4 −90, 3.1 −137, as expected).
+  l_system_100k pooled −0.064 [−0.107, −0.029].
+- **From now on:** dev scores before and after this change are not comparable; score both sides on one gold.
+  Verdict: Keep.
+
+## 2026-12-03 15:00: hidden tuplet spellings scored as equal (scorer), Heller "3 3" bars in gold; landed
+
+Approved by the user about 14:00 ET ("great, do it") and 14:05 ("yes for 2: showing 3 3 instead of 6"). Problem Review
+https://claude.ai/artifact/V9Kbeh6FZX4rjh778wmeVp section 4; Retrospective https://claude.ai/artifact/1wD61RUiEfdaQz7UDTbNbt.
+- **The charge:** musicdiff compares each note's tuplet types; against gold's hidden 6:4 the reader's two hidden 3:2
+  differ on notes 3 and 4 (edittuplet, 2 units a group). Shown on Heller Op. 45 p019 (60 of its 77 tuplet units)
+  and Op. 38 p006 bar 23 (6).
+- **Scorer (eval/hidden_tuplets.py, default in eval/omr_ned.py, md5 e548d5a1b1a4e197e2700a30fcd0db6f, landed 15:00:32
+  ET):** the reading's groups take gold's spelling only where runs of groups start and end on the same notes of one
+  staff and voice, every note has the same onset, length and pitches, nothing is drawn on either side (no number, no
+  bracket); beams compared as before. Groups taken: stderr and "hidden_tuplet_spellings_equal" in the scores JSON.
+  --tuplet-spellings-as-written is the old scorer (diagnostic). 8 new tests; the 3 positive ones fail with the rule off.
+- **Gold:** Spec 5 Heller Op. 45 p019 bar 1 and Op. 46 p016 bars 1-2 (the only bars printing 3s, by eye) now two shown
+  3:2 per group (kern `!LO:TUP:r=8` before each half; notes, lengths, beams unchanged). Unnumbered bars keep hidden 6:4.
+- **dpo_control (crop-E stored reads), same gold, old → new scorer:** Spec 5 3.757 → 3.683 (−0.074 [−0.149, −0.017]),
+  units −260 [−512, −66]; pooled 3.371 → 3.323 (−0.048 [−0.096, −0.011]); Polish unchanged (no group taken). Gold edit
+  on top: −24 units, Spec 5 −0.008 [−0.020, 0.000]; both: pooled 3.371 → 3.318 (−0.053 [−0.106, −0.012]).
+  l_system_100k (crop-E reads): rule −224 [−430, −66], pooled −0.042 [−0.084, −0.011]; gold −24. Groups taken
+  (dpo_control): Heller p019 30, p020 35, Op. 46 p016 13, p017 22, Op. 38 p006 23, p005 5, p008 1, Czerny p041 1,
+  p067 1 (131). No page worse; on every touched page only tuplet marks moved. Heller −200 of the review's 225: the rest
+  are misread notes or unprinted 3s, rightly charged. Gold edit −24 of 28: p019 bar 2's 3s are the reader's.
+- **From now on:** Spec 5 and pooled scores before 15:00 are not comparable. Verdict: Keep. Code A−.
+
+**Log** (scratchpad `tuplet_rule/`): eval/ (dev copies), probe.py, rescore.sh, run_ab.sh, run_new.sh, verify.py,
+units_gold.py, bootstrap.py, land.py, out/, gold_fix/ (eye/ crops, split_shown.py, verify.py). Backups in
+backups_2026-12-03/tuplet_rule, tuplet_rule_land, tuplet_gold. CPU only; no GPU, no Vast. Nothing committed.
+
+## 2026-12-03 17:00: 138300 beam print fixes and kern *met(C) read by the scorer; landed
+
+Approved by the user about 16:35 ET ("approve"; "fix the scorer"), from the Edition glyphs Problem Review
+https://claude.ai/artifact/3fWkrnNjZapTj7ioFzMCWF. Retrospective https://claude.ai/artifact/LFkNc36kC9PfnaW6XTttgM.
+- **Where the met charge came from:** converter21. Its humdrumMensurationSymbolToM21TimeSignatureSymbol maps only
+  modern `c`/`c|`; the capital (mensural) `C`/`C|` are left out, so `*M4/4 *met(C)` parses as 4/4 with no symbol, and
+  musicdiff's timesig_to_infodict compares symbol=common (reading) against 4/4 numbers (gold): extrainfoedit, 3 units
+  a staff. Shown on Heller Op. 45 p039 (6 units) and Op. 47 p036 (18). The other 24 of the review's 48 units are 4
+  pages (BSG 7_1NOR p009, Op. 38 p008, Heller Op. 47 p020, Trente Op. 46 p010) whose gold has `*M4/4` and no `*met`:
+  still charged under the ruling (only a gold edit could change them).
+- **Scorer (eval/omr_ned.py, always on wherever it parses kern):** whole kern tokens `*met(C)`/`*met(C|)` respelled
+  `*met(c)`/`*met(c|)` before parsing. C against them is equal; the numbers 4/4 against them are charged; gold with no
+  `*met` unchanged. Counted per page on stderr and in the scores JSON ("mensural_meter_signs_read_modern"). 5 new tests
+  (test_omr_ned 41 -> 46; scorer suites 103 -> 108, all pass); the 3 `*met(C)` ones fail with the respelling off.
+  Code A-.
+- **Gold (eval/spec5_print_fixes.jsonl, +17 beams entries, 56 notes):** 138300 p008 bars 14, 22 and p009 bars 5, 6,
+  10, 13 (upper), 14 (from 1), each checked by eye: the upper staff's beam on stems running on to the lower staff's
+  chords, and triplet 32nds under three beams; gold kern had no L/J. Skipped: p009 13 lower F#3 (stem unclear), p009 16
+  and 18 lower (gold right, reading wrong). Builder: scratchpad met_beams/beam_fixes_138300.py.
+- **Rescore** (pinned copies of score.sh's gold, taken 16:35, before voicing batch 2, which had not landed by 17:00;
+  paired page bootstrap, 5000 resamples). dpo_control: beams Spec 5 3.630 -> 3.602 (-0.028 [-0.073, +0.000]), units
+  -75 (p008 -23, p009 -52), pooled 3.278 -> 3.260 (-0.018 [-0.047, +0.000]); met Spec 5 -> 3.594 (-0.007 [-0.021,
+  +0.000]), units -24, pooled -0.005 [-0.013, +0.000]; both pooled 3.278 -> 3.255 (-0.023 [-0.053, -0.001]).
+  l_system_100k: beams -0.028 [-0.075, +0.000] (-76 units), met -0.007 [-0.021, +0.000] (-24), both pooled 3.670 ->
+  3.647 (-0.023 [-0.054, -0.001]). Polish identical; only the 4 touched pages move; none worse.
+- **md5:** omr_ned.py 78c9baa7cae324fa3dd720186422928f -> e06ecc76a013eebb78743768b8035cf1; spec5_print_fixes.jsonl
+  9956c553... -> da5805df6dd81c00dd3958ad2ead2f8d. Landed 17:00:09 ET. Spec 5 and pooled scores before 17:00 are not
+  comparable. Verdict: Keep.
+
+**Log** (scratchpad `met_beams/`): ts_diag.py, barinfo.py, crop.py (+ page crops), beam_fixes_138300.py(.jsonl),
+score_pinned.sh, run_variant.sh, units.py, gold_snapshot/, engine_old/, engine_new/, score/{dpo,lsys}_{A,B,C}/,
+bootstrap.txt, units_touched.txt. Backups in backups_2026-12-03/met_beams. CPU only; no GPU, no Vast. Nothing committed.
+
+## Crop-edge gold: the user's 10 rulings applied (2026-12-04, US Eastern)
+
+**Summary.** The user accepted all 10 proposals of "Crop-edge gold candidates"
+(https://claude.ai/artifact/MwLxub6NNyCgiSYF9Z2Gi2) in chat on 2026-12-04 ("I accept all of them"): page numbers on
+Polish 069, 110 and 060 are furniture; Mendelssohn Op. 85 p001's Ped. is system 4's; Heller Op. 47 p038's accents,
+Czerny Op. 821 p017's "Vivace", Heller Op. 47 p020's "Adagio" and Czerny p067's fingerings are the lower system's;
+31761040752289 p122's slurs and Ped. signs are the upper system's. In every case gold had left one or a few pieces of
+the sign (cv2 components split at seq_pages.INK) with the wrong owner; the rest of the sign was already right. Each
+mark was checked by eye in `crop_edge_labels.py zoom` before it changed. Nothing skipped.
+
+**Edit.** The corrections are in `eval/crop_edge_labels.jsonl`, the source of the gold, as the census wrote them: the
+mark ids added to the gap's owner list, one reason per mark ending "(user ruling 2026-12-04)", the reviewer field
+unchanged. 11 gaps, 18 marks: P/069/1/0 furniture 2; P/110/1/0 furniture 3; P/060/1/0 furniture 2; Op. 85 p001 gap 5
+upper 54 (the Ped.'s period); EP__038 gap 1 lower 25, gap 2 lower 28; scan__017 gap 3 lower 7 (a serif of the V);
+EP__020 gap 4 lower 24 (the i's dot); scan__067 gap 1 lower 19, 21, 22; p122 gap 1 upper 37, 40, 43, gap 2 upper 39,
+40, 41 (Ped. pieces; the slurs were already upper). `crop_edge_labels.py export` then rebuilt
+`eval/crop_edges_gold.jsonl` (the old labels re-export the old gold byte for byte, checked first). 19 of 1,536 edges
+change: the 11 named and the other side of each two-system gap, as the per-gap labels require; no other edge differs.
+Overlapping edges: Polish 45 -> 42, Spec 5 342 -> 328. `test_crop_edges` passes (5).
+
+**Rescore** (`crop_edges.py --paired`, stored rows, CPU; old gold -> new; page bootstrap):
+
+| set | crop | own kept % | takes foreign % | clean % |
+|---|---|---|---|---|
+| Polish | default (own + give-back) | 98.1 -> 98.7 | 8.6 -> 8.6 | 89.5 -> 90.2 |
+| Polish | E + give-back | 98.5 -> 99.0 | 11.3 -> 11.5 | 87.2 -> 87.4 |
+| Polish | E (no give-back) | 98.5 -> 99.0 | 11.7 -> 11.9 | 86.8 -> 87.0 |
+| Spec 5 | default (own + give-back) | 97.7 -> 98.4 | 21.4 -> 21.1 | 76.4 -> 77.3 |
+| Spec 5 | E + give-back | 97.0 -> 97.4 | 24.9 -> 24.6 | 72.1 -> 72.9 |
+| Spec 5 | E (no give-back) | 97.0 -> 97.4 | 29.6 -> 29.3 | 67.4 -> 68.1 |
+
+E + give-back minus the default, new gold: Polish own kept +0.2 [0.0, +0.6], clean -2.7 [-4.6, -0.9]; Spec 5 own
+kept -0.9 [-1.8, -0.2] (old gold -0.8 [-1.7, +0.1]), clean -4.4 [-6.9, -2.4]. On the 19 edges the default crop goes
+from 11 cut / 3 foreign / 5 clean to 1 cut / 18 clean. E's edges on P060 system 0 top and p122 systems 1 and 2 top
+now take foreign ink (the page number, the upper system's Ped.); on the old gold they were clean. Czerny p017 system 2
+bottom still cuts 44 px under every crop: a fingering 5 (mark 9, x 1582) that gold gives system 2; not ruled, not
+changed, a possible further candidate.
+
+**Log** (scratchpad `crop_gold_fix/`): marks_in_boxes.py (sheet boxes -> marks and owners), zoom/ (by-eye checks),
+apply_rulings.py (writes the corrected labels), export_with.py, crop_edges_gold_new.jsonl, gold_old_reexport.jsonl,
+rows/ (copies of `runs/analysis_2026-12-02/crop_ownership_retrain/rows_own_dev.json`,
+`give_back_adopt/rows_give_back.json`, `analysis_2026-12-01/crop_adopt/rows_learned.json`), score_old.txt,
+score_new.txt, changed_edges.txt. Backups of both jsonl files and EXPERIMENTS.md in backups_2026-12-04/crop_gold.
+Logged in "Gold confirmed by you"; tracker row moved to Closed. CPU only; no GPU, no Vast. Nothing committed.
+
+**Spec 5 dev gold into git** (2026-12-04, found by the coordinator). Spec 5's hand-made kern gold was not tracked:
+it lived only in `runs/spec5/gold` and `gold_retx` (runs/ is gitignored). `runs/spec5/val_2026-11-22/read.sh` linked
+the 90 dev pages into `val_2026-11-22/gold`: 50 from `gold` (less the two Op. 30 drafts) and 40 from `gold_retx`
+(per `retx_queue.txt`). So a fresh clone could not score Spec 5. The 90 linked files are now copied byte for byte
+(dereferenced, names kept) into the tracked `eval/spec5_dev_gold/` (460 KB), checked with `cmp`. No other file in
+`runs/spec5/gold*` was opened or copied. No build step is needed: omr_ned.py takes the folder as a gold dir, and
+`crop_adopt/score.sh`, which links gold per page, now defaults Spec 5 to it (switched 02:20 ET when no scorer was
+running; old score.sh in backups_2026-12-04/spec5_gold). **Check:** dpo_control's stored crop-E readings
+(`crop_adopt/reads/learned/V`), scored as score.sh does against the old dir and the new one: the output JSONs are
+byte-identical (md5 47a9195f…, OMR-NED 3.59 over 90 pages). The logs differ only in the order of one line, from
+parallel jobs. **From now on Spec 5 gold edits go to `eval/spec5_dev_gold/`** (noted in docs/EVALUATION_PROTOCOL.md);
+the `runs/spec5` originals stay in place but are no longer read by score.sh. Scripts that write through the old
+symlinks (scratchpad `voicing_gold/land2.sh`, not yet run) must write to the tracked copy instead, or be followed by
+a copy of the pages they wrote. Log: scratchpad `spec5_gold_check/` (check.sh, old/new .json and .log). CPU only. Nothing committed.

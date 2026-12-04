@@ -1,4 +1,4 @@
-"""Gap squeeze, a training augmentation for the learned crop (train_crop.py --squeeze): the blank rows on one side
+"""Gap squeeze, a training augmentation for the learned crop (train_crop.py --squeeze, through the GapSqueeze hook): the blank rows on one side
 of a random row in the gap between two systems are mostly deleted, so the marks on the other side end up close to
 the far system's staff while keeping their owner. Verovio keeps every mark near its own staff and about 4 interlines
 or more from the next system, so without this the network learns to give a mark to the nearer staff (Problem Review
@@ -12,6 +12,8 @@ Only rows with no ink at all are deleted, each run of them keeps at least one ro
 mark is cut or merged with another and every pixel keeps its owner: the labels stay exact.
 """
 from __future__ import annotations
+
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -108,3 +110,14 @@ def squeezed(rng: np.random.Generator, page: np.ndarray, owner: np.ndarray, band
     if not delete and not any(inserts.values()):
         return page, owner, bands
     return reshaped(page, owner, bands, delete, inserts)
+
+
+@dataclass(frozen=True)
+class GapSqueeze:
+    """train_crop.py's page-augment hook: system k's gaps squeezed with probability `chance` each, with up to
+    `stretch` paper rows in the other part."""
+    chance: float
+    stretch: int = 0
+
+    def __call__(self, rng, path, page, owner, bands, k):
+        return squeezed(rng, page, owner, bands, k, self.chance, self.stretch)

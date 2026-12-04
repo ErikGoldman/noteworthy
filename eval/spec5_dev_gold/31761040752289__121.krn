@@ -1,0 +1,347 @@
+**kern	**kern
+*clefF4	*clefG2
+*k[]	*k[]
+*	*^
+4r	2.a)	4r
+16F(LL	.	16d(LL
+16A)JJ	.	16f)JJ
+8r	.	8r
+16F(LL	.	16d(LL
+16A)JJ	.	16f)JJ
+8r	.	8r
+=	=	=
+*	*v	*v
+2BBB( 2BB	4r
+.	16G( 16fLL
+.	16d) 16gJJ
+.	8r
+4DD 4D	16B( 16gLL
+.	16f) 16bJJ
+.	8r
+=	=
+2GG 2G	4r
+.	16e( 16bLL
+.	16g) 16eeJJ
+.	8r
+4FF 4F	16d( 16bLL
+.	16g) 16ddJJ
+.	8r
+=	=
+2EE 2E	4r
+.	16c( 16gLL
+.	16f) 16ccJJ
+.	8r
+4DD 4D	16B( 16gLL
+.	16f) 16bJJ
+.	8r
+=	=
+*	*^
+2.BBB) 2.BB	2.g	4r
+.	.	16G( 16dLL
+.	.	16f)JJ
+.	.	8r
+.	.	16G( 16dLL
+.	.	16f)JJ
+.	.	8r
+=	=	=
+4CC 4C	2a-^	4r
+16A-(LL	.	16f(LL
+16c)JJ	.	16a-)JJ
+8r	.	8r
+16A-(LL	4ff^[	16f(LL
+16c)JJ	.	16a-)JJ
+8r	.	8r
+=	=	=
+4r	4ff]	4r
+16A-(LL	4.ee	16f(LL
+16c)JJ	.	16a-)JJ
+8r	.	8r
+16A-(LL	.	16f(LL
+16c)JJ	.	16a-)JJ
+8r	8a-	8r
+=	=	=
+4r	2.ee-^(	4r
+16A-(LL	.	16f(LL
+16c)JJ	.	16a-)JJ
+8r	.	8r
+16A-(LL	.	16f(LL
+16c)JJ	.	16a-)JJ
+8r	.	8r
+=	=	=
+4r	2.dd)(	4r
+16A-(LL	.	16f(LL
+16c)JJ	.	16a-)JJ
+8r	.	8r
+16A-(LL	.	16f(LL
+16c)JJ	.	16a-)JJ
+8r	.	8r
+=	=	=
+4BBB- 4BB-	2dd)	4r
+16F(LL	.	16e-(LL
+16B-)JJ	.	16a-)JJ
+8r	.	8r
+16F(LL	4dd^[	16e-(LL
+16B-)JJ	.	16a-)JJ
+8r	.	8r
+=	=	=
+4r	4dd]	4r
+16F(LL	4.cc	16d(LL
+16B-)JJ	.	16a-)JJ
+8r	.	8r
+16F(LL	.	16d(LL
+16B-)JJ	.	16a-)JJ
+8r	8a-	8r
+=	=	=
+4EE-	2.cc^(	4r
+16BB-(LL	.	16d(LL
+16A-)JJ	.	16a-)JJ
+8r	.	8r
+16BB-(LL	.	16d(LL
+16A-)JJ	.	16a-)JJ
+8r	.	8r
+=	=	=
+4r	2.b-)	4r
+16BB-(LL	.	16e-(LL
+16G)JJ	.	16g)JJ
+8r	.	8r
+16BB-(LL	.	16e-(LL
+16G)JJ	.	16g)JJ
+8r	.	8r
+=	=	=
+*	*v	*v
+4EE-	4r
+4B-(	16g-( 16ccLL
+.	16c) 16b-JJ
+.	8r
+4C)	16g-( 16ccLL
+.	16c) 16b-JJ
+.	8r
+=	=
+4FF	4r
+4B-(	16f( 16ccLL
+.	16c) 16b-JJ
+.	8r
+4C)	16f( 16ccLL
+.	16c) 16b-JJ
+.	8r
+=	=
+4GG-^	4r
+4B-(	16e-( 16ccLL
+.	16c) 16b-JJ
+.	8r
+4C)	16e-( 16ccLL
+.	16c) 16b-JJ
+.	8r
+=	=
+4r	8bbb-'^
+.	8r
+16B-(LL	16e-(LL
+16C)JJ	16c)JJ
+8r	8r
+16B-(LL	16e-(LL
+16C)JJ	16c)JJ
+8r	8r
+=	=
+4FF#	4r
+4c#(	16a( 16dd#LL
+.	16d#) 16cc#JJ
+.	8r
+4D#)	16a( 16dd#LL
+.	16d#) 16cc#JJ
+.	8r
+=	=
+4GG#	4r
+4c#(	16g#( 16dd#LL
+.	16d#) 16cc#JJ
+.	8r
+4D#)	16g#( 16dd#LL
+.	16d#) 16cc#JJ
+.	8r
+=	=
+4AA^	4r
+4c#(	16f#( 16dd#LL
+.	16d#) 16cc#JJ
+.	8r
+4D#)	16f#( 16dd#LL
+.	16d#) 16cc#JJ
+.	8r
+=	=
+4r	8ccc#'^
+.	8r
+16c#(LL	16f#(LL
+16D#)JJ	16d#)JJ
+8r	8r
+16c#(LL	16f#(LL
+16D#)JJ	16d#)JJ
+8r	8r
+=	=
+4AA	4r
+4cn(	16f#( 16ddnLL
+.	16dn) 16ccnJJ
+.	8r
+4Dn)	16f#( 16ddLL
+.	16d) 16ccJJ
+.	8r
+=	=
+4r	8ddd'^
+.	8r
+16c(LL	16f#(LL
+16D)JJ	16d)JJ
+8r	8r
+16c(LL	16f#(LL
+16D)JJ	16d)JJ
+8r	8r
+=	=
+4AA-^	4r
+4c(	16f#( 16ee-LL
+.	16e-) 16ccJJ
+.	8r
+4E-)	16f#( 16ee-LL
+.	16e-) 16ccJJ
+.	8r
+=	=
+4r	8eee-'^
+.	8r
+16c(LL	16f#(LL
+16E-)JJ	16e-)JJ
+8r	8r
+16c(LL	16f#(LL
+16E-)JJ	16e-)JJ
+8r	8r
+=	=
+8AAA-^	4r
+8r	.
+8ryy	8c 8f#
+8F# 8e-	8ryy
+8ryy	8c 8g
+8F# 8e-	8ryy
+=	=
+8ryy	8c 8a-
+8F# 8e-	8ryy
+8ryy	8c 8an
+8F# 8e-	8ryy
+4ryy	8c 8b-
+.	8r
+=	=
+8DD	4r
+8r	.
+*clefG2	*
+8ryy	8f# 8bn
+8c 8a	8ryy
+8ryy	8f# 8cc
+8c 8a	8ryy
+=	=
+8ryy	8f# 8cc#
+8c 8a	8ryy
+8ryy	8f# 8dd
+8c 8a	8ryy
+4ryy	8f# 8dd#
+.	8r
+*clefF4	*
+=	=
+4GG	4r
+4D' 4c'	16fn( 16ccnLL
+.	16a) 16eeJJ
+.	8r
+4c' 4d'	16f( 16ccLL
+.	16a) 16ddJJ
+.	8r
+=	=
+4GG	4r
+4D' 4c'	16f( 16ccLL
+.	16a) 16eeJJ
+.	8r
+4c' 4d'	16f( 16ccLL
+.	16a) 16ddJJ
+.	8r
+=	=
+4GG	4r
+4D' 4c'	16f( 16ccLL
+.	16a) 16eeJJ
+.	8r
+4c' 4d'	16f( 16ccLL
+.	16a) 16ddJJ
+.	8r
+=	=
+4GG	4aaa'
+4D' 4c'	4r
+4c' 4d'	4r
+=	=
+4GGG^ 4GG	4r
+4F 4B	4r
+4B 4d	4f^[ 4b[ 4ee[
+=	=
+4GG	4f] 4b] 4ee]
+4F 4B	4..f 4..b 4..dd
+4B 4d	.
+.	16B 16f 16a
+=	=
+4CC^	2.B^ 2.f 2.a
+4GG 4F	.
+4F 4A	.
+=	=
+4r	2c 2e 2g
+4GG 4E	.
+4E 4G	4r
+=	=
+4CC^ 4C	4r
+16d(LL	16f#( 16bLL
+16F#)JJ	16a)JJ
+8r	8r
+16d(LL	16f#( 16bLL
+16F#)JJ	16a)JJ
+8r	8r
+=	=
+*	*^
+4BBB^ 4BB	2.dd^	4r
+16G( 16dLL	.	16g(LL
+16E)JJ	.	16e)JJ
+8r	.	8r
+16G( 16dLL	.	16g(LL
+16E)JJ	.	16e)JJ
+8r	.	8r
+=	=	=
+*	*v	*v
+4AAA^ 4AA	4r
+16B(LL	16d#( 16gLL
+16D#)JJ	16f#)JJ
+8r	8r
+16B(LL	16d#( 16gLL
+16D#)JJ	16f#)JJ
+8r	8r
+=	=
+*	*^
+4GGG^ 4GG	2.b^	4r
+16E( 16BLL	.	16e(LL
+16C#)JJ	.	16c#)JJ
+8r	.	8r
+16E( 16BLL	.	16e(LL
+16C#)JJ	.	16c#)JJ
+8r	.	8r
+=	=	=
+*	*v	*v
+4FFFn^ 4FFn	4r
+16G(LL	16B( 16eLL
+16BB)JJ	16d)JJ
+8r	8r
+16G(LL	16B( 16eLL
+16BB)JJ	16d)JJ
+8r	8r
+=	=
+*^	*
+4EEE' 4EE'	4ryy	4G' 4c' 4g'
+4..FFF 4..FF	4..ryy	4..A^ 4..c 4..f
+16G 16B 16d	16GGG 16GG	16ryy
+=	=	=
+2F^ 2G 2B 2d	2GGG 2GG	2.ryy
+4E^[ 4G[ 4c[	4CCC[ 4CC[	.
+=	=	=
+8E] 8G] 8c]	4CCC] 4CC]	8ryy
+8ryy	.	8d#(
+2ryy	4r	8e
+.	.	8fn
+.	4r	8f#
+.	.	8g)
+=	=	=
+*v	*v	*
+*-	*-

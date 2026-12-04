@@ -31,13 +31,14 @@ build_crops marks --systems-per-score 2 --thick-beams --marks
 build_crops unmarked --systems-per-score 2 --unmarked-tuplets
 # Figures the prints have and the sources almost never do (MARKS.md, 2026-12-02), each set in the styles its pilot
 # used, tuplet numbers hidden "often" as there: second beams broken inside groups (seq.broken_beams), accents 2 to 5
-# interlines wide (seq.long_accents), stem-up strong accents drawn as a V below (seq.v_accents; up to 10 systems a
-# score, as few scores have one).
+# interlines wide (seq.long_accents), stem-up strong accents drawn as a V below with each V note's beamed group
+# dotted (seq.v_accents' dotted-rows, option 2.1b, MARKS.md 2026-12-03; up to 10 systems a score, as few scores have
+# one). 2.1b replaced plain 2.1 (pdmx_v_accents, l_system_mix1202_100k's set) on the same systems, as its pilot did.
 build_crops pdmx_broken_beams --broken-beams --tuplet-hiding often
 build_crops beams_broken_beams --systems-per-score 2 --thick-beams --broken-beams --tuplet-hiding often
 build_crops pdmx_long_accents --long-accents --tuplet-hiding often
 build_crops beams_long_accents --systems-per-score 2 --thick-beams --long-accents --tuplet-hiding often
-build_crops pdmx_v_accents --systems-per-score 10 --v-accents --tuplet-hiding often
+build_crops pdmx_v_accents_dotted_rows --systems-per-score 10 --v-accents dotted-rows --tuplet-hiding often
 # Sixteenth runs shared across the hands or between two voices of a staff (seq.shared_beams; MULTI_VOICE.md, 2026-12-02),
 # in Q13's pilot styles. "_full": the pilot's sets, on scores 1-16,000, hold the plain names.
 build_crops pdmx_shared_beams_full --shared-beams
@@ -64,7 +65,7 @@ done
   "$data/grandstaff_written:train" "$crops/pdmx:train" "$crops/beams:train" "$crops/round:train" "$crops/marks:train" \
   "$crops/musescore:train" "$crops/unmarked:train" "$crops/smashcima:train" "$data/musicorpus:train" \
   "$crops/pdmx_broken_beams:train" "$crops/beams_broken_beams:train" "$crops/pdmx_long_accents:train" \
-  "$crops/beams_long_accents:train" "$crops/pdmx_v_accents:train" \
+  "$crops/beams_long_accents:train" "$crops/pdmx_v_accents_dotted_rows:train" \
   "$crops/pdmx_shared_beams_full:train" "$crops/beams_shared_beams_full:train" \
   "$crops/round_shared_beams_full:train" "$crops/marks_shared_beams_full:train" \
   "$olimpic/olimpic-1.0-scanned:dev")

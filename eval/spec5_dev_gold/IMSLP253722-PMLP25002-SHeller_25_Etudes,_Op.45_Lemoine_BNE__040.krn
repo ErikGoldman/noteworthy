@@ -1,0 +1,205 @@
+**kern	**kern
+*clefF4	*clefG2
+*k[b-]	*k[b-]
+*Xtuplet	*Xtuplet
+*	*^
+2CC 2C	2c 2f 2a	2ryy
+2C( 2c[	4..a:( 4..cc:	2e
+.	16g 16b-	.
+*	*v	*v
+=	=
+4F) 4c]	4f) 4a
+4d[ 4f[	4a[ 4dd[ 4ff[ 4aa[
+12d] 12f]L	12a] 12dd] 12ff] 12aa]L
+12A(	12a(
+12B-J	12b-J
+12AL	12aL
+12F	12f
+12GJ	12gJ
+=	=
+4A)(	4a)(
+4F	4f
+4D)	4d)
+4BB- 4F	4G 4d-
+=	=
+4..C( 4..F	4..A( 4..c
+16C 16A	16c 16f
+4C)( 4c	4f)( 4a
+4C 4B-	4c 4e 4g
+=	=
+4F) 4A	4c) 4f
+4B-[ 4d[	12f 12b- 12dd 12ff'L
+.	12f 12b- 12dd 12ff'
+.	12f 12b- 12dd 12ff'J
+12B-] 12d]L	12f 12b- 12dd 12ff'L
+12FF( 12F	12f 12b- 12dd 12ff'
+12GG 12GJ	12f 12b- 12dd 12ff'J
+12FF 12FL	12f 12b- 12dd 12ff'L
+12DD 12D	12f 12b- 12dd 12ff'
+12EE 12EJ	12f 12b- 12dd 12ff'J
+=	=
+4FF) 4F	12f 12a 12cc 12ff'L
+.	12f 12a 12cc 12ff'
+.	12f 12a 12cc 12ff'J
+4B-[ 4d[	12f 12b- 12dd 12ff'L
+.	12f 12b- 12dd 12ff'
+.	12f 12b- 12dd 12ff'J
+12B-] 12d]L	12f 12b- 12dd 12ff'L
+12FF( 12F	12f 12b- 12dd 12ff'
+12GG 12GJ	12f 12b- 12dd 12ff'J
+12FF 12FL	12f 12b- 12dd 12ff'L
+12DD 12D	12f 12b- 12dd 12ff'
+12EE 12EJ	12f 12b- 12dd 12ff'J
+=	=
+4FF) 4F	12f 12a 12cc 12ff'L
+.	12f 12a 12cc 12ff'
+.	12f 12a 12cc 12ff'J
+12B- 12d'L	12f 12b- 12dd 12ff'L
+12B- 12d'	12f 12b- 12dd 12ff'
+12B- 12d'J	12f 12b- 12dd 12ff'J
+12B- 12d'L	12f 12b- 12dd 12ff'L
+12F( 12f	12ff(
+12G 12gJ	12ggJ
+12F 12fL	12ffL
+12D 12d	12dd
+12E 12eJ	12eeJ
+=	=
+12F) 12fL	12a) 12ffL
+12c(	12cc(
+12dJ	12ddJ
+12cL	12ccL
+12A	12a
+12B-J	12b-J
+12F) 12c 12fL	12a) 12ffL
+12c(	12cc(
+12dJ	12ddJ
+12cL	12ccL
+12A	12a
+12B-J	12b-J
+=	=
+12F) 12c 12fL	12a) 12ffL
+12c(	12cc(
+12dJ	12ddJ
+12cL	12ccL
+12A	12a
+12B-J	12b-J
+12cL	12ccL
+12A	12a
+12GJ	12gJ
+12FL	12fL
+12C	12c
+12AAJ	12AJ
+=	=
+2FF)	2F)
+2FF 2C 2F	2A 2f
+=	=
+1FF 1C 1F	1A 1f
+=||	=||
+2f^^[	12a 12cc'L
+.	12a 12cc'
+.	12a 12cc'J
+.	12a 12cc'L
+.	12a 12cc'
+.	12a 12cc'J
+12f](L	12a 12cc'L
+12c	12a 12cc'
+12dJ	12a 12cc'J
+12cL	12a 12cc'L
+12A	12f 12a 12cc'
+12B-J	12f 12a 12cc'J
+=	=
+4c	12f 12a 12cc'L
+.	12f 12a 12cc'
+.	12f 12a 12cc'J
+4A	12f 12a 12cc'L
+.	12f 12a 12cc'
+.	12f 12a 12cc'J
+4F)	12f 12a 12cc'L
+.	12f 12a 12cc'
+.	12f 12a 12cc'J
+4EE-( 4E-	12f 12a 12cc'L
+.	12f 12a 12cc'
+.	12f 12a 12cc'J
+=	=
+4.DD 4.D	12f# 12a 12cc'L
+.	12f# 12a 12cc'
+.	12f# 12a 12cc'J
+.	12f# 12a 12cc'L
+.	12f# 12a 12cc'
+8EE- 8E-	.
+.	12f# 12a 12cc'J
+4DD) 4D	12f# 12a 12cc'L
+.	12f# 12a 12cc'
+.	12f# 12a 12cc'J
+12DD 12D'L	12d 12f# 12cc'L
+12EEn 12En'	12d 12g 12cc'
+12FF# 12F#'J	12d 12a 12cc'J
+=	=
+4GG 4G'	12d 12g 12b-'L
+.	12d 12g 12b-'
+.	12d 12g 12b-'J
+4GGG 4GG'	12d 12g 12b-'L
+.	12d 12g 12b-'
+.	12d 12g 12b-'J
+2r	12d 12g 12b-'L
+.	12d 12g 12b-'
+.	12d 12g 12b-'J
+.	12d 12g 12b-'L
+.	12d 12g 12b-'
+.	12d 12g 12b-'J
+=	=
+2g^^[	12b- 12dd'L
+.	12b- 12dd'
+.	12b- 12dd'J
+.	12b- 12dd'L
+.	12b- 12dd'
+.	12b- 12dd'J
+12g](L	12b- 12dd'L
+12d	12b- 12dd'
+12e-J	12b- 12dd'J
+12dL	12b- 12dd'L
+12B-	12g 12b- 12dd'
+12cJ	12g 12b- 12dd'J
+=	=
+4d	12g 12b- 12dd'L
+.	12g 12b- 12dd'
+.	12g 12b- 12dd'J
+4B-	12g 12b- 12dd'L
+.	12g 12b- 12dd'
+.	12g 12b- 12dd'J
+4G)	12g 12b- 12dd'L
+.	12g 12b- 12dd'
+.	12g 12b- 12dd'J
+4FF( 4F	12g 12bn 12dd'L
+.	12g 12b 12dd'
+.	12g 12b 12dd'J
+=	=
+4.EE 4.E	12g# 12bn 12dd'L
+.	12g# 12b 12dd'
+.	12g# 12b 12dd'J
+.	12g# 12b 12dd'L
+.	12g# 12b 12dd'
+8FF 8F	.
+.	12g# 12b 12dd'J
+4EE) 4E	12g# 12b 12dd'L
+.	12g# 12b 12dd'
+.	12g# 12b 12dd'J
+12EE 12E'L	12e 12g# 12dd'L
+12FF# 12F#'	12e 12a 12dd'
+12GG# 12G#'J	12e 12b 12dd'J
+=	=
+4AA 4A'	12e 12a 12cc'L
+.	12e 12a 12cc'
+.	12e 12a 12cc'J
+4AAA 4AA'	12e 12a 12cc'L
+.	12e 12a 12cc'
+.	12e 12a 12cc'J
+2r	12e 12a 12cc'L
+.	12e 12a 12cc'
+.	12e 12a 12cc'J
+.	12e 12a 12cc'L
+.	12e 12a 12cc'
+.	12e 12a 12cc'J
+*clefG2	*
+==	==
+*-	*-

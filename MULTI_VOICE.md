@@ -949,3 +949,262 @@ Code: `rests_pr/` in the session scratchpad:
 - `edits_with_onsets.py`, `bar_events.py`, `classify_rests.py`, `final_causes.py`: the attribution;
 - `ablate.py`, `compare_ablation.py`: the ablations;
 - `sheet.py`, `show_bar.py`, `figures.py`: the figures.
+
+### 2026-12-02 19:40: the shared-beam figure sets added to the next full run's mix (Solution Review Option 7 / Q13)
+
+The user approved Option 7's figure data for the next full training on 2026-12-02 (Solution Review "beam shared with
+another voice or hand", https://claude.ai/artifact/EnGJcM5d8wrGHRZ4QpZJm1). The builder was already in train/
+(`seq.shared_beams`, `build_seq_dataset.py --shared-beams`, `train/test_shared_beams.py`). This follows the
+precedent of the three builders promoted the same day (MARKS.md, "2026-12-02 03:30").
+- **Sets** (all 20,644 render scores, of which the builder takes 16,875; Q13's pilot styles and flags, tuplet
+  numbers at the default), in `data/seq516g_data/seq2/`, with staff positions in both `staff_positions` and
+  `staff_positions_v2` (no nulls). "_full" because the pilot's sets (scores 1-16,000) hold the plain names; they are untouched.
+
+  | Set | Style | Crops |
+  | --- | --- | --- |
+  | `pdmx_shared_beams_full` | plain, 4 a score | 4,312 |
+  | `beams_shared_beams_full` | thick beams, 2 | 2,892 |
+  | `round_shared_beams_full` | thick beams, round heads, 2 | 2,866 |
+  | `marks_shared_beams_full` | thick beams, marks, 2 | 2,605 |
+
+  Together 12,675 crops, 3.9% of `train_seq.sh`'s mix at weight 1. With the five sets of 2026-12-02 03:30 (20,304)
+  the next run's additions are 32,979 crops, 10.1% of the mix (325,475 crops counted by weight). About 42% of the
+  crops hold a beam group on both staves (the across form, or a source's own cross-staff group); the rest are the
+  same-staff form. One score timed out in three of the sets (`hung.txt`, the same PDMX file in each).
+- **Mix:** `scripts/build_seq_data.sh` builds the four sets and their staff positions, and `scripts/train_seq.sh`
+  trains on them, each at weight 1. No default of an existing set changed. A pod run through `staff_experiment.sh`
+  takes them with `NW_EXPERIMENT_EXTRA_DATA="pdmx_shared_beams_full:train beams_shared_beams_full:train
+  round_shared_beams_full:train marks_shared_beams_full:train"`.
+- **Deterministic:** scores 1-400 rebuilt with 3 workers (the build used 28) gave the same files byte for byte, in
+  all four sets. Against the pilot's sets (30 workers, 2026-11-30), scores 1-8,000 are identical except one crop of
+  `marks` (score 4,173, s0): same label, image 2 px shorter. Today's builder draws it the same way at 1 to 6
+  workers, so it is a change in the code since the pilot, not run-to-run noise.
+- **By eye** (docs/TRAINING_DATA_CHECKS.md): 6 crops against their labels, each note's staff checked against the
+  print. Across form, plain (3 groups of 4 crossing, both beam levels); across between two treble staves, plain;
+  across under thick beams; same staff, plain (Czerny's look: stems apart, two beams each); same staff with round
+  heads, the old voice's notes drawn flagged; same staff with marks (old-style quarter rests, a source quintuplet
+  crossing the staves). Each label matched its print. Token counts per crop match the pilot's `pdmx` set; ties and
+  slurs pair within 3.
+- No code changed beyond the two scripts. GPU 0 minutes (CPU builds, 17 minutes).
+
+### 2026-12-03 03:20: the reader's inner- and cross-staff-voice rests (Problem Review)
+Child of the 866-rest review above. Doc: https://claude.ai/artifact/YPjfLefxC8vpNHyTirbJx9. Covers the parent's 3.5, 3.6,
+3.9 and 3.10, 200 units (Polish 29, Spec 5 171). dpo_control beam 4, every reading on crop E (runs/crop_model/best.pt).
+Root-cause recipe: real-crop white-out edits on 7 bars, occlusion maps on 2, Verovio synthetic sets with controls
+(12 conditions x 16 seeds, clean and degraded), training label counts over 11 sources (4,000 systems each).
+- **A, 90 units: a cross-staff voice's rests go to its home staff** (3.5's 76 plus 14 of 3.6). 82% of such rests in
+  training sit on the voice's home staff (OLiMPiC 364 of 421). Op. 38 p005 b5: whiting the beat-1 bass chord makes
+  the line treble voice 2 with rests right; moving the rests into the bass changes nothing (p(staff:2) 0.86 → 0.89);
+  occlusion 0.79-0.93 everywhere. Synthetic: rests on the bass in 35/48 clean bars, control (busy bass) 0/48. High.
+- **B, 30: an inner voice's printed rest read hidden when ink crowds it.** Heller Op. 47 p038 b6: rest moved off the
+  slur → drawn (p 0.14 → 0.71). Synthetic slur through the rest: 12/48 bars wrong clean, 9/48 degraded; slur 1.6
+  interlines away 0/48. Prior: OLiMPiC labels later voices' rests hidden/forward 35-67%. Medium.
+- **C, 24: one printed rest written in both voices.** GrandStaff labels both layers' rests drawn in 95% of two-voice
+  silences (837 of 878) while its Verovio images often merge them into one glyph (3 of 4 checked by eye). Synthetic:
+  doubled in 42/48 clean, 45/48 degraded; control (both printed) 48/48 right. High on mechanism.
+- **E, 23: rests that follow a dropped or merged voice** (symptom of the known dropped-voice cause). **D, 19: rest
+  written where the print leaves silence blank**, root not reached (clean synthetic 0/48). **F, 4:** not probed.
+- Gold and stray ink 10: Polish 051 pencilled rests (6, already ruled); proposals woodlandsketches p042 b19 and
+  Polish 058 b18 (4). The 3.4 ruling moves none of these numbers.
+- No child reviews. Next: GrandStaff merged-rest label fix (certain only when checked against a Verovio re-render);
+  slur-near-rest augmentation for B; A follows the older cross-staff rest review's fix.
+- GPU 35 minutes. Scratch: /tmp/claude-1000/-home-erikg-projects-noteworthy/4f812198-a044-467a-aa6f-b9c88d97d2e9/scratchpad/rest_voices_pr/. No repo code changed.
+
+### 2026-12-03 04:20: notes sounding alone, which voice (Solution Review phase 2, cause 3.1)
+
+Solution Review https://claude.ai/artifact/SpSy8T6wx83dcPqRYpJMtM; phase 1 approved by the user ~02:15. CPU only,
+GPU 0 minutes. One gold throughout: Polish `gold_2026-11-23b/print`, Spec 5 `val_2026-11-22/gold`, print fixes as of
+02:13 (before the rest gold changes). Stored readings on crop E (`read_dpo_control_beam4`, `b4_five.count_fill`).
+
+- **By eye (Q1, Q8):** 33 candidate bars, 423 single-pass units (the Problem Review's 25 bars / 285 units inside).
+  The print decides 10 bars: 3 for gold (65 units), 7 for the reading (117, gold errors). Of the 22 the print leaves open,
+  the music decides 15 (gold 132 units, reading 48); 7 bars (58 units) are genuinely ambiguous. 1 bar is cause 3.2.
+- **Signals (Q3):** our gold records no stems (0 on 18,064 Polish and 41,786 Spec 5 notes; kern could) and no rest
+  heights; beams, slurs and ties exist on both sides. The open test built from them is wrong both ways (passes 8 of 22
+  print-decided bars).
+- **Scorer variants (Q4, Q5):** headline 3,219 / 12,364 units. 2.2 either voice -16 / -227 (pooled -0.054), but 121 of it
+  is reader errors and 10 ambiguous; 2.4 -14 / -207; 2.3 convention rewrite +116 / +477 (+1,341 with --either-voices).
+  Pairing-bug left in: 2.2's effect identical. 0 failed pages; cut spans counted (152 P / 96 V), 4 pages capped.
+- **Habits (Q2, Q6):** no natural convention in gold (Polish 85% first sub-spine on open stretches, Czerny 51%) or in
+  the labels (first voice 44-100% by source).
+- **Q7:** previous model loses 294 to 2.2 against today's 243 (order holds); the Voicing number with the authors' bar
+  matching moves by the same units; the authors' pooled default does not move.
+- **Recommendation:** 2.1, live with it, plus 7 gold fixes read from the print (up to -117 Spec 5 units, -0.025 pooled);
+  no scorer change. NEW option 2.6 (a reviewed list of open stretches) added in phase 2 for the 58 ambiguous units.
+  The user's call. Loud: the Problem Review's scratch was missing and was rebuilt; 8 crops fell back to the whole system.
+- No repo code changed. Scratch: /tmp/claude-1000/-home-erikg-projects-noteworthy/4f812198-a044-467a-aa6f-b9c88d97d2e9/scratchpad/lone_voice_sr/.
+
+### 2026-12-03 04:40: voicing audit, one chord or two voices (Problem Review, voice numbering 3.2 + 3.4)
+
+Problem Review https://claude.ai/artifact/6DCHehGUcjuhk89eRUtziJ (child of "voice numbering the print leaves open").
+CPU only, GPU 0 minutes. One gold: Polish `gold_2026-11-23b/print`, Spec 5 `val_2026-11-22/gold`, print fixes as of
+02:13 (before the rest gold changes). Stored readings on crop E. Reused the lone-notes SR's rescoring (`lone_voice_sr/out`).
+
+- **Set on today's gold:** regrouping class 77 bars / 713 units single (75 / 708 voting). Cause 3.2 (chord slots differ,
+  all else alike) 30 bars / 157 units (P 55, V 102), voting 30 / 160; cause 3.4 Czerny p071 b12, 23. Parent's 182 not
+  reproducible (scratch lost); Sibley 034b p008 b11 and p009 b7 left the class (beams now differ too). 20 of 33 crops
+  fell back to the whole system.
+- **By eye, 180 single-pass units:** gold error 91 (68 on 13 Spec 5 bars with two stems drawn, plus the 23-unit 3.4
+  bar); ambiguous 73 (all 55 Polish: same-rhythm octave on one stem inside a two-voice figure; Gurlitt 6; Op. 30 b36 12);
+  reader error 16 (MacDowell p045 b30 whole notes split only by ties, 14; p191 b1, 2). Voting 183: same, plus Polish 056
+  b19 (9), settled by the 2026-11-23 ruling, not re-raised.
+- **--either-voices** forgives 149 of 157 cause-3.2 units across all labels (69 ambiguous, 64 gold error, 16 reader
+  error), none of 3.4; 43 units of overreach outside the class.
+- **Convention:** Polish editions merge same-rhythm voices on one stem (two stems only when lengths differ); the Spec 5
+  editions draw two stems (Gurlitt inconsistent).
+- **Proposed:** 14 Spec 5 gold fixes (est. -87 units; Spec 5 mean page OMR-NED 3.902 -> 3.863, pooled 3.567 -> 3.541);
+  needs a `voices` print-fix kind (not built). The user's calls: the fixes, and --either-voices for the ambiguous part.
+- No repo code changed. Scratch: /tmp/claude-1000/-home-erikg-projects-noteworthy/4f812198-a044-467a-aa6f-b9c88d97d2e9/scratchpad/voicing_audit/.
+
+### 2026-12-03 05:30: rest gold changes 3.1 and 3.4 built, rescored; ready to land (gate held)
+Rulings 2026-12-03 on the 866-rest review's 3.1 and 3.4. Basis: dpo_control's stored readings (beam 4,
+crop E), headline scorer (Voicing, --whole-page-alignment), paired page bootstrap (5000, seed 0).
+- **3.4 (Polish):** the 13 listed 069 hide_rest overrides removed; new `show_rest` override op (gold_overrides.py; stops
+  loudly when the column holds no hidden rest; runs on a move's padding as the move writes it) with 7 entries for 057,
+  047, 062. Units 3094 → 3004, **−90 [−242, −4]** (expected about −85); rest units 168 → 90 (−78); OMR-NED 2.738 →
+  2.681, −0.057 [−0.137, −0.004].
+- **3.1:** new `whole_bar_rest` print-fix kind (omr_ned.py; strict rest schema staff/onset/rest/voice, exactly one
+  drawn rest at the onset, its length must equal the bar's). 20 Polish + 70 Spec 5 entries, every candidate checked by
+  eye on contact sheets. Left out: 45 bars where gold hides the rest (38 P, 7 V; left_out_hidden_bars.jsonl); 18 already
+  whole, 15 rests not filling the bar. Change: Polish +2 [−36, +47], Spec 5 −39 [−138, +50], pooled −37, against
+  **expected −124**. Gap: readings typed whole save exactly 124 (P 21, V 103), but the reader often writes
+  `<rest measure="yes"/>` with a duration and no type, which music21 types by length (dotted half in 3/4): those 34
+  bars now cost +100 (P 27, V 73); zero-length readings 36 → 24. The ablation fixed both sides; a gold-only fix can't.
+- **Both, dpo_control:** Polish 2.738 → 2.685 (−0.054 [−0.137, +0.013]), Spec 5 3.814 → 3.791 (−0.023 [−0.080,
+  +0.026]), pooled 3.435 → 3.401 (−0.034 [−0.081, +0.006]); all units pooled 15251 → 15124 (−127), rest 866 → 752.
+- **l_system_100k** (stored 2026-11-21/22 reads, pre-learned-crop): pooled 4.401 → 4.368 (−0.033 [−0.081, +0.007]),
+  Polish 3.450 → 3.397, Spec 5 4.919 → 4.896; out/table_lsys.md.
+- **Not landed:** agent_status.txt said "measuring: V-accent ... Don't land gold changes" through the wait. land.py
+  (backs up, checks repo code unchanged, removes the 13 lines by page/line/column, appends 7 + 20 + 70) passed a dry run.
+- **The user's call:** whether the scorer should type a reading's measure rest as whole (would recover about 100 units
+  of 3.1); 3.4 follow-up, drawn lower-staff rests the print leaves blank at 057 lines 109/120/132/136, 047 53/63, 062 125.
+- Scratch: /tmp/claude-1000/-home-erikg-projects-noteworthy/4f812198-a044-467a-aa6f-b9c88d97d2e9/scratchpad/rest_gold/ (out/, sets/, tools/, land.py). No repo code or gold changed; nothing committed.
+
+### 2026-12-03 07:20: Problem Review, reader groups against the print (voice numbering 3.3)
+Doc: https://claude.ai/artifact/FdY1Fck9y2iBYEXhx3XFWR (child of voice numbering 3.3). dpo_control beam 4, crop E
+(runs/crop_model/best.pt) stored readings; headline scorer (Voicing, --whole-page-alignment, slurs by note, print fixes);
+gold: Polish crop_adopt/gold_polish_print, Spec 5 val_2026-11-22/gold, before the rest gold changes.
+- **Recount:** 140 units, 8 bars on 6 Spec 5 pages (parent: 125 / 8 / 5 on pre-crop-E readings; its scratch was gone,
+  class rebuilt from lone_voice_sr). Crop own (runs/crop_model_own/best.pt) gives the same 8 bars and 140; voting 140.
+  BSG p008 b21 left (other error on crop E); Night p012 st2 b18 moved to 3.1 (print does not decide); MacDowell p015
+  b22 and Op. 38 p021 b28 joined.
+- **Causes:** lone stretch at the bar start filed into voice 1 against its stems/slur 44 (Czerny p039 b1, MacDowell
+  p015 b22; medium-high); grace at the bar start filed by voice order, slur unused 46 (BSG b18/22/23, Op. 38 b28, p191
+  b30; high); grace group at the bar end filed with the neighbouring rest's voice 50 (Heller p038 b13; medium-low).
+  Unattributed 0. Two causes (stems: a decoding prior; graces: missing data), not one.
+- **Edits:** Czerny p(B3 opens voice 1) 0.39 vs hidden rest 0.32; a beat-1 eighth pasted or the first group erased
+  flips it right. Erasing grace slurs never fixes BSG/p191/Op. 38; erasing the other voice always does.
+- **Verovio:** lone first group stems against default joined to voice 1 in 16/48 bars clean, 19/48 degraded; at the
+  default 48/48; controls (beat-1 eighth, lone last group) 0/48. Grace slurred to voice 2 at bar start: 8/50 wrong,
+  control 0/48; mid-bar 13/43. Bar-end graces not reproduced (read as plain 32nds).
+- **Labels (4000 systems/source):** lone opening in voice 1 48-65% (reader on dev 87-91%), its stem agrees with its
+  voice 87-98%; two-voice graces 0 (GrandStaff, Smashcima) to 395 (OLiMPiC); bar-start graces with both voices
+  sounding 198 in ~40k systems.
+- **Proposed only (gold against stems):** Polish 096 st1 b5 (28), Czerny p071 st2 b15 (21; same figure as the voicing
+  audit's b12, not overlapping). Child reviews 0; next: a graces-into-voices Solution Review; stems into 3.1's work.
+- GPU about 19 min. No repo code changed. Scratch:
+  /tmp/claude-1000/-home-erikg-projects-noteworthy/4f812198-a044-467a-aa6f-b9c88d97d2e9/scratchpad/reader_grouping_pr/.
+
+### 2026-12-03 10:35: Solution Review, one notehead shared by two voices: reproduction questions Q9–Q13
+Doc: https://claude.ai/artifact/B5Hw7cs4S3fDvyNXHmzk9t (child of the approved Problem Review 4KKNWsfYewKcD57vXS5kFg).
+dpo_control; real crops on crop E (runs/crop_model/best.pt, ratio 2.06, CPU readings); renders need no crop. No
+recommendation, no pilot (your call 2026-12-02). Gold untouched (rest gold changes still held).
+- **Q9 renders:** 497 held-out Verovio systems (seq2 builder code, labels in no training set), 1,454 sites, one property
+  per variant. open+filled drawn as one open head (Q4 build): p(short length) < 0.5 at 30% of sites (clean and
+  degraded) against 7% as two heads and 5% for the control (short note a third up); with the stems turned, 54–55%.
+  Beam 4 (77 systems, GPU): both kept 33/71 one head, 55/71 two heads, 57/71 control; new failures long in both 13
+  and short dropped 16 (3.3, 3.6 shapes); stems turned 22/64. filled+filled: no worse than the control (17% vs 18%
+  teacher-forced; beam 4 63/80 vs 59/70 among bars not misread), so 3.2/3.4 are not reproduced by the figure.
+- **Q10 real edits (crop E):** splitting the head fixes Heller p024 b10 (margin −2.7 → +9.6, read right) and Polish 056
+  b15 (−11.9 → +3.9, both kept); removing a stem or filling the head does not. Merging Polish 083 b15's two heads into
+  one keeps it right (+11.8 → +8.6). Control: Heller b14, same figure with the half's stem down, reads right (+3.8).
+- **Q11 occlusion (crop E):** on Heller b10, Polish 056 b14/b15 and Op. 38 p006 b1 (3.4) the biggest gain is the
+  shared head (+11.5, +11.4, +5.1, +4.5); hiding the Heller beam hurts (−11.4).
+- **Q12:** flags vs beams, one quarter vs a beam group, hidden tuplets move the decision by ≤ 5 points; stem direction
+  matters (long note stem up worse in every variant).
+- **Q13 labels (6,000 crops/set):** sites in 11.7% of OLiMPiC two-voice staff bars, 2.8–3.5% in seq2; ~75%
+  filled+filled, ~22–29% open+filled (none drawn as one head); open+filled long stem down ~62%.
+- **Options:** 2.1 supported with a condition; 2.2 weakened; new 2.8 (one-head renders in both stem layouts), 2.9
+  (find the scan property behind filled-head failures first). Follow-ups Q14 (pilot, needs your approval), Q15, Q16.
+- **Bug found and fixed in scratch:** stems_swapped flipped a voice twice when a bar held two sites; 1,557 bad files set
+  aside (swap_v1_bad/), redrawn, teacher-forced rows of the bad drawings dropped.
+- GPU 55 min (one beam-4 render read, stopped at 77 systems to stay in budget). No repo code changed. Scratch:
+  /tmp/claude-1000/-home-erikg-projects-noteworthy/4f812198-a044-467a-aa6f-b9c88d97d2e9/scratchpad/sr_shared_head2/.
+
+### 2026-12-03 13:30: rest gold changes 3.1 and 3.4 landed, with the measure-rest scorer fix
+Correction to the 05:30 entry: its 3.4 bullet says the 069 overrides were "removed"; at 05:30 nothing had landed (the
+gate held). They were removed at this landing. Landing approved by the user about 12:50 ET ("3.4 yes"; 3.1 with the
+scorer fix, "yes"). Retrospective: https://claude.ai/artifact/USwqZDnECDHYTWwP431UTm.
+- **Code path, confirmed:** the reader writes `<rest measure="yes"/>` with a `<duration>` and no `<type>`; music21
+  sets fullMeasure and types the rest by its length (dotted half in 3/4, half in 2/4, dotted quarter in 3/8), and
+  musicdiff compares duration type and dots. Gold's `2.r` was a dotted half too, so these bars matched until gold
+  became whole.
+- **Scorer fix** (`eval/omr_ned.py`, `parsed_reading` / `with_measure_rests_whole`, default whenever the file parses
+  the scores itself): a reading's measure rest filling its bar is compared as the whole-rest glyph. One not filling
+  its bar (no `<duration>` beside another voice, read as zero quarters: 22 on 6 Polish dev pages, 8 on 7 Spec 5) is
+  compared as typed and named on stderr. Tests: the four meters of the 34 bars, the zero-length case, a plain rest
+  left alone; 90 tests pass.
+- **Landed:** land.py (backups in the scratchpad's rest_gold/backups/landing_2026-12-03/): code, 13 069 lines out
+  and 7 show_rest in eval/polish_overrides.jsonl (3636 lines), 20 + 70 whole_bar_rest entries. Polish Print gold
+  rebuilt in runs/analysis_2026-12-03/rest_gold/gold_polish_print (same files as the scratch build); crop_adopt/
+  score.sh reads it by default (POLISH_PRINT_GOLD=<dir> overrides; old script kept beside it).
+- **dpo_control, old gold and scorer → new** (crop-E stored reads): Polish 2.738 → 2.661 (−0.077 [−0.161, −0.019]),
+  Spec 5 3.814 → 3.757 (−0.057 [−0.110, −0.017]), pooled 3.435 → 3.371 (−0.064 [−0.107, −0.029]); units pooled −227
+  [−415, −93], rest 866 → 652. 3.4 alone −90 [−242, −4] (expected −90); 3.1 with the fix −137 [−227, −63] (expected −124).
+- **l_system_100k** (stored pre-crop-E reads): pooled 4.401 → 4.337 (−0.064 [−0.107, −0.029]), units −226.
+- **Follow-up proposals, not applied:** 7 lower-staff hide_rest entries (057 lines 109, 120, 132, 136; 047 53, 63;
+  062 125), each bar blank in the print by eye; −20 units on dpo_control. In the tracker for the user's call.
+- No GPU. Nothing committed.
+
+### 2026-12-03 16:10: lower-staff rests hidden; a reading's measure rest always fills its bar
+Landed 15:08 ET, after the 15:00 hidden-tuplet rule. Both approved by the user about 14:10 ET: "yes" to the 7 proposals,
+and "can we just say 'a measure rest is the full length'?". Retrospective: https://claude.ai/artifact/USwqZDnECDHYTWwP431UTm.
+- **Gold:** 7 `hide_rest` (column 0) entries in eval/polish_overrides.jsonl (3643 lines): 057 lines 109, 120, 132, 136;
+  047 lines 53, 63; 062 line 125. Each bar was blank in the print by eye. Polish Print gold rebuilt in
+  runs/analysis_2026-12-03/rest_gold_2/gold_polish_print. crop_adopt/score.sh reads it by default
+  (POLISH_PRINT_GOLD=<dir> selects an earlier build).
+- **Scorer** (`eval/omr_ned.py`, md5 78c9baa7; `with_measure_rests_full` replaces `with_measure_rests_whole`):
+  - A reading's drawn `<rest measure="yes"/>` takes its bar's actual length: where the bar's last other note or rest
+    ends on any staff, so a pickup bar gets its real length. It is compared as a whole rest. This holds with no
+    `<duration>` and with a duration that disagrees.
+  - One that shares its voice with notes is left as typed (still charged).
+  - Hidden ones (the reader's blank staves) are left alone, since musicdiff skips them.
+  - Every rest it changes or leaves as typed is named on stderr and counted per page in the scores JSON's
+    "measure_rests_written_otherwise".
+  - Tests: no length beside another voice, a pickup, a wrong length, overfill left charged, hidden left alone, the
+    page count. 103 tests pass (98 before).
+- **Rescore** against the post-tuplet scorer on the 13:00 gold → both changes, same stored reads, paired bootstrap:
+  - dpo_control pooled 3.318 → 3.303 (−0.015 [−0.030, −0.005]), units −44 [−80, −16]. Polish −0.030
+    [−0.066, −0.005]; Spec 5 −0.008 [−0.018, −0.001].
+  - l_system_100k pooled 4.295 → 4.275 (−0.019 [−0.036, −0.007]), units −127 [−201, −66]. Most of its Spec 5 −99 is
+    outside rests: 4-quarter measure rests in 3/4 bars no longer shift later onsets.
+  - Counted: dpo 11 rests on 7 Polish pages and 44 on 14 Spec 5 pages; none beside notes.
+- Backups: the scratchpad's rest_gold/backups/landing2_2026-12-03/. No GPU. Nothing committed.
+
+### 2026-12-03 16:30 — voicing audit gold fixes
+- Landed at 15:52 ET: the voicing audit's 14 Spec 5 bars, approved by the user about 15:30 ("gold changes look right
+  to me"). Each is a kern edit splitting notes between up-stem and down-stem voices as drawn, on 8 pages: p204 b7 and
+  b18-19, BSG p016 b4/6/14, Czerny p067 b8 and p071 b12, Op. 30 p007 b37, Op. 38 p008 b23, Op. 85 p003 b18/34/38, and
+  Gurlitt p023 b13. Parsing old against new: notes, shown rests and slurs are identical apart from the p204 b19 tenuto
+  and slur end, which are now on the B1 B2 chord as printed.
+- Rescore with score.sh's defaults, old gold against new; paired page bootstrap, 5000 resamples:
+  - dpo_control: Spec 5 3.668 → 3.630 (−0.038 [−0.072, −0.012]), −81 units [−146, −28] of about 87 expected. Pooled
+    3.303 → 3.278 (−0.025 [−0.047, −0.007]).
+  - l_system_100k: Spec 5 4.170 → 4.133, −78 units. Pooled 3.694 → 3.670 (−0.024 [−0.047, −0.007]).
+  - No page is worse on either reader.
+- Second batch: approved about 16:20 ("approve all the ones that aren't ambiguous"); built and checked, NOT landed.
+  - Contents:
+    - lone-notes review: 5 bars, Czerny p039 b7, Op. 19b p011 b2/b6, Heller Op. 47 p038 b5, Op. 46 p011 b22. Its
+      p067 b8 and p071 b12 are the audit edits, applied once.
+    - 3.3 review: Czerny p071 st2 b15, and Polish 096 st1 b5 via a replace override, with the accent override moved
+      to column 1.
+    - rests review: MacDowell p042 b19 (one quarter rest for two voices) and Polish 058 b18 (a hide_rest).
+  - Not landed because the permission check refused the copy into the repo.
+  - dpo_control with everything: Spec 5 −166 units, Polish −31, pooled 3.303 → 3.250 (−0.053 [−0.087, −0.025]).
+  - l_system_100k with everything: pooled −0.039 [−0.072, −0.008]. Polish 096 costs it +28, since it grouped the bar
+    as old gold did.
+  - To land: run the scratchpad's voicing_gold/land2.sh. It rebuilds Polish Print gold into
+    runs/analysis_2026-12-03/voicing_gold/gold_polish_print and points score.sh at it.
+- Retrospective: https://claude.ai/artifact/AU3YYgw1U5G8FeT5B1w13A.
+- runs/ is gitignored, so the gold edits are untracked; backups are in the scratchpad's backups_2026-12-03/voicing_gold/.
+  CPU only, nothing committed.

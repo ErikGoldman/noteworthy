@@ -1,0 +1,357 @@
+**kern	**kern
+*clefF4	*clefG2
+*k[f#c#]	*k[f#c#]
+*M3/8	*M3/8
+16F#LL	4.r
+16F#	.
+16F#	.
+16F#	.
+16F#	.
+16F#JJ	.
+=	=
+*	*^
+16F#LL	8r	16c# 16eLL
+16F#	.	16c# 16e
+16F#	8r	16c# 16e
+16F#	.	16c# 16e
+16F#	8f#	16c# 16e
+16F#JJ	.	16c# 16eJJ
+=!|:	=!|:	=!|:
+16AA#LL	8f#L	16r
+16F# 16c#	.	16eLL
+16F# 16c#	16g#'L	16e
+16F# 16c#	16a#'	16e
+16F# 16c#	16b'	16e
+16F# 16c#JJ	16cc#'JJ	16eJJ
+=	=	=
+16BBLL	(8dd^L	16r
+16F# 16B	.	16dLL
+16F# 16B	8a#	16d
+16F# 16B	.	16d
+16F# 16B	8bJ)	16d
+16F# 16BJJ	.	16dJJ
+=	=	=
+16GGLL	(8ee^L	16r
+16G 16B	.	16eLL
+16G 16B	8a#	16e
+16G 16B	.	16e
+16G 16B	8bJ)	16e
+16G 16BJJ	.	16eJJ
+*	*v	*v
+=	=
+16FF#LL	4cc#
+16F# 16A# 16e	.
+16F# 16A# 16e	.
+16F# 16A# 16e	.
+16F# 16A# 16e	8gg
+16F# 16A# 16eJJ	.
+=	=
+*	*^
+16AA#LL	8.ff#L	16r
+16F# 16c# 16e	.	16f#LL
+16F# 16c# 16e	.	16f#
+16F# 16c# 16e	16ee'L	16f#
+16F# 16c# 16e	16dd'	16f#
+16F# 16c# 16eJJ	16cc#'JJ	16f#JJ
+=	=	=
+16BBLL	8.ee^L	16r
+16F# 16B 16d	.	16f#LL
+16F# 16B 16d	.	16f#
+16F# 16B 16d	16dd'L	16f#
+16F# 16B 16d	16cc#'	16f#
+16F# 16B 16dJJ	16b'JJ	16f#JJ
+=	=	=
+16C#LL	8.a^L	16r
+16E#	.	16B 16c#LL
+16E#	.	16B 16c#
+16E#	16g#'L	16B 16c#
+16F#	16f#'	16B 16c#
+16G#JJ	16e#'JJ	16B 16c#JJ
+*	*v	*v
+=	=
+16F# 16A# 16c#LL	(8e#L
+16F# 16A# 16c#	.
+16F# 16A# 16c#	8f#)
+16F# 16A# 16c#	.
+16F# 16A# 16c#	8f#'J
+16F# 16A# 16c#JJ	.
+=	=
+*	*^
+16AA#LL	8f#L	16r
+16F# 16c#	.	16enLL
+16F# 16c#	16g#'L	16e
+16F# 16c#	16a#'	16e
+16F# 16c#	16b'	16e
+16F# 16c#JJ	16cc#'JJ	16eJJ
+=	=	=
+16BBLL	(8dd^L	16r
+16F# 16B	.	16dLL
+16F# 16B	8a#	16d
+16F# 16B	.	16d
+16F# 16B	8bJ)	16d
+16F# 16BJJ	.	16dJJ
+=	=	=
+16BBLL	(8ee#^L	16r
+16G# 16c#	.	16e#LL
+16G# 16c#	8b#	16e#
+16G# 16c#	.	16e#
+16G# 16c#	8cc#J)	16e#
+16G# 16c#JJ	.	16e#JJ
+*	*v	*v
+=	=
+*	*^
+16AALL	4ff#	16r
+16F# 16A 16c#	.	16f#LL
+16F# 16A 16c#	.	16f#
+16F# 16A 16c#	.	16f#
+16F# 16A 16c#	(8ff#	16f#
+16F# 16A 16c#JJ	.	16f#JJ
+*	*v	*v
+=	=
+16BBLL	8.een)L
+16F# 16G# 16d	.
+16F# 16G# 16d	.
+16F# 16G# 16d	16dd'L
+16F# 16G# 16d	16cc#'
+16F# 16G# 16dJJ	16dd'JJ
+=	=
+*	*^
+16C#LL	4cc#	16r
+16F# 16A 16c#	.	16f#LL
+16F# 16A 16c#	.	16f#
+16F# 16A 16c#	.	16f#
+16F# 16A 16c#	(8ff#	16f#
+16F# 16A 16c#JJ	.	16f#JJ
+*	*v	*v
+=	=
+16BBLL	8.een)L
+16F# 16G# 16d	.
+16F# 16G# 16d	.
+16F# 16G# 16d	16dd'L
+16F# 16G# 16d	16cc#'
+16F# 16G# 16dJJ	16dd'JJ
+=	=
+16C# 16F# 16ALL	8.cc#
+16C# 16F# 16AJJ	.
+8C# 8F# 8A	.
+.	16f#'LL
+8r	16e#'
+.	16f#'JJ
+=	=
+16C# 16BLL	8.d 8.f# 8.g#L
+16C# 16BJJ	.
+8C# 8B	.
+.	16g#'L
+8r	16f#'
+.	16g#'JJ
+=	=
+16C# 16c#LL	8.f# 8.aL
+16C# 16c#JJ	.
+8C# 8c#	.
+.	(8bq
+.	16a')L
+8r	16g#'
+.	16a'JJ
+=	=
+16C# 16dLL	8.f# 8.bL
+16C# 16dJJ	.
+8C# 8d	.
+.	16b'L
+8r	16a'
+.	16b'JJ
+=	=
+16C# 16c#LL	8.f# 8.a 8.cc#L
+16C# 16c#JJ	.
+8C# 8c#	.
+.	(8ddq
+.	16cc#')L
+8r	16b#'
+.	16cc#'JJ
+=	=
+16C# 16BLL	8.g# 8.cc# 8.ee#L
+16C# 16BJJ	.
+8C# 8B	.
+.	16ee#'L
+8r	16dd#'
+.	16ee#'JJ
+=	=
+*	*^
+16DDLL	4.ff#[	16r
+16D 16A 16d	.	16f# 16aLL
+16D 16A 16d	.	16f# 16a
+16D 16A 16d	.	16f# 16a
+16D 16A 16d	.	16f# 16a
+16D 16A 16dJJ	.	16f# 16aJJ
+=	=	=
+16D 16A 16cn 16dLL	(8ff#]L	16f# 16aLL
+16D 16A 16c 16d	.	16f# 16a
+16D 16A 16c 16d	8ee	16ee
+16D 16A 16c 16d	.	16f# 16a
+16D 16A 16c 16d	8ddJ)	16dd
+16D 16A 16c 16dJJ	.	16f# 16aJJ
+=	=	=
+16GGLL	(8ddL	16r
+16G 16B	.	16d 16gn
+16G 16B	8b	4ryy
+16G 16B	.	.
+16G 16B-	8gJ)	.
+16G 16B-JJ	.	.
+=	=	=
+16AALL	(4e	16r
+16E 16G 16A	.	16dLL
+16E 16G 16A	.	16d
+16E 16G 16A	.	16dJJ
+16E 16G 16A	8a)	16r
+16E 16G 16AJJ	.	16c# 16e
+*	*v	*v
+=	=
+16DLL	8.f#L
+16F# 16A 16d	.
+16F# 16A 16d	.
+16F# 16A 16d	16f#'L
+16F# 16A 16d	16a'
+16F# 16A 16dJJ	16dd'JJ
+=	=
+*	*^
+16DLL	(8ff#L	16ff#LL
+16A 16cn 16d	.	16f# 16a
+16A 16c 16d	8ee	16ee
+16A 16c 16d	.	16f# 16a
+16A 16c 16d	8ddJ)	16dd
+16A 16c 16dJJ	.	16f# 16aJJ
+*	*v	*v
+=	=
+16GLL	(8ddL
+16B 16d	.
+16B 16d	8b
+16B 16d	.
+16B 16d	8gJ)
+16B 16dJJ	.
+=	=
+*^	*^
+8r	4.GG[	(4e	16r
+.	.	.	16G 16cnLL
+(8EL	.	.	16G 16c
+.	.	.	16G 16cJJ
+8E-J	.	8g)	16r
+.	.	.	16G 16c
+=	=	=	=
+4D)	4GG]	(4d	16r
+.	.	.	16G 16BLL
+.	.	.	16G 16B
+.	.	.	16G 16BJJ
+8r	8ryy	8g)	16r
+.	.	.	16G 16B
+=	=	=	=
+8r	4.GG[	(4e	16r
+.	.	.	16G 16cnLL
+(8EL	.	.	16G 16c
+.	.	.	16G 16cJJ
+8E-J	.	8g	16r
+.	.	.	16G 16c
+=	=	=	=
+4D)	4GG]	4d)	16r
+.	.	.	16G 16BLL
+.	.	.	16G 16B
+.	.	.	16G 16B
+8r	8ryy	8r	16G 16B
+.	.	.	16G 16BJJ
+*v	*v	*	*
+=	=	=
+8r	8r	16G 16BLL
+.	.	16G 16B
+8r	8r	16G 16B
+.	.	16G 16BJJ
+8F#	8f#	16r
+.	.	16B 16d
+=:|!	=:|!	=:|!
+*^	*	*
+4D	4GG	4d	16r
+.	.	.	16G 16BLL
+.	.	.	16G 16B
+.	.	.	16G 16BJJ
+8r	8ryy	(8g	16r
+.	.	.	16G 16B
+*v	*v	*	*
+=	=	=
+8r	4d#)	16r
+.	.	16G 16BLL
+8GGG 8GG	.	16G 16B
+.	.	16G 16BJJ
+8r	(8g	16r
+.	.	16G 16B
+=	=	=
+8r	4e)	16r
+.	.	16B 16dnLL
+8GGG# 8GG#	.	16B 16d
+.	.	16B 16dJJ
+8r	(8g#	16r
+.	.	16B 16d
+=	=	=
+8r	8bL	16bLL
+.	.	16B 16d
+8EE 8E	8g#	16g#
+.	.	16B 16d
+8r	8eJ)	16e
+.	.	16B 16dJJ
+=	=	=
+8r	4e	16r
+.	.	16A 16c#XLL
+8AAA 8AA	.	16A 16c#
+.	.	16A 16c#JJ
+8r	(8a	16r
+.	.	16A 16c#
+=	=	=
+8r	4e#)	16r
+.	.	16A 16c#LL
+8AAA 8AA	.	16A 16c#
+.	.	16A 16c#JJ
+8r	(8a	16r
+.	.	16A 16c#
+=	=	=
+8r	4f#)	16r
+.	.	16c# 16enLL
+8AAA# 8AA#	.	16c# 16e
+.	.	16c# 16eJJ
+8r	(8a#	16r
+.	.	16c# 16e
+=	=	=
+8r	8cc#L	16cc#LL
+.	.	16c# 16e
+8FF# 8F#	8a#	16a#
+.	.	16c# 16e
+8r	8f#J)	16f#
+.	.	16c# 16eJJ
+=	=	=
+8r	4f#	16r
+.	.	16B 16d#LL
+8BBB 8BB	.	16B 16d#
+.	.	16B 16d#JJ
+8BB	8b	16r
+.	.	16B 16d# 16f#
+=	=	=
+8BBL	4b	16r
+.	.	16f# 16anLL
+16C#'L	.	16f# 16a
+16D#'	.	16f# 16aJJ
+16E'	8b	16r
+16F#'JJ	.	16f# 16a
+=	=	=
+*^	*	*
+16r	4.G	8bL	16r
+16B 16eLL	.	.	16gLL
+16B 16e	.	16cc#'L	16g
+16B 16e	.	16dd#'	16g
+16B 16e	.	16ee'	16g
+16B 16eJJ	.	16ff#'JJ	16gJJ
+*v	*v	*	*
+*	*v	*v
+=	=
+16BBLL	4.g 4.gg
+16G 16d 16fn	.
+16G 16d 16f	.
+16G 16d 16f	.
+16G 16d 16f	.
+16G 16d 16fJJ	.
+==	==
+*-	*-

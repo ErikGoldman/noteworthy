@@ -36,7 +36,8 @@ are broken at the middle of the beats they span (seq.broken_beams: 2+2, 3+3, 4+4
 the label follows the print. With --long-accents only systems with accents are taken, and on most of them every
 accent is drawn 2 to 5 interlines wide at its usual place (seq.long_accents), as Op. 46 and 138300 print them. With
 --v-accents only systems with a strong accent on a stem-up note are taken, and those accents are placed below, drawn
-as a V under the note (seq.v_accents), as Lemoine's plates print them. These two leave the label as it is.
+as a V under the note (seq.v_accents), as Lemoine's plates print them. These two leave the label as it is, except
+--v-accents dotted-rows, which also dots every note of each V note's beamed group, in drawing and label.
 
 With --beamed-graces only systems with a beamed group are taken, and grace figures are put inside some groups
 (seq.beamed_graces: Op. 67's slashed eighth among sixteenths); the label follows the print. Piloted 2026-12-02 and
@@ -104,7 +105,7 @@ from seq.time_symbols import TOKEN_OF_SYMBOL, token_of, with_time_symbol
 from seq.tuplet_display import HIDING_MIXES, PLAIN_LOOK, ScoreTuplets, TupletDrawing, TupletLook, hide_as_engravers_do, set_look
 from seq.tuplet_numbers import HIDDEN, START, starts_hidden_tuplet
 from seq.tuplet_svg import restyle_tuplets
-from seq.v_accents import strong_accents_below
+from seq.v_accents import V_ACCENT_DRAWINGS
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("NW_DATA", ROOT / "data"))
@@ -184,7 +185,7 @@ class Style:
     wide_staff_gaps: bool = False  # staves WIDE_STAFF_SPACING apart, as some scans print them (8 to 11.5 interlines)
     broken_beams: bool = False  # second beams broken inside groups (seq.broken_beams)
     long_accents: bool = False  # accents drawn 2 to 5 interlines wide (seq.long_accents)
-    v_accents: bool = False  # stem-up strong accents placed below, drawn as a V (seq.v_accents)
+    v_accents: str | None = None  # a V_ACCENT_DRAWINGS name: stem-up strong accents drawn as a V below (seq.v_accents)
 
 
 def is_training_score(source: str, conflicts: set[str]) -> bool:
@@ -875,7 +876,7 @@ def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool
                 continue  # no group whose second beam can break
             if style.long_accents and not has_accents(system.part):
                 continue  # no accent to draw long
-            if style.v_accents and not strong_accents_below(system.part):
+            if style.v_accents and not V_ACCENT_DRAWINGS[style.v_accents](system.part):
                 continue  # no strong accent on a stem-up note
             draw_some_meters_as_symbols(system.part, rng)
             draw_tuplet_numbers(system.part, unmarked_tuplets or style.split_triplets, tuplets, rng)
@@ -954,9 +955,9 @@ def main() -> None:
                          "(seq.broken_beams)")
     ap.add_argument("--long-accents", action="store_true",
                     help="systems with accents only, most drawn 2 to 5 interlines wide (seq.long_accents)")
-    ap.add_argument("--v-accents", action="store_true",
+    ap.add_argument("--v-accents", nargs="?", const="plain", choices=sorted(V_ACCENT_DRAWINGS),
                     help="systems with a strong accent on a stem-up note only, those placed below as a V "
-                         "(seq.v_accents)")
+                         "(seq.v_accents); dotted-rows also dots each V note's beamed group, in drawing and label")
     ap.add_argument("--note-x", action="store_true",
                     help="write each label head's x across its crop (<sample>.x.json, seq.note_x) where the drawing "
                          "holds the label's measures only")

@@ -1,0 +1,273 @@
+**kern	**kern
+*clefF4	*clefG2
+*k[f#c#]	*k[f#c#]
+*M2/4	*M2/4
+*	*^
+!	!	!LO:TUP:r=8
+4C#(	8r	24r
+.	.	24ALL
+.	.	24eJ
+!	!	!LO:TUP:r=8
+.	8g(	24gL
+.	.	24e
+.	.	24AJJ
+!	!	!LO:TUP:r=8
+4D	8gL	24gLL
+.	.	24e
+.	.	24AJ
+!	!	!LO:TUP:r=8
+.	8f#J	24f#L
+.	.	24d
+.	.	24AJJ
+=	=	=
+!	!	!LO:TUP:r=8
+4G	8f#L	24f#LL
+.	.	24c#
+.	.	24AJ
+!	!	!LO:TUP:r=8
+.	8eJ	24eL
+.	.	24c#
+.	.	24AJJ
+!	!	!LO:TUP:r=8
+4F#)	4a)	24aLL
+.	.	24d
+.	.	24AJ
+!	!	!LO:TUP:r=8
+.	.	24dL
+.	.	24A
+.	.	24dJJ
+=	=	=
+*Xtuplet	*Xtuplet	*Xtuplet
+4C#(	8r	24r
+.	.	24ALL
+.	.	24eJ
+.	8g(	24gL
+.	.	24e
+.	.	24AJJ
+4D	8gL	24gLL
+.	.	24e
+.	.	24AJ
+.	8f#J	24f#L
+.	.	24d
+.	.	24AJJ
+=	=	=
+4G	8f#L	24f#LL
+.	.	24c#
+.	.	24AJ
+.	8eJ	24eL
+.	.	24c#
+.	.	24AJJ
+4F#)	4a)	24aLL
+.	.	24d
+.	.	24AJ
+.	.	24dL
+.	.	24A
+.	.	24dJJ
+=	=	=
+4F#(	8r	24r
+.	.	24dLL
+.	.	24aJ
+.	8cn(	24cnL
+.	.	24a
+.	.	24dJJ
+8GL	8bL	24bLL
+.	.	24g
+.	.	24dJ
+8AJ	8aJ	24aL
+.	.	24f#
+.	.	24dJJ
+=	=	=
+8BL)	8aL	24aLL
+.	.	24fn
+.	.	24dJ
+8BJ(	8g#J	24g#L
+.	.	24f
+.	.	24dJJ
+8AL	8aL	24aLL
+.	.	24f
+.	.	24dJ
+8G#J	8bJ	24bL
+.	.	24f
+.	.	24dJJ
+=	=	=
+*^	*	*
+4ryy	8GnL	8eL	24eLL
+.	.	.	24c#
+.	.	.	24AJ
+.	8F#XJ	8f#XJ	24f#XL
+.	.	.	24d
+.	.	.	24AJJ
+8ryy	8EL	8aL	24aLL
+.	.	.	24d
+.	.	.	24BJ
+8AA	16AAL	16gL	24gL
+.	.	.	24c#
+.	16GJJ	16eJJ	.
+.	.	.	24eJJ
+*v	*v	*	*
+=	=	=
+*tuplet	*Xtuplet	*Xtuplet
+8D[) 8F#[L	4d)	24dLL
+.	.	24A
+.	.	24dJ
+24D_ 24F#_L	.	24f#L
+24D] 24F#]	.	24dJJ
+24A(JJ	.	24r
+24dLL	4ryy	8r
+24A	.	.
+24F#J	.	.
+24AL	.	8ryy
+24F#	.	.
+24D)JJ	.	.
+=:|!	=:|!	=:|!
+8D[ 8F#[L	8d	24d(
+.	.	24A
+.	.	24d
+24D_ 24F#_L	8ryy	24f#
+24D] 24F#]	.	24d)
+24AJJ	.	24r
+*	*tuplet	*tuplet
+24r	4ryy	24a(
+24r	.	24f#)
+24d	.	24r
+24r	.	24dd(
+24r	.	24a)
+24f#	.	24r
+=	=	=
+*Xtuplet	*Xtuplet	*Xtuplet
+8r	8ryy	24ff#(LL
+.	.	24f#
+.	.	24aJ)
+8d(	8ff#(	24ff#L
+.	.	24f#
+.	.	24aJJ
+8c#L	8ff#L	24ff#LL
+.	.	24f#
+.	.	24a#J
+8A#J	8eeJ	24eeL
+.	.	24f#
+.	.	24cc#JJ
+=	=	=
+*tuplet	*	*
+8BL)	8eeL	24eeLL
+.	.	24f#
+.	.	24cc#J
+24BB(L	8ddJ	24ddL
+24D	.	24f#
+24EJJ	.	24bJJ
+8F#L	8ddL	24ddLL
+.	.	24f#
+.	.	24bJ
+8FF#)J	8cc#)J	24cc#L
+.	.	24f#
+.	.	24a#JJ
+=	=	=
+8d(L	8r	24r
+.	.	24f#LL
+.	.	24bJ
+8dJ	8ff#(	24ff#L
+.	.	24f#
+.	.	24bJJ
+8c#L	8ff#L	24ff#LL
+.	.	24f#
+.	.	24bJ
+8F#J	8eeJ	24eeL
+.	.	24f#
+.	.	24a#JJ
+=	=	=
+8BL)	8eeL	24eeLL
+.	.	24f#
+.	.	24cc#J
+24BB(L	8ddJ	24ddL
+24D	.	24f#
+24EJJ	.	24bJJ
+8F#L	8ddL	24ddLL
+.	.	24f#
+.	.	24bJ
+8FF#)J	8cc#)J	24cc#L
+.	.	24f#
+.	.	24a#JJ
+=	=	=
+*Xtuplet	*	*
+4B	8r	24r
+.	.	24dLL
+.	.	24f#J
+.	4dd(	24ddL
+.	.	24f#
+.	.	24dJJ
+4G^ 4B	.	24r
+.	.	24dLL
+.	.	24gJ
+.	8b)	24bL
+.	.	24g
+.	.	24dJJ
+=	=	=
+*	*v	*v
+4E^ 4B 4c#	24r
+.	24g(LL
+.	24bJ
+.	24cc#L
+.	24ee
+.	24ggJJ
+24F#LL(	8ff#L
+24B	.
+24dJ	.
+24F#L	8f#)J
+24A#	.
+24c#)JJ	.
+=	=
+*	*^
+4B^ 4d	8r	24r
+.	.	24f#LL
+.	.	24bJ
+.	4dd(	24ddL
+.	.	24b
+.	.	24f#JJ
+4G^ 4B	.	24r
+.	.	24dLL
+.	.	24gJ
+.	8b)	24bL
+.	.	24g
+.	.	24dJJ
+=	=	=
+*	*v	*v
+4E^ 4B 4c#	24r
+.	24g(LL
+.	24bJ
+.	24cc#L
+.	24ee
+.	24ggJJ
+24F#LL(	8ff#L
+24B	.
+24dJ	.
+24F#L	8f#)J
+24A#	.
+24c#)JJ	.
+=	=
+24F#LL(	8ff#^L
+24B	.
+24dJ	.
+24F#L	8f#^J
+24A#	.
+24c#)JJ	.
+24F#LL(	8ff#^L
+24B	.
+24dJ	.
+24F#L	8f#^J
+24A#	.
+24c#)JJ	.
+=	=
+4F#^	24r
+.	24c#(LL
+.	24f#J
+.	24a#L
+.	24f#
+.	24c#)JJ
+4E^	24r
+.	24c#(LL
+.	24f#J
+.	24a#L
+.	24f#
+.	24c#)JJ
+=	=
+*-	*-

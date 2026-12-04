@@ -41,6 +41,9 @@ and one of:
                pads its voices with rests the print does not have
   hide_rest    {"column": c}: the rest of the field at `line`, column c, is not drawn: one voice's
                padding where the staff's other voice, or this one elsewhere, has its rests printed
+  show_rest    {"column": c}: the hidden rest (kern's `ryy`) of the field at `line`, column c, is
+               drawn: padding the print does draw. On a line inside a move's range the rest is the
+               move's padding (hidden_rest_like), and c counts the columns as the move leaves the line
   articulate   {"column": n, "mark": "'" or "^" or "`"}: adds a staccato, accent or wedge to the
                note at `line` in that column, counted from 0; with "ambiguous": true it is a mark
                the print leaves between dot and wedge, stored as a staccato and flagged for
@@ -70,6 +73,7 @@ RHYTHM = re.compile(r"\d+(?:%\d+)?\.*")
 BEAM_MARKS = re.compile(r"[LJKk]")
 SLUR_MARKS = re.compile(r"[()]")
 REST = re.compile(r"^\d+(?:%\d+)?\.*r")
+HIDDEN_REST = re.compile(r"^\d+(?:%\d+)?\.*ryy")
 # Humdrum's way to flag single notes; the scorer's parser turns it into the note's colour.
 AMBIGUOUS_SIGNIFIER = "i"
 AMBIGUOUS_COLOR = "#abcdef"
@@ -96,6 +100,10 @@ def hidden_rest_like(field: str) -> str:
     move leaves gaps on both sides that the print fills with nothing: the vacated staff stays
     blank, and the moved notes are one voice beamed across (038, 062, 047, 067, 012, 058)."""
     return RHYTHM.search(field)[0] + "ryy"
+
+
+def rest_shown(field: str) -> str:
+    return re.sub(r"^(\d+(?:%\d+)?\.*r)yy", r"\1", field)
 
 
 def rest_hidden(field: str) -> str:
@@ -444,7 +452,55 @@ def listed_moves(notes: dict[str, list[int]], first: int, last: int) -> list[set
     return [set(notes.get(str(n + 1), [])) for n in range(first, last)]
 
 
-IN_PLACE = {"articulate", "slur", "beams", "slash_grace", "hide_rest", "show_accidental"}
+IN_PLACE = {"articulate", "slur", "beams", "slash_grace", "hide_rest", "show_rest", "show_accidental"}
+MOVES = ("move_up", "move_down", "staff_down")
+
+
+def with_rest_shown(line: str, override: dict) -> str:
+    fields = line.split("\t")
+    column = override["show_rest"]["column"]
+    if not HIDDEN_REST.match(fields[column]):
+        raise ValueError(f"{override['page']} line {override['line']}: show_rest found no hidden rest in column {column}: {fields[column]!r}")
+    fields[column] = rest_shown(fields[column])
+    return "\t".join(fields)
+
+
+def move_holding(override: dict, overrides: list[dict]) -> dict | None:
+    """The move whose range holds the override's line, if any; two would leave its columns ambiguous."""
+    holding = [o for o in overrides for kind in MOVES if kind in o and o["line"] <= override["line"] <= o[kind]["last_line"]]
+    if len(holding) > 1:
+        raise ValueError(f"{override['page']} line {override['line']}: {len(holding)} moves hold the line, not 1")
+    return holding[0] if holding else None
+
+
+def rewritten_after(override: dict, overrides: list[dict]) -> bool:
+    """Whether a hide_rests or replace applied after the override rewrites its line, undoing it (order_on_page: a
+    replace goes before the edits of its own first line, a hide_rests after them)."""
+    line = override["line"]
+    return any(o["line"] <= line <= o["hide_rests"]["last_line"] for o in overrides if "hide_rests" in o) or \
+        any(o["line"] < line <= o["replace"]["last_line"] for o in overrides if "replace" in o)
+
+
+def rests_shown_by_move(overrides: list[dict]) -> dict[int, list[dict]]:
+    """show_rest overrides inside a move's range, by the move's id(): the rest they show is the move's own
+    padding, so they apply to what the move writes, not to the line before it (Polish 057, 047, 062, 2026-12-03)."""
+    by_move = defaultdict(list)
+    for override in filter(lambda o: "show_rest" in o, overrides):
+        if rewritten_after(override, overrides):
+            raise ValueError(f"{override['page']} line {override['line']}: show_rest inside a hide_rests or replace range would be undone")
+        if (move := move_holding(override, overrides)) is not None:
+            by_move[id(move)].append(override)
+    return by_move
+
+
+def with_padding_shown(written: list[str], first: int, last: int, shown: list[dict]) -> list[str]:
+    """A move's lines (gold lines first+1 to last, 1-based) with the listed padding rests drawn. Every move writes
+    its spine splits, then one line per gold line, then one merge line."""
+    opening = len(written) - (last - first) - 1
+    for override in shown:
+        at = opening + override["line"] - 1 - first
+        written[at] = with_rest_shown(written[at], override)
+    return written
 
 
 def order_on_page(override: dict) -> tuple[int, int]:
@@ -457,12 +513,27 @@ def order_on_page(override: dict) -> tuple[int, int]:
     return override["line"], kind
 
 
+def moved(lines: list[str], override: dict, first: int, last: int) -> list[str]:
+    """What a move (move_up, move_down or staff_down) writes in place of lines first to last."""
+    if "staff_down" in override:
+        return staff_moved_down(lines[first:last], override["staff_down"]["lower_columns"])
+    if "move_down" in override:
+        notes = override["move_down"].get("notes")
+        moves = None if notes is None else listed_moves(notes, first, last)
+        return moved_down(lines, first, last, moves, override["move_down"].get("column"))
+    return moved_up(lines[first:last], listed_moves(override["move_up"]["notes"], first, last), override["move_up"].get("column", 0))
+
+
 def corrected(text: str, overrides: list[dict]) -> str:
     lines = text.split("\n")
     # From the bottom up, so that earlier line numbers still mean the unchanged page. On one
     # line (order_on_page), line edits come before a move, which opens its range by inserting a
     # line there, and a tuplet-number line, inserted before the line, comes last.
+    shown_by_move = rests_shown_by_move(overrides)
+    shown_in_moves = {id(o) for shown in shown_by_move.values() for o in shown}
     for override in sorted(overrides, key=order_on_page, reverse=True):
+        if id(override) in shown_in_moves:
+            continue
         first = override["line"] - 1
         if "tuplet_numbers" in override:
             lines.insert(first, tuplet_numbers_line(lines[first], override["tuplet_numbers"]))
@@ -482,6 +553,8 @@ def corrected(text: str, overrides: list[dict]) -> str:
                 raise ValueError(f"{override['page']} line {override['line']}: hide_rest found no rest in column {column}: {fields[column]!r}")
             fields[column] = rest_hidden(fields[column])
             lines[first] = "\t".join(fields)
+        elif "show_rest" in override:
+            lines[first] = with_rest_shown(lines[first], override)
         elif "show_accidental" in override:
             at = override["show_accidental"]
             lines[first] = with_accidental_display(lines[first], at["column"], at["note"], with_accidental_shown)
@@ -491,21 +564,12 @@ def corrected(text: str, overrides: list[dict]) -> str:
             lines[first:override["replace"]["last_line"]] = override["replace"]["lines"]
         elif "end_after" in override:
             lines[first + 1:] = ["\t".join(["*-"] * len(lines[first].split("\t"))), ""]
-        elif "staff_down" in override:
-            last = override["staff_down"]["last_line"]
-            lines[first:last] = staff_moved_down(lines[first:last], override["staff_down"]["lower_columns"])
         elif "hide_rests" in override:
             last = override["hide_rests"]["last_line"]
             lines[first:last] = [with_rests_hidden(line) for line in lines[first:last]]
-        elif "move_down" in override:
-            last = override["move_down"]["last_line"]
-            notes = override["move_down"].get("notes")
-            moves = None if notes is None else listed_moves(notes, first, last)
-            lines[first:last] = moved_down(lines, first, last, moves, override["move_down"].get("column"))
         else:
-            last = override["move_up"]["last_line"]
-            lines[first:last] = moved_up(lines[first:last], listed_moves(override["move_up"]["notes"], first, last),
-                                         override["move_up"].get("column", 0))
+            last = next(override[kind]["last_line"] for kind in MOVES if kind in override)
+            lines[first:last] = with_padding_shown(moved(lines, override, first, last), first, last, shown_by_move[id(override)])
     if any(o.get("articulate", {}).get("ambiguous") for o in overrides):
         lines = [*[line for line in lines if line], AMBIGUOUS_DECLARATION, ""]
     return "\n".join(lines)

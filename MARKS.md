@@ -1353,3 +1353,138 @@ alone differ by seed: Polish 3.033 vs 3.162, Spec 5 4.179 vs 4.486, so arms need
 control seed 0 reads pooled +0.205 [+0.030, +0.398], a seed artefact). Q21 (revised beamed-grace builder) not run: its agent
 was stopped at about 12:53; train/seq/grace_figures.py and its test are untested and ungraded. Scratch: the session
 scratchpad grace_ab/out (*_s1).
+
+### 2026-12-02 18:45: articulation stacked with fingering, Q8: rebuilt real bars (Solution Review https://claude.ai/artifact/QX6syHpF96TgEN7TFQdihf)
+
+Question added with the user's yes: what, besides the numeral, makes the stacked mark fail on the scan but not on
+renders? 8 failing systems rebuilt in Verovio (31761040752289 p157, BSG 7_1 p009, Op. 38 p020, Heller Op. 47 p020,
+p021, p024; Peters p038 and BSG 8 p016 from the non-numeral group): the stored E reading's notes, voices, beams, slurs
+and stems with gold's missed marks written back, the mark on the scan's side, the scan's digit moved and sized in the
+SVG to the scan's offset; training's options in all 5 fonts, the scan's interline, staff spacing, width, crop height
+and staff rows. Teacher-forced on the scan's E reading (dpo_control, CPU) and read at beam 4. Scratch: the session
+scratchpad `sr_finger_rebuild/` (rebuild.py, variants.py, grid.py, reverse.py, long_accent.py, heller_weight.py,
+build_close.py, ft_close.py, run_pilot.sh, compare.py, summary.py).
+- **What decides it: the white gap between numeral and mark.** The editions leave 0.05-0.3 interline, Verovio 0.54-0.59.
+  At the scan's gap 4 of 6 numeral-sensitive rebuilds fail like the scan (median p over fonts: p157 0.23, BSG p009
+  0.18, Op. 38 p020 0.04, Heller p024 0.02; no numeral 0.79-0.89); beam 4 drops the mark in 1/5, 0/5, 5/5 written,
+  0/5 fonts. Heller p020, p021 and BSG p016 read even at the editions' gap, also with their 2.1-il accents; on the
+  scan the render's accent fixes them (their accent shape is part of their cause). Peters p038's rebuild put the
+  numeral on the wrong side (measurement error); on the scan nothing lifts it.
+- **Tried, no effect on its own:** numeral 1 px bolder, every stroke 1 px heavier, algorithmic grey paper and ink with
+  grain (looks.scan_paper), training's degradation, all together; note density (already justified to the scan's width).
+  **Crop height adds to it:** cases p157/p009/Op. 38, gap 0.1 il: p > 0.5 in 6/15 draws at a training-like crop, 3/15 at
+  28 il, 0/15 at the scan's 31-36 il. Reverse on the real crops: numeral moved out to 0.55-1.2 il lifts 5 of 8 over
+  0.5; Op. 38 p020 lifts only when the crop is cut to its own rows (0.60); binarizing or thinning lifts none.
+- **Training counts:** stacked marks are 3.1% of drawn marks (Q1), all at Verovio's rule gap: 0 at the editions'.
+  Crop heights: E's dev crops median 28.5 il (Spec 5), 31.5 (Polish); training renders 23.3-25.5, 12-30% over 28.
+- **Pilot (2.1 at the editions' gap):** Q4's fingered systems, labels byte-identical, every stacked numeral pulled in
+  to 0.05-0.35 il (about 12,500 moved); fine-tuned exactly as Q4 (seed 0, same pools), matched control ft_plain.
+  Greedy dev under E: Polish +0.119 [-0.133, +0.375], Spec 5 +0.142 [-0.041, +0.316], pooled +0.131 [-0.019, +0.288]
+  (worse). Accents missing Polish 33 to 25, Spec 5 60 to 41; staccatos extra 31 to 46 and 70 to 116, missing 40 to 53
+  and 121 to 130. In-scope pages, beam 4: stacked marks written 10 to 21 of 39. Not adopted.
+- **Recommendation unchanged:** 2.6, live with it; the next candidate is a close-numeral arm without the staccato cost
+  (numerals pulled in over accents and tenuti only), on matched seeds.
+- Beam 4 on the real crops (dpo_control): 0 of 8 marks written as printed, binarized or thinned; 6 of 8 with the
+  numeral moved out to 1.2 il.
+- GPU 81 minutes (sr_finger_rebuild/gpu_minutes.log): fine-tune 7, dpo_control reads of every rebuild 33, in-scope
+  reads 2 x 10, dev 18, real-crop reads 3. The arm's reads of the rebuilds and real-crop edits were stopped (budget,
+  then the shared lock busy for 30 minutes). No Vast.
+
+### 2026-12-02 19:30: articulation between the staves, Q13-Q15 (fixing 3.3) (Solution Review https://claude.ai/artifact/M1P977CHyCtp16zs7EFXr4; Problem Review https://claude.ai/artifact/VztF9iqvMg36THiafn7b7p, 3.3)
+The user's rulings (chat, 2026-12-02): 2.6 approved for the next full run despite crop E's +0.091 [-0.047, +0.235];
+3.2 lived with; 3.3 to be fixed. Q13-Q15 queued and answered. Nothing adopted; no repo code. Scratch is in the session
+scratchpad, `sr_between_33/` (count_pilot_dots.py, eye_pilot_dots.py, staccato_places.py, build_dots.py, ft_dots.py,
+read_synth.py, read_pages33.sh, read_dev.sh, run_pilot.sh, stacc33.py, compare_dev.py, q15/trace.py and cases).
+- **Q13, why the 2.6 pilot missed beside-stem dots:** dose, partly placement. 262 of its 4,834 systems had a dot moved;
+  the fine-tune saw about 160 such crops once each. Of the moved dots in staccato-only training crops, 328 were BSG's
+  case (stem down) and 538 the mirror (stem up), and 21% landed on a staff line. Labels were right.
+- **Q14, beside-stem arm** (4,287 crops of two-voice staccato systems, 11,090 dots moved in to 0.9-2.4 il, inside the
+  staff put in a space; ft_plain's recipe, pool held at 4,354; control ft_plain):
+  - synthetic 1-il cell 0% to 100% (clean and scan); 2 il 92/87% to 100/100%;
+  - 3.3 dots missed on the five pages, beam 4, crop E: 12 to 7 (BSG 4 to 1); staccatos added there 4 to 21;
+  - dev greedy crop E: Polish +0.039 [-0.220, +0.295], Spec 5 +0.068 [-0.121, +0.241], pooled +0.054 [-0.108,
+    +0.203]; staccatos missed 161 to 116, added 101 to 272 (runs of sixteenths: Heller Op. 45 p045 +36, Op. 53 p017
+    +28). Fails the guardrail.
+- **Q15, tracing:** Op. 85 p010 bar 24's dot sits between a slur end and the beam (p 0.36; slur whited 0.43 and
+  written; enlarged 0.06). Heller Op. 47 p024 bar 47 chord 2: no edit lifts p above 0.05, not even a read dot's ink
+  pasted in; unexplained at step 1.
+- **Q15, jitter arm** (3,950 crops; on 70% of staccato systems head-side dots moved out to at most 2.6 il and shrunk
+  to 0.6-1.0): synthetic 2.5 il at 0.7 size 18/15% to 100/100%; 3.3 dots missed 12 to 3 (138300 bar 1 3 to 0, Polish
+  079 1 to 0); dev Polish +0.257 [+0.018, +0.500], Spec 5 +0.142 [-0.147, +0.515], pooled +0.200 [+0.008, +0.420];
+  staccatos added 101 to 404. Fails: worse beyond noise.
+- **Correction:** under crop E the 2.6 pilot (ft_marks) misses 1 BSG dot against ft_plain's 4 (Q6's "3.3 pages
+  unchanged" was the old crop), for staccatos added 101 to 130. The approved 2.6 builder leaves those dots out.
+- **Recommendation:** no 3.3 builder for the next run. User's call: live with 3.3, a thin-mix pilot of both arms
+  (about 1 arm crop in 16, about 50 GPU min; the reviewer's lean), or the 2.6 pilot's dots back in long_accents.
+- Synthetic reads go through `sr_between_33/read_synth.py`: seq_pages.best_readings now takes the cropping before the
+  decoding, and between_staves/synth.py still passed the decoding in its place (first run failed loudly). ft_plain's
+  dot2 cells reproduce the 2026-12-01 numbers exactly.
+- GPU about 165 minutes on the shared lock (estimate; the lock was shared with another agent from 15:02 to 19:15):
+  fine-tunes 2 x 7, synthetic reads 6, 3.3 pages 5 arms, dev 2 arms. Over the 150-minute budget by about 15. No Vast.
+  CPU builds about 7 minutes; CPU crop traces.
+
+### 2026-12-03 07:50: strong accent drawn as V, Q10 and Q11 (2.1b dotted rows; revised dotted-wedge builder) (Solution Review https://claude.ai/artifact/LtpzcBa8Tox2rtR89kMYV6)
+
+All readings are under crop E pinned (`--crop-model runs/crop_model/best.pt`, since the default moved to the ownership retrain at 02:01) and run without give-back, as the controls were. No arm ran after the switch; the runs still queued were restarted with E pinned. Scratch code is in the session scratchpad sr_strong_v3/. Paired page bootstrap, 5,000 resamples; pooled = the mean of the two sets.
+
+- **Q10, 2.1b** (dotted_rows.py on train/seq/v_accents.py): every beam-1 group holding a V note is dotted, the V note included, in drawing and label.
+  - Data: the v arm's own 860 systems; 307 relabelled, by staccatos only. V notes in a dotted row 50 to 352. Fine-tuned with the v arm's recipe and seed.
+  - p041 system 1, beam 4: v arm read 1 / gate 5 / dotted row 4 / bar 4 3; 2.1b read 8 / 1 / 1 / 3.
+  - Lemoine-look dotted-row renders: Vs written 77-110 of 160 for the v arm, 155-156 for 2.1b.
+  - In scope (15 pages): strong accents missed 46 (ft_plain), 31 (v arm), 14 (2.1b); extra 3, 5, 10; page cost 1,483, 1,401, 1,560 (Op. 46 p017 missed bars, hidden triplets on p022 and p041).
+  - Dev against the v arm: Polish -0.043 [-0.198, +0.113], Spec 5 +0.005 [-0.152, +0.161], pooled -0.019 [-0.128, +0.090]. Staccatos missed 63 to 53 (Polish) and 152 to 147 (Spec 5).
+  - Against ft_plain both fail the bar: 2.1b pooled +0.175 [+0.023, +0.340]; the v arm, re-read under E, +0.194 [+0.020, +0.382].
+  - Recommendation: 2.1b in place of 2.1, as a new option of v_accents.py with the default unchanged. The user's call; the option is not written yet.
+- **Q11, revised dotted wedges** (wedge_designs.py): negatives on all other stem-down notes. P(wedge | dotted stem-down) in labels: 3.9% (w_rate), 12.5% (w_neg), against 46% for Q9. The real rate is 0.6-0.8%.
+  - w_rate seed 0 against ft_plain: pooled +0.147 [-0.072, +0.391]; staccatos missed +5 / -11; in scope 19 of 19 wedges read; no false wedges on p039.
+  - w_rate seed 1 against ft_control_s1: pooled -0.093 [-0.286, +0.132]; staccatos missed +26 / +12, with extras -28 / -30.
+  - w_neg seed 0: pooled +0.165 [-0.026, +0.371]; staccatos missed +21 / +18. Fails like Q9.
+  - Seed noise in staccatos missed (ft_plain against ft_control_s1): 40 vs 49 and 121 vs 135.
+  - Verdict: close but not clean; not recommended alone, the user's call.
+- p041 bar 4 (3 Vs) is not moved by any reader or edit; it stays open.
+- GPU 206 minutes on the shared lock, counted only while held. That is over the 180-minute budget by about 26, mostly two dev re-reads of the v arm under E and one in-scope read slowed by contention. No Vast.
+
+### 2026-12-03 16:25: 2.1b ported to train/seq/v_accents.py and put in the next run's mix (Solution Review https://claude.ai/artifact/LtpzcBa8Tox2rtR89kMYV6)
+
+The user approved 2.1b at about 16:25 ("put it into the next run").
+
+- **Option:** `--v-accents dotted-rows` in train/build_seq_dataset.py. It is `strong_accents_below_in_dotted_rows` in train/seq/v_accents.py, ported from sr_strong_v3/dotted_rows.py with the same rules. Plain `--v-accents` (`plain`) is unchanged. `Style.v_accents` is now the drawing's name, `V_ACCENT_DRAWINGS`, in place of a bool.
+- **Pilot match:** rebuilt from the v arm's 392 scores with the pilot's arguments (`--systems-per-score 10 --tuplet-hiding often`). Both `plain` and `dotted-rows` match the pilot's v21_plain and v21b_plain byte for byte. That is 860 systems; 307 are relabelled, by 2,434 staccatos and nothing else.
+- **Tests:** 7 new tests in train/test_v_accents.py, 12 in all, covering:
+  - every note of a V row is dotted, and no other row;
+  - the label dots exactly the drawn notes;
+  - chords, rests, graces and notes already dotted;
+  - a lone V, a stem-down strong accent and a second voice are left alone;
+  - the default is plain 2.1.
+  All pass, along with the other build_seq_dataset tests (96 in all).
+- **By eye** (docs/TRAINING_DATA_CHECKS.md): 4 relabelled crops, 000415/s0, 000467/s0, 000026/s0 and 000375/s1. In each, the V row's notes are dotted in the drawing and the label. Strong accents match (V below, ˄ above) and graces get no dot. No mismatch.
+- **Mix:** pdmx_v_accents_dotted_rows replaces pdmx_v_accents in scripts/build_seq_data.sh and scripts/train_seq.sh, on the same systems, as the pilot did. Not built or trained yet.
+- **Open:** the guardrail allows at most 6 extra strong accents in scope. The pilot dose writes 10, and the dose is kept, so the full run decides.
+
+### 2026-12-03 17:24: printed strokes, either staccato or staccatissimo in gold; Solution Review phase 1
+
+The user's ruling (about 16:40 ET): "for gold, have an option to allow either staccato or staccatissimo and enable for these",
+"mark these specific bars as acceptable for either". Logged in Gold confirmed by you.
+- **Notes, each checked by eye on the page image:** 59, matching the glyph survey's 59 units. Polish 065: its 43 ambiguous flags
+  (eval/polish_overrides.jsonl, `articulate` with `"ambiguous": true`) all stand, so Polish gold is unchanged (a scratch rebuild is
+  byte-identical to runs/analysis_2026-12-03/rest_gold_2/gold_polish_print; score.sh unchanged). Spec 5: 16 notes as the new print-fix
+  kind `either_staccato` in eval/spec5_print_fixes.jsonl (bars 0-based): Op. 19b FE mono p005 bar 3 (F5 at 1/2 and 1), bar 38 (C5 at
+  1, B4 at 5/4); p006 bar 44 (A3 at 1), bar 45 (A3 at 0 and 1; lower A2 at 0 and 1); p013 bar 4 lower (G#3 at 2); Op. 53 FE colour
+  p017 bar 12 (E4, F#4, G#4, A4, B4, C#5 at 0 to 5/2). Round dots, not strokes: Op. 53 p005, p007, p017 bar 4; Op. 19b p011; Op. 19b
+  p006 bar 35 (portato). Op. 19b p013 bar 5's G#3 mark could not be read, so it is not flagged.
+- **Scorer (eval/omr_ned.py, md5 94a1f7a0):** `either_staccato` colours gold's staccato with gold_overrides.py's ambiguous colour,
+  so `--ambiguous-marks` (on in the headline) refunds a staccatissimo read there; a missing mark is still charged. Strict: a key other
+  than staff/onset/pitch/length/voice/bar, a listed note with no staccato, or (any non-slur kind) no notes listed fails the page.
+  `ambiguous_notes` now also takes a chord flagged on itself. 9 tests in eval/test_omr_ned.py (class EitherStaccato), each failing
+  without the feature; all 295 eval tests pass.
+- **Rescore** (dpo_control's crop-E readings, crop_adopt/reads/learned, headline flags, old vs new code and fixes): 0 pages move;
+  Polish 2.632, Spec 5 3.594 both ways. Expected: the reader writes no staccatissimo, so the 59 units stay charged as missing.
+- **Gold proposals for the user, not applied:** strokes gold lacks on Polish 065 bar 12 and bar 16 (D#5 at 3/8, E5 at 1/2, G#5 at 7/8,
+  B5 at 1) and bar 38 (chord A4.C5.F#5 at 3/8), and on Op. 19b p006 bar 44 lower (A1.A2 at 1); 065 bar 33 G5 at 1/2 is flagged but no
+  mark is visible; 065 bar 36 F#5 at 1/2 has a dot gold lacks; 065 bar 20 at 1, specks (uncertain).
+- **Solution Review, phase 1:** https://claude.ai/artifact/BeJwqdZyrUdt69nmB73iCM. Options: a staccatissimo token with truthful
+  labels (the user's direction); stop drawing strokes training cannot label; the token in the next full run; live with it. Found:
+  OLiMPiC's linearizer has no staccatissimo branch (the MusiCorpus builder uses the same one); train_seq.py --init already keeps a
+  fresh row for tokens added to the vocabulary (as arc:start was added, 2026-11-25), so the fine-tune pilot (Q1, about 1 GPU hour
+  after the user releases the GPU) needs no new mechanism. The delinearizer and output writers need a staccatissimo branch (Q3).
+- **GPU:** 0 minutes. No Vast.

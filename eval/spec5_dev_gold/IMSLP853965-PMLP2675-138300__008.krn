@@ -1,0 +1,176 @@
+**kern	**kern
+*clefF4	*clefG2
+*k[f#]	*k[f#]
+*M2/4	*M2/4
+48E' 48G'LLL	48B' 48e'LLL
+48E' 48G'	48B' 48e'
+48E' 48G'JJJ	48B' 48e'JJJ
+=	=
+*Xtuplet	*Xtuplet
+8.E 8.G	8.B 8.e
+48E' 48G'LLL	48B' 48e'LLL
+48E' 48G'	48B' 48e'
+48E' 48G'JJJ	48B' 48e'JJJ
+8.E 8.G	8.B 8.e
+48E' 48G'LLL	48B' 48e'LLL
+48E' 48G'	48B' 48e'
+48E' 48G'JJJ	48B' 48e'JJJ
+=	=
+4EE[ 4E[	4B( 4e 4g
+8EE] 8E]	8G 8B 8e)
+16r	16r
+*clefG2	*
+48e' 48g'LLL	48b' 48ee' 48bb'LLL
+48e' 48g'	48b' 48ee' 48bb'
+48e' 48g'JJJ	48b' 48ee' 48bb'JJJ
+=	=
+8.B 8.f#	8.b 8.dd# 8.bb
+48e' 48g'LLL	48b' 48ee' 48bb'LLL
+48e' 48g'	48b' 48ee' 48bb'
+48e' 48g'JJJ	48b' 48ee' 48bb'JJJ
+8.B 8.f#	8.b 8.dd# 8.bb
+48e' 48g'LLL	48b' 48ee' 48bb'LLL
+48e' 48g'	48b' 48ee' 48bb'
+48e' 48g'JJJ	48b' 48ee' 48bb'JJJ
+=	=
+4B[ 4d#[ 4f#[ 4b[	4dd#( 4ff# 4ddd#
+8B] 8d#] 8f#] 8b]	8ff# 8fff#)L
+8r	8A 8BJ
+*clefF4	*
+=	=
+2EEE 2EE	8G 8B 8eL
+.	8G 8B 8e
+.	8B 8e 8g
+.	8B 8f# 8aJ
+=	=
+*	*tuplet
+2EE 2E	8B 8e 8g 8bL
+.	24e' 24f#' 24a'L
+.	24e' 24g' 24b'
+.	24e' 24a' 24cc'JJ
+.	8e 8g 8bL
+.	16.B 16.e 16.g(L
+.	32f# 32a)JJk
+=	=
+*	*^
+4EE 4E	8e 8g 8bL	4ryy
+.	8e 8g 8b	.
+4AAA 4AA	8gg	8a 8ccL
+.	8ff#J	8a 8ccJ
+*	*v	*v
+=	=
+4.BBB 4.BB	4g( 4b 4ee
+.	8f# 8b 8dd#)L
+8B(	8f#(J
+=	=
+8eL	8g)L
+8d	8f# 8g
+8c	8e 8g
+8B)J	8d 8gJ
+=	=
+*	*^
+8A(L	8c 8gL	8ryy
+8D	24f#(L	8dL
+.	24a)	.
+.	24ccJJ	.
+8G	8g 8bL	8dJ
+8GG)J	16.gL	8B 8d#
+.	32f#JJk	.
+*	*v	*v
+=	=
+*	*^
+8CL	8c 8eL	4.ryy
+8AA 8E	8c 8eJ	.
+8GG 8E	8B 8eL	.
+8AA 8EJ	16.f#L	8F# 8A 8c
+.	32d#JJk	.
+*	*v	*v
+=	=
+*^	*^
+4.ryy	4.EE 4.E	8d#(	8F# 8A 8c
+.	.	4e)	4G 4B
+8BB 8B	8r	8ryy	8ryy
+*v	*v	*	*
+*	*v	*v
+=	=
+*^	*
+8E 8G 8B	4EEE 4EE	8e
+8E 8G 8B	.	8e
+8G 8B	4BBB 4BB	8e 8g
+8A 8B	.	8f# 8a
+*v	*v	*
+=	=
+4.EE 4.E	8B 8e 8g 8bL
+.	24A 24e 24f# 24aL
+.	24B 24e 24g 24b
+.	24c 24e 24a 24ccJJ
+.	8B 8e 8g 8bL
+8BBB 8BB	16.G 16.B 16.e 16.gL
+.	32A 32f# 32aJJk
+=	=
+4EE 4E	8B 8e 8g 8bL
+.	8B 8e 8g 8b
+4AA 4A	8b 8cc 8gg(
+.	8a 8cc 8ff#)J
+=	=
+4.BB 4.B	4g( 4b 4ee
+.	8f# 8b 8dd#)L
+8B(	8f#(J
+=	=
+8eL	8g)L
+8d	8f# 8g
+8c	8e 8g
+8B)J	8d 8gJ
+=	=
+*	*^
+8A(L	8c# 8gL	8ryy
+8D	24f#(L	8dL
+.	24a)	.
+.	24ccnJJ	.
+8G	8g 8bL	8dJ
+8GG)J	16.gL	8B 8d
+.	32fnJJk	.
+*	*v	*v
+=	=
+*	*^
+8CL	8c 8eL	4.ryy
+8AA 8E	8c 8eJ	.
+8GG 8E	8B 8eL	.
+8AA 8EJ	16.f#XL	8F#X 8A 8c
+.	32d#JJk	.
+*	*v	*v
+=	=
+*	*^
+4.EE 4.E	8d#(	8F# 8A 8c
+.	4e)	4G 4B
+8r	8B	8ryy
+*	*v	*v
+=	=
+*^	*
+8F# 8B	4BBB 4BB	8d#
+8F# 8B	.	8d#
+8G 8B	4BBB 4BB	8c# 8e
+24G	.	24c#' 24e'
+24A	.	24d#X' 24f#'
+24B	.	24e' 24g'
+*v	*v	*
+=	=
+*^	*
+8BBL	4BBB	8A 8d# 8f#L
+8BB	.	8A 8d# 8f#J
+8BB	4BBB	8B 8e 8gL
+8BBJ	.	24B' 24e' 24g'L
+.	.	24B' 24f#' 24a'
+.	.	24B' 24g' 24b'JJ
+*v	*v	*
+=	=
+8BBB 8BBL	8c 8e 8f# 8aL
+8BBB 8BB	24c' 24e' 24f#' 24a'L
+.	24e' 24g' 24b'
+.	24e' 24a' 24cc'JJ
+8BBB 8BB	8e 8g 8bL
+8BBB 8BBJ	24e' 24g' 24b'L
+.	24f#' 24a' 24dd#'
+.	24g' 24b' 24ee'JJ
+=	=
+*-	*-

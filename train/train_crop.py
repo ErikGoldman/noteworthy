@@ -3,19 +3,19 @@
 Loss: binary cross-entropy on ink pixels, paper weighted PAPER_WEIGHT. Validation on the last --val-pages pages:
 ink pixels right, and systems whose own ink's top and bottom rows the model gets within one interline.
 
-usage: train_crop.py PAGES_DIR OUT_DIR --steps N [--batch B] [--workers W] [--squeeze P [--stretch IL]] [--furniture P]
-                     [--pull-pedal MASKS_DIR [--pull-chance P]] [--move-classes DIR [DIR ...] [--move-chance P]
-                     [--move-weight N]] [--init CHECKPOINT]
+usage: train_crop.py PAGES_DIR OUT_DIR --steps N [--batch B] [--workers W] [--seed S] [--squeeze P [--stretch IL]]
+                     [--furniture P] [--move-class MASKS_DIR WEIGHT ...] [--move-chance P] [--move-corner P]
+                     [--init CHECKPOINT]
+  --seed S       the network's initial weights and the training stream (default 0)
   --squeeze P    each training system's gaps to its neighbours squeezed with probability P (gap_squeeze.py); 0 as
                  the adopted model was trained. Validation is never squeezed.
   --stretch IL   with each squeeze, up to IL interlines of paper inserted in the gap's other part (default 0)
   --furniture P  footers, page numbers, headers and margin lines, labelled nobody's, drawn on a share P of training
                  pages (page_furniture.py); 0 as the adopted model was trained
-  --pull-pedal   Ped. rows moved toward the neighbouring system (class_pull.py), from render_class_masks.py's pedal
-                 masks in MASKS_DIR, in each gap holding one with probability --pull-chance (default 0.8)
-  --move-classes class ink (render_class_masks.py masks in each DIR, e.g. fingering, tempo, dir) moved near the other
-                 system and away from its own (class_moves.py), with probability --move-chance (default 0.8); the
-                 systems of pages holding such ink drawn --move-weight times as often (default 1)
+  --move-class   one class's ink (render_class_masks.py masks in MASKS_DIR: fingering, Ped., ...) moved near the other
+                 system and away from its own (class_moves.py) with probability --move-chance (default 0.8), a share
+                 --move-corner of the moves into the dev fingering's corner (default 0); the systems of pages
+                 holding that class drawn WEIGHT times as often. Repeat it for each class.
   --init         start from these weights (a fine-tune) instead of random ones
 scripts/train_crop.sh runs it as the adopted model was trained (README there). Writes OUT_DIR/best.pt (best validation
 edges_within_1il), last.pt and log.jsonl.
@@ -32,9 +32,8 @@ import torch
 from torch.utils.data import DataLoader, IterableDataset, get_worker_info
 
 from class_moves import ClassMove
-from class_pull import ClassPull
 from crop_net import INTERLINE, CropNet, band_channel, model_input, window_rows
-from gap_squeeze import squeezed
+from gap_squeeze import GapSqueeze
 from page_furniture import Furniture
 from render_crop_masks import OVERLAP
 from seq.data import degrade
@@ -52,17 +51,14 @@ def systems_of(paths: list[Path]) -> list[tuple[Path, int]]:
     return items
 
 
-def sample(path: Path, k: int, rng: np.random.Generator | None, degrade=None, squeeze: float = 0.0,
-           stretch: float = 0.0, page_augments=()):
-    """Window, band channel, target (own ink 1), weight; random width crop, degradation, gap squeeze and the page
-    augments (each (rng, path, page, owner, bands, k) -> (page, owner, bands)) when rng is given."""
+def sample(path: Path, k: int, rng: np.random.Generator | None, degrade=None, page_augments=()):
+    """Window, band channel, target (own ink 1), weight; random width crop, degradation and the page augments (each
+    (rng, path, page, owner, bands, k) -> (page, owner, bands), in order) when rng is given."""
     z = np.load(path)
     page, owner, bands = z["page"], z["owner"], [tuple(b) for b in z["bands"]]
     if rng is not None:
         for augment in page_augments:
             page, owner, bands = augment(rng, path, page, owner, bands, k)
-    if rng is not None and squeeze > 0:
-        page, owner, bands = squeezed(rng, page, owner, bands, k, squeeze, int(round(stretch * INTERLINE)))
     rows = window_rows(bands[k], page.shape[0])
     window, own = page[rows[0]:rows[1]], owner[rows[0]:rows[1]]
     if rng is not None and window.shape[1] > CROP_WIDTH:
@@ -77,16 +73,15 @@ def sample(path: Path, k: int, rng: np.random.Generator | None, degrade=None, sq
 
 
 class Systems(IterableDataset):
-    def __init__(self, items, seed, degrade, squeeze=0.0, stretch=0.0, page_augments=()):
-        self.items, self.seed, self.degrade = items, seed, degrade
-        self.squeeze, self.stretch, self.page_augments = squeeze, stretch, page_augments
+    def __init__(self, items, seed, degrade, page_augments=()):
+        self.items, self.seed, self.degrade, self.page_augments = items, seed, degrade, page_augments
 
     def __iter__(self):
         info = get_worker_info()
         rng = np.random.default_rng(self.seed + (info.id if info else 0))
         while True:
             path, k = self.items[int(rng.integers(len(self.items)))]
-            yield sample(path, k, rng, self.degrade, self.squeeze, self.stretch, self.page_augments)
+            yield sample(path, k, rng, self.degrade, self.page_augments)
 
 
 def padded(batch):
@@ -119,30 +114,33 @@ def validate(model, items, device) -> dict:
     return {"ink_accuracy": right / max(total, 1), "edges_within_1il": rows_right / max(len(items), 1)}
 
 
+def class_moves(args) -> list[tuple[ClassMove, int]]:
+    """Each --move-class's hook, with its weight."""
+    return [(ClassMove(Path(masks), args.move_chance, INTERLINE, args.move_corner), int(weight))
+            for masks, weight in args.move_class]
+
+
 def page_augments(args) -> tuple:
+    """The page augments in the order they apply: furniture, class moves, then the squeeze, which moves what the
+    others drew."""
     augments = []
-    if args.pull_pedal:
-        augments.append(ClassPull(args.pull_pedal, args.pull_chance, INTERLINE))
     if args.furniture > 0:
         augments.append(Furniture(args.furniture, INTERLINE))
-    if args.move_classes:
-        augments.append(class_move(args))
+    augments += [move for move, _ in class_moves(args)]
+    if args.squeeze > 0:
+        augments.append(GapSqueeze(args.squeeze, int(round(args.stretch * INTERLINE))))
     return tuple(augments)
 
 
-def class_move(args) -> ClassMove:
-    return ClassMove(tuple(args.move_classes), args.move_chance, INTERLINE)
-
-
 def weighted(items: list[tuple[Path, int]], args) -> list[tuple[Path, int]]:
-    """items, those on pages holding class ink (--move-classes) repeated --move-weight times in all."""
-    if not args.move_classes or args.move_weight <= 1:
-        return items
-    move = class_move(args)
-    return items + [item for item in items if move.has_class(item[0])] * (args.move_weight - 1)
+    """items, each repeated WEIGHT - 1 more times for every --move-class whose class its page holds."""
+    extra = []
+    for move, weight in class_moves(args):
+        extra += [item for item in items if move.has_class(item[0])] * (weight - 1)
+    return items + extra
 
 
-def main() -> None:
+def argument_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser()
     ap.add_argument("pages", type=Path)
     ap.add_argument("out", type=Path)
@@ -153,16 +151,19 @@ def main() -> None:
     ap.add_argument("--squeeze", type=float, default=0.0)
     ap.add_argument("--stretch", type=float, default=0.0)
     ap.add_argument("--furniture", type=float, default=0.0)
-    ap.add_argument("--pull-pedal", type=Path)
-    ap.add_argument("--pull-chance", type=float, default=0.8)
-    ap.add_argument("--move-classes", type=Path, nargs="+")
+    ap.add_argument("--move-class", nargs=2, action="append", default=[], metavar=("MASKS_DIR", "WEIGHT"))
     ap.add_argument("--move-chance", type=float, default=0.8)
-    ap.add_argument("--move-weight", type=int, default=1)
+    ap.add_argument("--move-corner", type=float, default=0.0)
+    ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--init", type=Path)
     ap.add_argument("--val-every", type=int, default=1000)
     ap.add_argument("--val-systems", type=int, default=400)
     ap.add_argument("--val-pages", type=int, default=300)
-    args = ap.parse_args()
+    return ap
+
+
+def main() -> None:
+    args = argument_parser().parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     paths = sorted(args.pages.glob("*.npz"))
     train_items, val_items = systems_of(paths[:-args.val_pages]), systems_of(paths[-args.val_pages:])
@@ -170,12 +171,13 @@ def main() -> None:
     train_items = weighted(train_items, args)
     print(f"{len(train_items)} training systems, {len(val_items)} validation", flush=True)
     device = torch.device("cuda")
+    torch.manual_seed(args.seed)
     model = CropNet().to(device)
     if args.init:
         model.load_state_dict(torch.load(args.init, map_location=device))
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=args.steps, pct_start=0.05)
-    loader = DataLoader(Systems(train_items, 0, degrade, args.squeeze, args.stretch, page_augments(args)), batch_size=args.batch, num_workers=args.workers,
+    loader = DataLoader(Systems(train_items, args.seed, degrade, page_augments(args)), batch_size=args.batch, num_workers=args.workers,
                         collate_fn=padded, persistent_workers=True, prefetch_factor=4)
     log = open(args.out / "log.jsonl", "a")
     started, best = time.time(), -1.0

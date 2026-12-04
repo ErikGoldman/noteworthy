@@ -1,6 +1,6 @@
 """Which ink of a crop-training page (render_crop_masks.py) is one class of mark, such as Verovio's "pedal" (Ped.,
 release stars and pedal brackets): the page rendered as render_crop_masks.py renders it, and again with that class
-hidden; the ink that disappears is the class's. Used by class_pull.py (train_crop.py --pull-pedal).
+hidden; the ink that disappears is the class's. Used by class_moves.py (train_crop.py --move-class).
 
 Writes one compressed npz per page that holds the class (`ink`: packed bits of the page's shape, `shape`); pages
 without it get no file. Deterministic: a page's npz depends only on its SVG. Pages already written are kept.

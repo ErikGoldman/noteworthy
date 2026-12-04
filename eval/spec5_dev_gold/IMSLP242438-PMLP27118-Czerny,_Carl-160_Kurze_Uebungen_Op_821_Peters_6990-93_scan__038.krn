@@ -1,0 +1,254 @@
+**kern	**kern
+*clefF4	*clefG2
+*k[f#c#g#d#a#]	*k[f#c#g#d#a#]
+*M4/4	*M4/4
+*met(c)	*met(c)
+*	*8va
+12BBL(	2fff#T(
+12B	.
+12F#J	.
+12d#L	.
+12B	.
+12F#J	.
+*Xtuplet	*
+.	8eee#q
+12BBL	40fff#LLL
+.	40ggg#
+.	40aaa#
+.	40bbb
+12B	.
+.	40cccc#
+.	40dddd#
+.	40cccc#
+12F#J	.
+.	40bbb
+.	40aaa#
+.	40ggg#
+12d#L	40fff#
+.	40eeen
+.	40ddd#
+*	*X8va
+.	40ccc#
+12B	.
+.	40bb
+.	40aa#
+.	40gg#
+12F#J)	.
+.	40ff#
+.	40ee
+.	40dd#JJJ
+=	=
+12GG#L(	8..cc#^L
+12G#	.
+12D#J	.
+.	32bJkk
+12BL	2b^)
+12G#	.
+12D#J	.
+12GG#L	.
+12G#	.
+12D#J	.
+12BL	24dd#LL(
+.	24gg#)
+*	*8va
+12G#	24bb'
+.	24ddd#'
+12D#J)	24ggg#'
+.	24bbbJJ'
+=	=
+12EEL(	2ccc#T(
+12E	.
+12C#J	.
+12G#L	.
+12E	.
+12C#J	.
+.	8bb#q
+12EEL	46ccc#LLL
+.	46ddd#
+.	46eee
+.	46fff#
+12E	.
+.	46ggg#
+.	46fff#
+.	46eee
+.	46ddd#
+12C#J	.
+.	46ccc#
+.	46bbn
+*	*X8va
+.	46aa#
+.	46gg#
+12G#L	.
+.	46ff#
+.	46ee
+.	46dd#
+.	46cc#
+12E	.
+.	46b
+.	46a#
+.	46g#
+.	46f#
+12C#J)	.
+.	46e
+.	46d#
+.	46c#JJJ
+=	=
+12FF#L(	8..BL
+12E	.
+12C#J	.
+.	32A#Jkk
+12F#L	2A#^)
+12E	.
+12C#J	.
+12FF#L	.
+12E	.
+12C#J	.
+12F#L	44A#LLL(
+.	44c#
+.	44e
+.	44f#
+12E	.
+.	44a#
+.	44cc#
+.	44ee
+.	44ff#
+12C#J	.
+.	44aa#
+.	44ccc#
+.	44eeeJJJ
+=	=
+*^	*
+12BBL)	2BB(	4ddd#^)
+12F#	.	.
+12D#J	.	.
+12BL	.	60d#LLLL(
+.	.	60e
+.	.	60f#
+.	.	60g#
+.	.	60a#
+12F#	.	60b
+.	.	60cc#
+.	.	60dd#
+.	.	60ee
+.	.	60ff#
+12D#J	.	60gg#
+.	.	60aa#
+.	.	60bb
+.	.	60ccc#
+.	.	60ddd#JJJJ
+12C#L	2C#	4eee^)
+12A#	.	.
+12EJ	.	.
+12c#L	.	60eLLLL(
+.	.	60f#
+.	.	60g#
+.	.	60a#
+.	.	60b
+12A#	.	60cc#
+.	.	60dd#
+.	.	60ee
+.	.	60ff#
+.	.	60gg#
+12EJ	.	60aa#
+.	.	60bb
+.	.	60ccc#
+.	.	60ddd#
+.	.	60eeeJJJJ
+=	=	=
+2D#	12D#L	4fff#)
+.	12B	.
+.	12F#J	.
+.	12d#L	60f#LLLL(
+.	.	60g#
+.	.	60a#
+.	.	60b
+.	.	60cc#
+.	12B	60dd#
+.	.	60ee
+.	.	60ff#
+.	.	60gg#
+.	.	60aa#
+*	*	*8va
+.	12F#J	60bb
+.	.	60ccc#
+.	.	60ddd#
+.	.	60eee
+.	.	60fff#JJJJ
+.	.	32qqggg#LLL)(
+.	.	32qqaaa#JJJ
+2E	12EL	4ggg#T)(
+.	12B	.
+.	12G#J	.
+*	*	*Xtuplet
+.	.	8fff##q
+.	12eL	48ggg#LLL
+.	.	48bb
+.	.	48ccc#
+.	.	48ddd#
+.	12B	48eee
+.	.	48fff#
+.	.	48ggg#
+.	.	48aaa#
+.	12G#J	48cccc#
+.	.	48bbb
+.	.	48aaa#
+.	.	48ggg#JJJ
+=	=	=
+2F#	12F#L)(	48fff#LLL)(
+.	.	48dddd#
+.	.	48ddddn
+.	.	48cccc#
+.	12d#	48ccccn
+.	.	48bbb
+.	.	48aaa#
+.	.	48aaan
+.	12BJ	48ggg#
+.	.	48gggn
+.	.	48fff#
+.	.	48eee#JJJ
+.	12f#L	48eeenLLL
+.	.	48ddd#X
+.	.	48dddn
+.	.	48ccc#
+.	12d#	48cccn
+.	.	48bb
+*	*	*X8va
+.	.	48aa#X
+.	.	48aan
+.	12BJ	48gg#X
+.	.	48ggn
+.	.	48ff#
+.	.	48ee#JJJ
+2F#	12F#L	48eenLLL
+.	.	48dd#
+.	.	48ddn
+.	.	48cc#
+.	12e	48ccn
+.	.	48b
+.	.	48a#X
+.	.	48an
+.	12A#XJ	48g#
+.	.	48gn
+.	.	48f#
+.	.	48e#JJJ
+*	*	*tuplet
+.	12enL	60g#LLL
+.	.	60f#
+.	.	60e#X
+.	.	60f#
+.	.	60dd#JJJ
+*	*	*Xtuplet
+.	12A#	12..dd#^L
+.	12F#J	.
+.	.	48cc#Jkk
+=	=	=
+4B	12d#L	2b)
+.	12f#	.
+.	12d#J	.
+4ryy	12BL	.
+.	12F#	.
+.	12D#J)	.
+2BBB 2FF# 2BB 2D# 2F# 2B	2ryy	2ryy
+==	==	==
+*v	*v	*
+*-	*-

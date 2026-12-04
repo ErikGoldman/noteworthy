@@ -57,6 +57,16 @@ class LineLocalOps(unittest.TestCase):
         page = PAGE.replace("4E\t8ccL", "4ryy\t8r")
         self.assertEqual(line(corrected(page, [override(6, hide_rest={"column": 0})]), 6), "4ryy\t8r")
 
+    def test_show_rest_draws_a_hidden_rest_in_that_column_only(self):
+        page = PAGE.replace("4E\t8ccL", "4ryy\t8ryy")
+        self.assertEqual(line(corrected(page, [override(6, show_rest={"column": 1})]), 6), "4ryy\t8r")
+
+    def test_show_rest_on_a_field_with_no_hidden_rest_stops(self):
+        page = PAGE.replace("4E\t8ccL", "4r\t8ccL")
+        for column in (0, 1):
+            with self.assertRaisesRegex(ValueError, "found no hidden rest"):
+                corrected(page, [override(6, show_rest={"column": column})])
+
     def test_ambiguous_articulation_is_flagged_and_declared(self):
         text = corrected(PAGE, [override(4, articulate={"column": 0, "mark": "'", "ambiguous": True})])
         self.assertEqual(line(text, 4), "4C'i\t16qqccL")
@@ -176,6 +186,33 @@ class StaffMoves(unittest.TestCase):
             self.assertTrue(spines_consistent(text))
             self.assertIn("4ryy", text)
             self.assertNotIn("\t4r\t", text + "\t")
+
+    def test_show_rest_draws_a_moves_padding_on_the_line_the_move_writes(self):
+        # Polish 057 bar 15: the moved chord voice's padding rests are printed
+        text = corrected(MOVES, [override(5, show_rest={"column": 2}),
+                                 override(4, move_up={"last_line": 6, "notes": {"4": [1], "6": [1]}})])
+        self.assertTrue(spines_consistent(text))
+        self.assertEqual(columns(text, 6), ["8D 8d", ".", "8r"])
+        self.assertEqual(columns(text, 5), ["8C", "4e", "8c"])
+
+    def test_show_rest_in_a_move_down_counts_columns_as_the_move_leaves_them(self):
+        text = corrected(MOVES, [override(6, show_rest={"column": 2}), override(4, move_down={"last_line": 6})])
+        self.assertTrue(spines_consistent(text))
+        self.assertEqual(columns(text, 7), ["4E 4e", "4f", "4r"])
+
+    def test_show_rest_a_hide_rests_range_would_undo_stops(self):
+        page = PAGE.replace("4E\t8ccL", "4ryy\t8ryy")
+        with self.assertRaisesRegex(ValueError, "would be undone"):
+            corrected(page, [override(6, show_rest={"column": 1}), override(4, hide_rests={"last_line": 7})])
+
+    def test_show_rest_lands_on_the_first_line_a_replace_writes(self):
+        text = corrected(PAGE, [override(6, show_rest={"column": 1}), override(6, replace={"last_line": 6, "lines": ["4E\t8ryy"]})])
+        self.assertEqual(line(text, 6), "4E\t8r")
+
+    def test_show_rest_on_a_moves_line_with_no_padding_there_stops(self):
+        with self.assertRaisesRegex(ValueError, "found no hidden rest"):
+            corrected(MOVES, [override(4, show_rest={"column": 2}),
+                              override(4, move_up={"last_line": 6, "notes": {"4": [1], "6": [1]}})])
 
     def test_hide_rest_on_a_field_with_no_drawn_rest_stops(self):
         with self.assertRaisesRegex(ValueError, "found no rest"):

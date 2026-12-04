@@ -94,5 +94,15 @@ class StretchTests(unittest.TestCase):
         self.assertGreater(max(own for _, own in near_far), 7 + 8)   # stretched past its original 7 rows
 
 
+class HookTests(unittest.TestCase):
+    def test_hook_draws_what_squeezed_draws(self):
+        page, owner, bands = two_systems()
+        for seed in range(10):
+            a = G.GapSqueeze(1.0, 4)(np.random.default_rng(seed), None, page, owner, bands, 1)
+            b = G.squeezed(np.random.default_rng(seed), page, owner, bands, 1, 1.0, 4)
+            self.assertTrue(np.array_equal(a[1], b[1]))
+            self.assertEqual(a[2], b[2])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -11,7 +11,8 @@ from pathlib import Path
 
 import music21 as m21
 
-from omr_ned import Options, authors_metric, compare_parsed, listed_note, slur_timing_refunds, with_open_voice_choices_alike
+from omr_ned import (Options, authors_metric, compare_parsed, listed_note, slur_timing_refunds, with_measure_rests_full,
+                     with_open_voice_choices_alike)
 
 METRIC = authors_metric()
 
@@ -213,6 +214,77 @@ class StrongAccent(unittest.TestCase):
             self.score("C5")
 
 
+def two_quarters(first: str, second: str, first_a_chord: bool = False) -> str:
+    """C5 (or the chord C5 E5) then D5 quarters, each with the articulation named ("" for none)."""
+    def note(step: str, mark: str) -> str:
+        marks = f"<notations><articulations><{mark}/></articulations></notations>" if mark else ""
+        return f"<note><pitch><step>{step}</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type>{marks}</note>"
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1"><part-list><score-part id="P1"><part-name>P</part-name></score-part></part-list>
+<part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>2</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+{note("C", first)}{note("E", first).replace("<pitch>", "<chord/><pitch>") if first_a_chord else ""}{note("D", second)}
+</measure></part></score-partwise>"""
+
+
+class EitherStaccato(unittest.TestCase):
+    """The print strokes both notes, which gold codes staccato; only C5 is listed as accepting either mark."""
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        folder = Path(self.folder.name)
+        self.pred, self.gold, self.fixes = folder / "reading" / "x.musicxml", folder / "x.musicxml", folder / "fixes.jsonl"
+        self.pred.parent.mkdir()
+        self.gold.write_text(two_quarters("staccato", "staccato"))
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def score(self, reading: tuple[str, str], listed: list[dict] | None, ambiguous_marks: bool = True, chord: bool = False) -> float:
+        self.pred.write_text(two_quarters(*reading, first_a_chord=chord))
+        if listed is not None:
+            self.fixes.write_text(json.dumps({"page": "x", "bar": 0, "kind": "either_staccato", "reason": "test", "notes": listed}) + "\n")
+        options = Options(ambiguous_marks=ambiguous_marks, gold_print_fixes=self.fixes if listed is not None else None)
+        return compare_parsed(METRIC, self.pred, self.gold, options)[0]
+
+    C5 = [{"staff": "upper", "onset": "0", "pitch": "C5"}]
+
+    def test_a_staccatissimo_on_the_listed_note_is_refunded(self):
+        self.assertGreater(self.score(("staccatissimo", "staccato"), None), 0)
+        self.assertEqual(self.score(("staccatissimo", "staccato"), self.C5), 0)
+
+    def test_a_listed_chord_is_refunded(self):
+        self.gold.write_text(two_quarters("staccato", "staccato", first_a_chord=True))
+        self.assertGreater(self.score(("staccatissimo", "staccato"), None, chord=True), 0)
+        self.assertEqual(self.score(("staccatissimo", "staccato"), self.C5, chord=True), 0)
+
+    def test_without_ambiguous_marks_it_is_charged(self):
+        self.assertEqual(self.score(("staccatissimo", "staccato"), self.C5, ambiguous_marks=False),
+                         self.score(("staccatissimo", "staccato"), None))
+
+    def test_a_staccato_on_the_listed_note_still_matches(self):
+        self.assertEqual(self.score(("staccato", "staccato"), self.C5), 0)
+
+    def test_a_missing_mark_on_the_listed_note_is_still_charged(self):
+        self.assertGreater(self.score(("", "staccato"), self.C5), 0)
+        self.assertEqual(self.score(("", "staccato"), self.C5), self.score(("", "staccato"), None))
+
+    def test_a_staccatissimo_on_an_unlisted_note_is_still_charged(self):
+        self.assertGreater(self.score(("staccato", "staccatissimo"), self.C5), 0)
+        self.assertEqual(self.score(("staccato", "staccatissimo"), self.C5), self.score(("staccato", "staccatissimo"), None))
+
+    def test_a_listed_note_with_no_staccato_stops_the_page(self):
+        self.gold.write_text(two_quarters("accent", "staccato"))
+        with self.assertRaisesRegex(ValueError, "no staccato to accept either mark for"):
+            self.score(("staccatissimo", "staccato"), self.C5)
+
+    def test_a_key_the_kind_does_not_take_stops_the_page(self):
+        with self.assertRaisesRegex(ValueError, r"either_staccato takes no \['types'\]"):
+            self.score(("staccatissimo", "staccato"), [{**self.C5[0], "types": ["start"]}])
+
+    def test_a_fix_listing_no_notes_stops_the_page(self):
+        with self.assertRaisesRegex(ValueError, "either_staccato: no notes listed"):
+            self.score(("staccatissimo", "staccato"), [])
+
+
 def slurred_bar(first: int | None, last: int | None) -> str:
     """A 4/4 bar of quarters C5 D5 E5 F5, with a slur from note `first` to note `last` (from 0), or none."""
     def note(k: int, step: str) -> str:
@@ -317,6 +389,207 @@ class SlursByNote(unittest.TestCase):
     def test_a_slur_on_a_paired_note_of_another_pitch_is_still_charged(self):
         pred = lambda: slurred(C_TOO_LONG_G_FOR_D(), "G5", "E5")
         self.assertEqual(slur_cost(pred(), GOLD_D_TO_E(), by_note=True), slur_cost(pred(), GOLD_D_TO_E(), by_note=False))
+
+
+def kern_rest_bar(rest: str) -> str:
+    """A 3/4 bar holding `rest` (kern), then a bar of three quarters."""
+    return "\n".join(["**kern", "*clefG2", "*M3/4", "=1", *rest.split("|"), "=2", "4c", "4d", "4e", "*-", ""])
+
+
+def measure_rest_reading(beats: int = 3, beat_type: int = 4, eighths: int = 6) -> str:
+    """A bar of the reader's <rest measure="yes"/> as it writes it, with no <type>, then a bar of three quarters."""
+    return ("""<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1"><part-list><score-part id="P1"><part-name>P</part-name></score-part></part-list>
+<part id="P1"><measure number="1"><attributes><divisions>2</divisions>"""
+            f"<time><beats>{beats}</beats><beat-type>{beat_type}</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>"
+            f"""<note><rest measure="yes"/><duration>{eighths}</duration><voice>1</voice></note></measure><measure number="2">"""
+            + "".join(f"<note><pitch><step>{step}</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type></note>"
+                      for step in "CDE") + "</measure></part></score-partwise>")
+
+
+def first_rest(score) -> m21.note.Rest:
+    return score.recurse().getElementsByClass(m21.note.Rest).first()
+
+
+def with_measure_rest(score, voice: int, written: float) -> m21.note.Rest:
+    """A measure rest of `written` quarters put at the start of the bar's voice (from 1)."""
+    rest = m21.note.Rest(quarterLength=3)
+    rest.quarterLength, rest.fullMeasure = written, True  # zero cannot be given to the constructor
+    score.parts[0].getElementsByClass("Measure").first().voices[voice - 1].insert(0, rest)
+    return rest
+
+
+class MeasureRestsFull(unittest.TestCase):
+    """A reading's measure rest fills its bar, whatever length it is written with (the user, 2026-12-03). The meters
+    are those of the 34 dev bars whose measure rest music21 typed by length: 3/4 (a dotted half, 29 bars), 2/4 (a
+    half, 2), 3/8 (a dotted quarter, 3); and 4/4, already whole."""
+    def test_a_measure_rest_filling_its_bar_is_drawn_whole_in_any_meter(self):
+        for beats, beat_type, eighths in ((3, 4, 6), (2, 4, 4), (3, 8, 3), (4, 4, 8)):
+            with self.subTest(meter=f"{beats}/{beat_type}"):
+                score = m21.converter.parseData(measure_rest_reading(beats, beat_type, eighths), format="musicxml")
+                self.assertEqual(with_measure_rests_full(score, m21), [])
+                rest = first_rest(score)
+                self.assertEqual((rest.duration.type, rest.duration.dots, rest.quarterLength), ("whole", 0, Fraction(eighths, 2)))
+
+    def test_one_with_no_length_beside_another_voice_takes_the_bars(self):
+        # music21 reads the reader's measure rest with no <duration> beside another voice as zero quarters (Polish 003
+        # bar 15); alone in its bar it fills the bar instead
+        score = bar([("C5", 0, 3)], [])
+        rest = with_measure_rest(score, voice=2, written=0)
+        self.assertEqual(with_measure_rests_full(score, m21), ["bar 1: no length made the bar's 3"])
+        self.assertEqual((rest.quarterLength, rest.duration.type), (3, "whole"))
+
+    def test_a_pickup_bar_gives_its_own_length_not_the_meters(self):
+        score = bar([("C5", 0, 1)], [])
+        rest = with_measure_rest(score, voice=2, written=3)
+        self.assertEqual(with_measure_rests_full(score, m21), ["bar 1: 3 quarters made the bar's 1"])
+        self.assertEqual((rest.quarterLength, rest.duration.type), (1, "whole"))
+
+    def test_a_wrong_length_is_made_the_bars_and_reported(self):
+        score = bar([("C5", 0, 3)], [])
+        rest = with_measure_rest(score, voice=2, written=2)
+        self.assertEqual(with_measure_rests_full(score, m21), ["bar 1: 2 quarters made the bar's 3"])
+        self.assertEqual((rest.quarterLength, rest.duration.type), (3, "whole"))
+
+    def test_one_sharing_its_voice_with_notes_is_left_as_typed_and_reported(self):
+        score = bar([("C5", 1, 2)])
+        rest = with_measure_rest(score, voice=1, written=1)
+        self.assertEqual(with_measure_rests_full(score, m21), ["bar 1: beside 1 notes or rests in its voice, compared as typed"])
+        self.assertEqual((rest.quarterLength, rest.duration.type), (1, "quarter"))
+
+    def test_a_hidden_one_is_left_alone_and_not_reported(self):
+        # the reader's blank staff: <note print-object="no"><rest measure="yes"/>, with no <duration> (Polish 057 bar 13)
+        score = bar([("C5", 0, 3)], [])
+        rest = with_measure_rest(score, voice=2, written=0)
+        rest.style.hideObjectOnPrint = True
+        self.assertEqual(with_measure_rests_full(score, m21), [])
+        self.assertEqual(rest.quarterLength, 0)
+
+    def test_a_plain_rest_filling_its_bar_is_left_alone(self):
+        score = m21.converter.parseData(measure_rest_reading().replace('<rest measure="yes"/>', "<rest/>")
+                                        .replace("<voice>1</voice></note></measure>", "<voice>1</voice><type>half</type><dot/></note></measure>"),
+                                        format="musicxml")
+        self.assertEqual(with_measure_rests_full(score, m21), [])
+        self.assertEqual((first_rest(score).duration.type, first_rest(score).duration.dots), ("half", 1))
+
+
+class WholeBarRest(unittest.TestCase):
+    """The print draws a 3/4 bar of rest as the whole-rest glyph; the gold writes 2.r, a dotted half, and the reader
+    a measure rest with no <type>."""
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        folder = Path(self.folder.name)
+        self.pred, self.gold, self.fixes = folder / "reading" / "x.musicxml", folder / "x.krn", folder / "fixes.jsonl"
+        self.pred.parent.mkdir()
+        self.pred.write_text(measure_rest_reading())
+        self.gold.write_text(kern_rest_bar("2.r"))
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def score(self, fixed: bool) -> float:
+        self.fixes.write_text(json.dumps({"page": "x", "bar": 0, "kind": "whole_bar_rest", "reason": "test",
+                                          "notes": [{"staff": "upper", "onset": "0", "rest": True}]}) + "\n")
+        return compare_parsed(METRIC, self.pred, self.gold, Options(gold_print_fixes=self.fixes if fixed else None))[0]
+
+    def test_gold_left_a_dotted_half_is_charged_against_the_whole_rest_read(self):
+        self.assertGreater(self.score(fixed=False), 0)
+
+    def test_drawn_whole_on_the_gold_it_matches(self):
+        self.assertEqual(self.score(fixed=True), 0)
+
+    def test_a_measure_rest_written_with_another_length_is_counted_in_the_page_result(self):
+        # a pickup bar of one quarter: music21 makes the measure rest the meter's 3 quarters, the rule makes it 1
+        beside = ("<note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration><voice>2</voice><type>quarter</type>"
+                  "</note><backup><duration>2</duration></backup>")
+        self.pred.write_text(measure_rest_reading().replace('<note><rest measure="yes"/>', beside + '<note><rest measure="yes"/>', 1))
+        self.fixes.write_text("")
+        result = compare_parsed(METRIC, self.pred, self.gold, Options(gold_print_fixes=self.fixes))
+        self.assertEqual(result.measure_rests_written_otherwise, 1)
+
+    def test_a_rest_that_does_not_fill_its_bar_stops_the_page(self):
+        self.gold.write_text(kern_rest_bar("4r|2c"))
+        with self.assertRaisesRegex(ValueError, "not its bar's 3"):
+            self.score(fixed=True)
+
+    def test_a_hidden_rest_is_found_nowhere(self):
+        self.gold.write_text(kern_rest_bar("2.ryy"))
+        with self.assertRaisesRegex(ValueError, "0 drawn rests"):
+            self.score(fixed=True)
+
+
+def meter_bar_reading(beats: int, beat_type: int, symbol: str | None) -> str:
+    """One bar of four quarters C D E F in the given meter, its time signature drawn as `symbol` (common, cut) or as
+    the numbers."""
+    shown = f' symbol="{symbol}"' if symbol else ""
+    return ("""<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1"><part-list><score-part id="P1"><part-name>P</part-name></score-part></part-list>
+<part id="P1"><measure number="1"><attributes><divisions>1</divisions>"""
+            f"<time{shown}><beats>{beats}</beats><beat-type>{beat_type}</beat-type></time><clef><sign>G</sign><line>2</line></clef>"
+            "</attributes>" + "".join(f"<note><pitch><step>{step}</step><octave>4</octave></pitch><duration>1</duration>"
+                                      f"<voice>1</voice><type>quarter</type></note>" for step in "CDEF")
+            + "</measure></part></score-partwise>")
+
+
+def meter_bar_gold(meter: str, sign: str | None) -> str:
+    """The same bar in kern, under `*M<meter>` and, if given, `*met(<sign>)`."""
+    return "\n".join(["**kern", "*clefG2", f"*M{meter}", *([f"*met({sign})"] if sign else []), "=1", "4c", "4d", "4e", "4f",
+                      "*-", ""])
+
+
+class MensuralMeterSigns(unittest.TestCase):
+    """Kern's *met(C) and *met(C|), which converter21 drops, are read as the common and cut time they print (the user,
+    2026-12-03; Spec 5 Heller Op. 45 p039, Heller Op. 47 p036)."""
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        folder = Path(self.folder.name)
+        self.pred, self.gold = folder / "reading" / "x.musicxml", folder / "x.krn"
+        self.pred.parent.mkdir()
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def result(self, reading: str, gold: str):
+        self.pred.write_text(reading)
+        self.gold.write_text(gold)
+        return compare_parsed(METRIC, self.pred, self.gold, Options())
+
+    def test_c_read_against_met_capital_c_is_equal_and_counted(self):
+        result = self.result(meter_bar_reading(4, 4, "common"), meter_bar_gold("4/4", "C"))
+        self.assertEqual((result.score, result.mensural_meter_signs_read_modern), (0, 1))
+
+    def test_cut_time_read_against_met_capital_c_bar_is_equal(self):
+        result = self.result(meter_bar_reading(2, 2, "cut"), meter_bar_gold("2/2", "C|"))
+        self.assertEqual((result.score, result.mensural_meter_signs_read_modern), (0, 1))
+
+    def test_the_numbers_read_against_met_capital_c_are_still_charged(self):
+        self.assertGreater(self.result(meter_bar_reading(4, 4, None), meter_bar_gold("4/4", "C")).score, 0)
+
+    def test_c_read_against_a_gold_with_no_met_is_still_charged_and_not_counted(self):
+        result = self.result(meter_bar_reading(4, 4, "common"), meter_bar_gold("4/4", None))
+        self.assertGreater(result.score, 0)
+        self.assertEqual(result.mensural_meter_signs_read_modern, 0)
+
+    def test_lower_case_met_was_already_common_time_and_is_not_counted(self):
+        result = self.result(meter_bar_reading(4, 4, "common"), meter_bar_gold("4/4", "c"))
+        self.assertEqual((result.score, result.mensural_meter_signs_read_modern), (0, 0))
+
+
+def rest_bar(*voices: float) -> m21.stream.Score:
+    """A 3/4 bar of voices, each one rest of that many quarters from the bar's start."""
+    score = bar(*[[] for _ in voices])
+    for voice, length in zip(score.parts[0].getElementsByClass("Measure").first().voices, voices):
+        voice.insert(0, m21.note.Rest(quarterLength=length))
+    return score
+
+
+class ListedRest(unittest.TestCase):
+    def test_voice_tells_apart_two_voices_resting_from_the_start(self):
+        score = rest_bar(3, 3)
+        second = score.parts[0].getElementsByClass("Measure").first().voices[1]
+        self.assertIs(listed_note(score, 0, {"staff": "upper", "onset": "0", "rest": True, "voice": 2}).activeSite, second)
+        with self.assertRaisesRegex(ValueError, "2 drawn rests"):
+            listed_note(score, 0, {"staff": "upper", "onset": "0", "rest": True})
 
 
 class ListedNote(unittest.TestCase):

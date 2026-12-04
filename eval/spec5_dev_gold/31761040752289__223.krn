@@ -1,0 +1,202 @@
+**kern	**kern
+*clefF4	*clefG2
+*k[b-e-]	*k[b-e-]
+*	*^
+4BB-	2dd]	4r
+4F 4B-	.	4d 4f
+4F 4B-	4dd~[	4d 4f
+=	=	=
+4FF	4dd]	4r
+4F 4B-	4.dd	4d 4f
+4F 4B-	.	4d 4f
+.	8dd	.
+=	=	=
+4GG	2dd(	4r
+4C 4En 4B-	.	4en
+4C 4E 4B-	4bn)	4e
+=	=	=
+4CC	2.cc^[	4r
+4C 4En 4B-	.	4en
+4C 4E 4B-	.	4e
+=	=	=
+4GG-	2cc]	4r
+4C 4E-X 4B-	.	4e-X
+4C 4E- 4B-	4cc[	4e-
+=	=	=
+4FF	4cc]	4r
+4C 4E- 4A	4.cc	4e-
+4C 4E- 4A	.	4e-
+.	8cc	.
+=	=	=
+4FF	2cc^(	4r
+4D 4F 4B-	.	4d
+4D 4F 4B-	4a	4d
+=	=	=
+4BBB-	2.b-)	4r
+4D 4F 4B-	.	4d
+4D 4F 4B-	.	4d
+=	=	=
+4D-	2dd-^(	4r
+4B-	.	4d- 4g-
+4B-	4a	4d- 4g-
+=	=	=
+4GG-	2.b-)	4r
+4B-	.	4d- 4g-
+4B-	.	4d- 4g-
+=	=	=
+4AA	2ddn^(	4r
+4F# 4c	.	4dn 4f#
+4F# 4c	4g#	4d 4f#
+=	=	=
+4DD	2.a)	4r
+4F# 4c	.	4d 4f#
+4F# 4c	.	4d 4f#
+=	=	=
+4GG^	4dd^	4r
+4D 4Fn 4c	4g#	4d 4fn
+4D 4F 4Bn	4a	4d 4f
+=	=	=
+4FF#^	4dd^	4r
+4D 4F# 4c#	4a#	4d 4f#
+4D 4F# 4Bn	4bn	4d 4f#
+=	=	=
+4FFn^	4dd^	4r
+4BB-X 4D 4A-	4an	4d 4a-
+4BBB-	4b-X	4d 4a-
+=	=	=
+*	*v	*v
+2.r	8bn'(L
+.	8cc'J
+.	8cc#'L
+.	8dd'J
+.	16ee-'LL
+.	16een'
+.	16ff'
+.	16ff#')JJ
+=||	=||
+*k[b-e-a-]	*k[b-e-a-]
+*	*^
+4E-	2gg	4r
+4B- 4e-	.	4g 4b-
+4B- 4e-	4gg[	4g 4b-
+=	=	=
+4BB-	4gg]	4r
+4B- 4e-	4.gg	4g 4b-
+4B- 4e-	.	4g 4b-
+.	8gg	.
+=	=	=
+4C	2gg(	4r
+4F 4An 4e-	.	4an
+4F 4A 4e-	4een)	4a
+=	=	=
+4FF	2.ff^[	4r
+4F 4An 4e-	.	4an
+4F 4A 4e-	.	4a
+=	=	=
+4C-	2ff]	4r
+4F 4A-X 4e-	.	4a-X
+4F 4A- 4e-	4ff[	4a-
+=	=	=
+4BB-	4ff]	4r
+4F 4A- 4d	4.ff	4a-
+4F 4A- 4d	.	4a-
+.	8ff	.
+=	=	=
+4BB-	2ff(	4r
+4G 4B- 4e-	.	4g
+4G 4B- 4e-	4dd)	4g
+=	=	=
+4EE-	2.ee-	4r
+4G 4B- 4e-	.	4g
+4G 4B- 4e-	.	4g
+=	=	=
+*^	*	*
+4r	2.D(	2b-	4r
+4G	.	.	4B- 4e-
+4G	.	4b-[	4B- 4e-
+=	=	=	=
+4r	2.C	4b-]	4r
+4F	.	4.an	4An 4e-
+4F	.	.	4A 4e-
+.	.	8f	.
+=	=	=	=
+4r	2.C-	2a-X	4r
+4F	.	.	4A-X 4e-
+4F	.	4a-	4A- 4e-
+=	=	=	=
+4r	2.BB-)	2.g	4r
+4E-	.	.	4G 4d
+4E-	.	.	4G 4d
+=	=	=	=
+4r	2.D-(	2b-	4r
+4G	.	.	4B- 4e-
+4G	.	4b-	4B- 4e-
+=	=	=	=
+4r	2.C	4an~	4r
+4F	.	4f~	4An 4e-
+4F	.	4a~	4A 4e-
+=	=	=	=
+4r	2.FF	2a-X	4r
+4E-	.	.	4A-X 4e-
+4E-	.	4a-	4A- 4e-
+=	=	=	=
+4r	2.GG)	2.g	4r
+4E-	.	.	4Bn 4e-
+4E-	.	.	4B 4e-
+=	=	=	=
+4r	2.AA-	4f(	4r
+4E-	.	4g	4c 4e-
+4E-	.	4a-	4c 4e-
+=	=	=	=
+*v	*v	*	*
+*	*v	*v
+2.r	4bn
+.	4dd
+.	4cc)
+=	=
+*^	*^
+4r	2.BBn	2.e-[	4r
+4F	.	.	4A-
+4F	.	.	4A-
+=	=	=	=
+4r	2.C	2.e-]	4r
+4E-	.	.	4G
+4E-	.	.	4G
+=	=	=	=
+4r	2.AA-	4en(	4r
+4E-	.	4f	4c 4e-
+4E-	.	4g	4c 4e-
+=	=	=	=
+*v	*v	*	*
+*	*v	*v
+*	*Xtuplet
+2.r	16%3a-~L
+.	16%3bn~
+.	16%3dd~
+.	16%3cc~)J
+*	*tuplet
+=	=
+*^	*^
+4r	2.BB-[	2.e-^([	4r
+4F#	.	.	4An
+4F#[	.	.	4A[
+=	=	=	=
+4F#]	2.BB-](	(4.e-)]	4A]
+2G	.	.	2B-
+.	.	8e-	.
+.	.	12g~L	.
+.	.	12b-~	.
+.	.	12ee-~)J	.
+=	=	=	=
+*v	*v	*	*
+4EE-) 4BB-	2gg~	4r
+4B- 4e-	.	4g 4b-
+4B- 4e-	4gg[	4g 4b-
+=	=	=
+4BB-	4gg]	4r
+4B- 4e-	4.gg	4g 4b-
+4B-; 4e-	.	4g; 4b-
+.	8gg;	.
+==	==	==
+*	*v	*v
+*-	*-
