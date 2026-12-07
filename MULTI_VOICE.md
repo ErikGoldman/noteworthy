@@ -1406,3 +1406,142 @@ entry 2026-12-04 13:45). CPU only; nothing pushed to R2, nothing launched. Work:
   from the image (beethoven sonata01-3 m. 3-6); a second label source of cause A, left out of 2.3a.
 - **The user's call:** rerun 2.1 and 2.3a with the earlier recipe (about 2 GPU h); 2.5 dropped (B to 2.8).
 - GPU 135 min (02:14-04:22 ET). Peak memory: builds 1.9 / 2.2 GB, fine-tunes 4.4 GB, reads 1.9 GB, scoring 6.1 GB.
+
+### 2026-12-07 02:10: Polish 096 bars 3 and 4 voiced as bar 5 (user gold ruling); landed
+- **Ruling** (chat, 2026-12-07 about 01:45 ET, from scratch/2026-12-07_decisions/polish096_b3_b5.png): in 096 b3 and b4
+  (bars from 1 at the page start), the stems-down 8ths under the upper voice's drawn 8th rests (b3 B3 C4 D4, b4 A3
+  Bb3 C4) go in the half note's voice, exactly as b5's same figure (voicing gold, 2026-12-04). Gold had them in the
+  triplets' voice. This was the lone-notes Problem Review's gold-error candidate (entry 2026-12-05 11:00). 096 is dev
+  (eval/polish_split.txt).
+- **Edit**, b5's mechanism: two `replace` ops in eval/polish_overrides.jsonl, lines 34-39 (b3) and 45-50 (b4), each
+  swapping the upper staff's two columns for the bar's second half. b4's line-45 accent moved from column 2 to column
+  1, so it stays on the Db4 half (b3's half has none). Nothing else in the file changed.
+- **Check:** Polish Print gold rebuilt from the old overrides reproduces runs/analysis_2026-12-05/strokes_gold/
+  gold_polish_print byte for byte, so the new build keeps the strokes changes. The new build differs only in 096's
+  lines 35-40 and 46-51. Parsing old against new with omr_ned's parser (voicing_gold2/verify.py): 268 notes identical
+  (pitch, onset, length, ties, articulations, beams), 36 slurs identical, no rest changed. Only part 0, bars 3 and 4
+  are regrouped.
+- **Landing:** rebuilt into runs/analysis_2026-12-07/polish096_gold/gold_polish_print (diff -r equal to the checked
+  scratch build). scripts/score_dev.sh reads it by default; POLISH_PRINT_GOLD=<dir> selects strokes_gold.
+- **Rescore**, default reader's stored readings (scratch/2026-12-05_lone_notes_pr/reads/default: l_system_mix1202_100k,
+  counting on, crop_model_own, greedy), score_dev.sh at --jobs 4, old gold against new; paired page bootstrap:
+  - Polish: 2.793 -> 2.832 (+0.039 [0.000, +0.118]).
+  - Spec 5: 3.657, unchanged (V.json byte-identical).
+  - Pooled: 3.352 -> 3.366 (+0.014).
+  - Only 096 moved: 9.31 -> 11.23, 271 -> 327 units charged (+56, notation size 2,912), against about 46 estimated by
+    the Problem Review's pricing. The reader keeps the 8ths in the triplets' voice, as old gold did.
+- **Memory:** scoring under systemd-run MemoryMax=8G, peak RSS 2.2 GB per run (two runs at once).
+- **Note:** score_dev.sh's header was edited while both scoring runs were reading it. bash reads a script as it runs,
+  so both runs printed a syntax error after their last set; P.json and V.json were already written and are complete.
+  Never edit a shell script while a run of it is going.
+- **Files:** scratch/2026-12-07_gold_landing/ (edit096.py, build/, gold_polish_new/, units096.py, score_{old,new}/,
+  bootstrap.txt). Backups (polish_overrides.jsonl, score_dev.sh, MULTI_VOICE.md): scratch/backups/2026-12-07/
+  gold_landing/. Logged in "Gold confirmed by you"; tracker lone-notes rows updated. CPU only; nothing committed.
+
+### 2026-12-07 04:05: rests pilot rerun (Q12), hidden-group slot restored
+
+- **Change:** only one. ft.py's batch is now 3 fix crops, 2 hidden-group crops (specialist_ft.chosen_crops("hidden_tuplets"),
+  7,395 crops, figure_ft's PER_BATCH slot) and 3 crops of the reader's mix. Before it was 3 fix and 5 mix. Same pools,
+  seed 0, 1,500 steps, matched design, fresh control. 2.5 (slur through the rest) dropped.
+- **Gold:** Polish runs/analysis_2026-12-07/polish096_gold/gold_polish_print (096 b3-b4 revoiced), Spec 5
+  eval/spec5_dev_gold. Every model scored on it; default reader rescored from its stored reads (Polish 2.832, Spec 5 3.657).
+- **Control vs default reader:** Polish +0.326 [+0.056, +0.627], Spec 5 -0.217 [-0.442, +0.002], pooled +0.054
+  [-0.120, +0.244]. The first run's +0.404 tuplet loss is gone (tuplet edits -932 units). Polish is still worse: note
+  deletions +281, missing bars +179.
+- **Arms vs control:**
+  - 2.1 (cross-staff rests moved): Polish -0.125 [-0.361, +0.072], Spec 5 -0.047 [-0.217, +0.127], pooled -0.086
+    [-0.230, +0.043].
+  - 2.3a (GrandStaff merged pairs): Polish -0.139 [-0.408, +0.118], Spec 5 +0.054 [-0.110, +0.217], pooled -0.043
+    [-0.198, +0.109].
+  - Neither meets the bar.
+- **Synthetic (wrong of 48, clean/degraded; control -> arm):**
+  - A xs_lh: 45/42 -> 48/45 with 2.1. Not fixed. The default reader scores 27/17.
+  - C sh_one: 45/46 -> 0/4 with 2.3a.
+  - B slur: 23/13, unchanged.
+  - Controls are all 0, except 2.1's degraded near-slur at 3 (bar-count failure).
+- **Case units:**
+  - A: 88 -> 58 with 2.1 (Op.38 p008 b7-8 17 -> 0, Op.102 p005 b29 18 -> 9, Czerny p039 b8 5 -> 0).
+  - C: 30 -> 27 with 2.3a. With 2.1 it falls to 13, through voice reading.
+  - A-D: 161 -> 118 (2.1) and 152 (2.3a).
+  - Rest units on all dev pages: control 1,509, 2.1 1,440, 2.3a 1,679.
+- **Guardrails:**
+  - Q2's 8 home-staff rests are unchanged in both arms (Op.38 p006 b24 is wrong in every run).
+  - 2.1 sends two more home-staff rests to the neighbour's staff (Op.46 p017 b22).
+  - 2.3a's +170 rest units sit on Czerny p046 +66, Heller p038 +36 and Op.53 p006 +28. These were first read as printed rests
+    left out; the eye check of the same day (entry below) showed they are not.
+- **Recommendation:** fold 2.1 into the next full run; that is the user's call, since it misses the pooled bar. Hold 2.3a (it gains nothing
+  on dev; see the eye check below).
+- **Cost:** 87 GPU minutes. Peak memory: fine-tunes 5.5 GB, reads 2.5 GB, scoring 5.6 GB.
+- **Files:** scratch/2026-12-07_rests_rerun/ (ft.py, lib.sh, run_gpu.sh, run_score.sh, out/, guard/). Backup:
+  scratch/backups/2026-12-07/rests_q12_rerun/. Nothing committed.
+
+### 2026-12-07 05:45: graces slurred into either voice, Q12 (a) rebuild with training's grace value mix (Solution Review "reader groups against the print")
+- **Approved by the user** (option (a) of the 2026-12-06 entry). Working files `scratch/2026-12-07_graces_rebuild/`.
+  Answer in the review doc (https://claude.ai/artifact/1c57QxYhscxf6kTRiwruSG, Q12 (a)).
+- **The mix was off:** Q12's added figures against training's natural slurred graces (pdmx, beams, round, marks,
+  musescore at 1, OLiMPiC written v2 at 2) and dev gold (dev pages only): single unslashed eighths 31.5% / 5.7% /
+  Polish 2.2%, Spec 5 6.5%; single 16ths 16.0% / 4.4%; slashed single eighths 33.3% / 56.1%; 3-4 note figures 0% /
+  13.4%. Q12's arm reads on Polish: unslashed single eighths 15 -> 54 (gold 4).
+- **Rebuild:** `slurred_graces.py` draws each figure's shape from target_mix.json (training's slurred shapes, 1-4 notes,
+  eighth to 32nd; `mix_table.py`); notes step into the chosen pitch; a place is spellable only when the longest figure's
+  letters all are, so the losses do not depend on the shape. Built mix within 0.5 points of the target per shape.
+  12,591 systems a pool, 1,220 held out, 4,455 places given up (counted). Checked by eye per shape and rare tokens;
+  leak check passed (is_training_score, scores < 6,400).
+- **Pilot:** Q12's ft.py and recipe (hidden-group crops kept), control and arm at seed 1. Gold: Polish
+  runs/analysis_2026-12-07/polish096_gold/gold_polish_print, Spec 5 eval/spec5_dev_gold (both runs scored fresh).
+- **Renders (Q12's 420 held-out systems), control -> arm:** lower-voice bar-start graces right 18 -> 148 of 196;
+  mid-bar 22 -> 79 of 118; upper-voice graces filed in the lower voice 7 -> 19 of 322; added graces read 476 -> 573 of
+  651; invented on plain crops 0 -> 0, on graced crops 22 -> 39. Q5 crops right (start, mid, end) 4, 3, 3 -> 17, 12, 5.
+- **Case bars (Spec 5):** 3.2 55 -> 26 units (BSG b22 and b23 now right; b18 and Op. 38 b28 still wrong). Heller b13
+  1 -> 53, the reverse of Q12's swing: fine-tune noise.
+- **Dev:** Polish 2.777 -> 2.901, +0.125 [-0.088, +0.341]; Spec 5 3.486 -> 3.444, -0.042 [-0.241, +0.138]; pooled
+  +0.041 [-0.103, +0.180]. Does not meet the adoption bar.
+- **Guardrails:** invented graces Spec 5 36 -> 37, Polish 35 -> 31; Czerny p023 42 -> 35 units; beam units Polish
+  163 -> 187, Spec 5 574 -> 538. Grace units Polish 346 -> 381: graceedit +26 and graceslashedit +7 on 081, 022, 017,
+  091 (Q12's pages; Q12 was +90), voiceins +20 against notedel -21. Unslashed single eighths in the arm's Polish reads
+  14 -> 29 (gold 4). Spec 5 346 -> 412: +50 is Heller p038 b13; no value change (graceedit 94 -> 94).
+- **Separate finding:** Verovio draws no slash on beamed graces, but pdmx, beams, round and marks label such figures
+  `grace:slash` on every note (204 + 103 + 103 + 100 figures; e.g. seq2/pdmx/samples/000081/s1). The rebuild draws
+  beamed figures unslashed (first build, superseded_v1/, had 1.4% such figures). The natural sets are not fixed.
+- **Conclusion:** the value mix explained most of Q12's guardrail failure; the rebuilt fine-tune is near neutral on dev
+  with the voice link learned, and a residual drift toward unslashed single eighths on four Polish pages. Recommended:
+  fold the rebuilt set into the next full run at a small share, judged on the 3.2 case bars and Polish grace value and
+  slash edits; or live with 3.2. The user's call.
+- **Cost:** 66 GPU minutes (03:46-04:51 ET). Peak memory: builds 2.9 GB, fine-tunes 4.3 GB, reads 2.9 GB, scoring 5.7 GB.
+  Backups: scratch/backups/2026-12-07/graces_rebuild/. Nothing committed.
+
+### 2026-12-07 06:05: rests Q12 follow-ups: 2.3a's rest units by eye, and seed 1 of the control and 2.1
+
+- **2.3a's +170 rest units, by eye (CPU only).** These are not printed rests left out. Every charged bar was checked against
+  the scan and both readings. Crop sheet: scratch/2026-12-07_rests_seed1/drops/sheet_2.3a_rests.png.
+  - Czerny p046 m.4, m.6: both models read the 16th rests. 2.3a misreads inner 16ths (G4 E4 G4 E4 as G4 F4 F4 F4) and swaps the
+    two treble voices. The scorer charges whole voices whose first element is a rest (voiceins +40 in one bar).
+  - Heller p038 m.14-15: 2.3a reads all four bass rests. It leaves the cross-staff eighths only in the treble voice, while the
+    gold has them in the bass voice.
+  - Op.53 p006 m.4, m.18-21: rests are read. 2.3a writes "backup whole" in 3/4, so the counting adds no hidden triplets, and
+    tuplet insertions are charged on the rests.
+  - All 139 dev pages:
+    - Printed rests: control 4,581, 2.3a 4,553 (-0.6%).
+    - Hidden rests: 538 -> 793 (+47%, on 73 pages).
+  - What over-reaches is the model, not the relabel. The relabel touched only label-and-kern-agreed pairs (3,671). The model
+    learned to write print-object:no rests as voice padding far beyond merged pairs.
+  - "Rest units" (any edit touching a rest) mislabels voice and tuplet changes near rests as missing rests. Check rest counts
+    before calling a rest dropped.
+- **Seed 1.** Control and 2.1 only, the rerun recipe at --seed 1, same gold (Polish polish096_gold, Spec 5
+  eval/spec5_dev_gold).
+  - Control vs default reader: Polish +0.177 [-0.102, +0.472], Spec 5 -0.045 [-0.310, +0.234], pooled +0.066
+    [-0.132, +0.275]. At seed 0 Polish was +0.326 and pooled +0.054.
+  - 2.1 vs control: Polish -0.018 [-0.200, +0.179], Spec 5 -0.127 [-0.285, +0.020], pooled -0.072 [-0.190, +0.050]. At seed 0
+    pooled was -0.086.
+  - 2.1 vs default reader: pooled -0.006 [-0.209, +0.213].
+  - Case units: A 83 -> 61, the same three bars fixed as at seed 0. New: Op.38 p005 b5 3 -> 12. A-D 143 -> 134. Rest units
+    1,724 -> 1,498.
+  - Synthetic: A xs_lh 45/42 -> 48/45, not fixed. C sh_one 42/46 for both. Controls 0.
+  - Guardrails: Q2 home-staff rests intact, no extra moves to the neighbour's staff.
+- **Reading:**
+  - The control's Polish loss is about half seed noise.
+  - 2.1's small pooled gain (about -0.08) and its A fixes repeat across seeds; its CI never excludes 0.
+  - Recommendation unchanged: 2.1 into the next full run is the user's call; hold 2.3a.
+- **Cost:** 55 GPU minutes. Peak memory: fine-tunes 4.4 GB, reads 2.5 GB, scoring 6.0 GB.
+- **Files:** scratch/2026-12-07_rests_seed1/ (drops/, out/, guard/). Backup: scratch/backups/2026-12-07/rests_seed1/. Nothing
+  committed.

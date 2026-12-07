@@ -4,9 +4,10 @@
 # averaged weights every 10,000 steps and at the last step ($SEQ_CHECKPOINT, what is scored). A run that stopped goes on from
 # its last.pt; a new run takes its own NW_SEQ_RUN and NW_SEQ_DATA. benchmark_seq.sh scores it.
 # The recipe is l_system_mix1202_100k's (EXPERIMENTS.md, 2026-12-03/04) with 2.1b's set in place of plain 2.1's,
-# OLiMPiC's v2 labels, the shared-head set (2.8, MULTI_VOICE.md 2026-12-05) and grace Q22's beamed-grace sets (MARKS.md
-# 2026-12-06) at weight 1, as every fix set. Its sets keep that run's order, the new sets after the other fix sets: the
-# order decides which sample each seeded draw takes.
+# OLiMPiC's v2 labels, the shared-head set (2.8, MULTI_VOICE.md 2026-12-05) at weight 1, as every fix set, and grace Q22's
+# beamed-grace sets (MARKS.md 2026-12-06) at 0.3, a fixed 30% of each, about 1.6% of the mix (the user's call 2026-12-07:
+# Q22 moved no grace bar alone, and beamed-grace renders have invented graces). Its sets keep that run's order, the new
+# sets after the other fix sets: the order decides which sample each seeded draw takes.
 # Options given are passed on to train_seq.py: --print-args prints the run's options and stops.
 # usage: train_seq.sh [TRAIN_SEQ_OPTIONS...]
 set -euo pipefail
@@ -33,7 +34,7 @@ MUSICORPUS_WEIGHT=30
   "$crops/beams_long_accents:train" "$crops/pdmx_v_accents_dotted_rows:train" \
   "$crops/pdmx_shared_beams_full:train" "$crops/beams_shared_beams_full:train" \
   "$crops/round_shared_beams_full:train" "$crops/marks_shared_beams_full:train" "$crops/pdmx_shared_heads:train" \
-  "$crops/pdmx_beamed_graces:train" "$crops/beams_beamed_graces:train" \
+  "$crops/pdmx_beamed_graces:train:0.3" "$crops/beams_beamed_graces:train:0.3" \
   "$crops/unmarked:train:1" "$crops/smashcima:train:$SMASHCIMA_WEIGHT" "$data/musicorpus:train:$MUSICORPUS_WEIGHT" \
   --staff-samples-only "$data/staff_positions_v2" \
   --dev "$olimpic/olimpic-1.0-scanned:dev" --dev-samples "$clean_dev" --dev-count 615 \

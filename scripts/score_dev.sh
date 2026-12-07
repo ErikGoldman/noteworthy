@@ -3,10 +3,12 @@
 # defaults) and --whole-page-alignment, against print gold with --ambiguous-marks --either-ottava and the sets' print
 # fixes. PRED_DIR holds P/ (Polish dev) and V/ (Spec 5 dev) of <page>.musicxml; writes PRED_DIR/{P,V}.json and .log, and
 # links each page's gold into PRED_DIR/gold_{P,V}.
-# Polish print gold is runs/analysis_2026-12-05/strokes_gold/gold_polish_print, rebuilt by eval/gold_overrides.py from
-# data/raw/polish_scores/gold_terminated and eval/polish_overrides.jsonl on 2026-12-05 (the user's stroke rulings on
-# Polish 065: either-mark staccatos on the strokes of bars 12, 16 and 38, plain staccatos in bars 20 and 36, bar 33's
-# staccato removed); earlier builds (runs/analysis_2026-12-04/voicing_gold2/gold_polish_print of 2026-12-04, the voicing
+# Polish print gold is runs/analysis_2026-12-07/polish096_gold/gold_polish_print, rebuilt by eval/gold_overrides.py from
+# data/raw/polish_scores/gold_terminated and eval/polish_overrides.jsonl on 2026-12-07 (the user's ruling on Polish 096
+# bars 3 and 4: the stems-down 8ths regrouped with the half note, as bar 5); earlier builds
+# (runs/analysis_2026-12-05/strokes_gold/gold_polish_print of 2026-12-05, the user's stroke rulings on Polish 065:
+# either-mark staccatos on the strokes of bars 12, 16 and 38, plain staccatos in bars 20 and 36, bar 33's staccato
+# removed; runs/analysis_2026-12-04/voicing_gold2/gold_polish_print of 2026-12-04, the voicing
 # gold's second batch: Polish 096 bar 5 regrouped, 058 bar 18's half rest hidden; runs/analysis_2026-12-03/rest_gold_2/
 # gold_polish_print of 2026-12-03 15:08, rest_gold/gold_polish_print of 13:00, runs/analysis_2026-12-01/crop_adopt/
 # gold_polish_print) are chosen with POLISH_PRINT_GOLD=<dir>. Spec 5 is the tracked eval/spec5_dev_gold (copied byte
@@ -19,7 +21,7 @@
 set -uo pipefail
 source "$(dirname "$0")/common.sh"
 D=$(cd "$1" && pwd)
-P=${POLISH_PRINT_GOLD:-$ROOT/runs/analysis_2026-12-05/strokes_gold/gold_polish_print}; V=$ROOT/eval/spec5_dev_gold
+P=${POLISH_PRINT_GOLD:-$ROOT/runs/analysis_2026-12-07/polish096_gold/gold_polish_print}; V=$ROOT/eval/spec5_dev_gold
 jobs=${NW_SCORE_JOBS:-4}
 for set in P V; do
   gold=${!set}; fixes=$ROOT/eval/$([ $set = P ] && echo polish || echo spec5)_print_fixes.jsonl

@@ -5,7 +5,7 @@ from pathlib import Path
 from seq.data import Sample
 import json
 
-from train_seq import dataset_items, has_two_voices, training_items
+from train_seq import dataset_items, has_two_voices, mix_weight, training_items
 
 ONE_VOICE = "measure clef:G2 staff:1 C4 voice:1 half staff:1 D4 half"
 TWO_VOICES = "measure clef:G2 staff:1 C5 voice:1 whole staff:1 backup whole C4 voice:2 whole staff:1"
@@ -68,3 +68,25 @@ class TrainingItems(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MixWeights(unittest.TestCase):
+    def test_whole_numbers_repeat_and_fractions_keep_a_share(self):
+        self.assertEqual(mix_weight("1"), (1, 1.0))
+        self.assertEqual(mix_weight("30"), (30, 1.0))
+        self.assertEqual(mix_weight("0.3"), (1, 0.3))
+        for bad in ("0", "-1", "1.5", "x"):
+            with self.assertRaises(ValueError):
+                mix_weight(bad)
+
+    def test_a_fraction_keeps_about_that_share_and_the_same_samples_every_time(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for i in range(400):
+                sample(root, f"s{i:03d}", ONE_VOICE)
+            (root / "samples.train.txt").write_text(" ".join(f"s{i:03d}" for i in range(400)))
+            kept = sorted(s.lmx.stem for s in dataset_items(f"{root}:train:0.3"))
+            self.assertEqual(kept, sorted(s.lmx.stem for s in dataset_items(f"{root}:train:0.3")))
+            self.assertTrue(90 <= len(kept) <= 150, len(kept))
+            self.assertEqual(len(dataset_items(f"{root}:train")), 400)
+

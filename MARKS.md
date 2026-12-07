@@ -1811,3 +1811,13 @@ launched. Work: scratch/2026-12-06_grace_q22_port/.
 - **GPU:** 87 min for the investigation (budget 45; the decoder probe ran slowly beside the user's game) plus 21 min for
   the 1e-4 arm. **Peak memory:** fine-tune 7.0 GB, held-out 4.8 GB, other GPU jobs 1.7 GB (12 GB caps); probes 0.9 GB.
   No sealed set touched, no repo code changed, no Vast.
+
+### 2026-12-07 01:50: grace Q22's beamed-grace sets at a 0.3 share in the next run
+
+- The user's call (2026-12-07): lower the two beamed-grace sets from weight 1 (5.1% of the mix) to 1-2%. Q22 moved no
+  grace bar alone, and beamed-grace renders have invented graces before.
+- train_seq.py's `--data` weight now also takes a fraction below 1 (`mix_weight`, `in_share`): that share of the set's
+  samples is kept. Which ones is decided by a hash of each sample's path in the set, so every machine and run keeps the same
+  ones. Whole-number weights are unchanged. Tests: test_two_voice_repeat.MixWeights (2).
+- scripts/train_seq.sh: `pdmx_beamed_graces:train:0.3` and `beams_beamed_graces:train:0.3`. Kept: 3,603 of 12,330 and
+  2,103 of 7,135 items (counted with the rhythm repeat), 5,706 in all, about 1.55% of the mix.

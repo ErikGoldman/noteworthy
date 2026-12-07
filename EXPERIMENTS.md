@@ -8667,3 +8667,39 @@ CPU only; nothing launched, no Vast. Run doc: https://claude.ai/artifact/GwRES7d
   Swapped at 01:52 ET with no scorer running. Peak 2.2 GB per process; 11 min at 4 jobs.
 - Backups: scratch/backups/2026-12-05/run_prep/. Work: scratch/2026-12-05_run_prep/ (mix_args.json, next_args.json,
   rebuild/, score_check/).
+
+## Crop-edge gold: Czerny Op. 821 p017's fingering 5 given to the lower system (2026-12-07, US Eastern)
+
+**Ruling.** The user ruled in chat on 2026-12-07 at about 01:45 ET, from scratch/2026-12-07_decisions/
+czerny017_fingering5.png, that the fingering 5 between systems 2 and 3 of Spec 5 Czerny Op. 821 p017 (gap
+`V/IMSLP242438-PMLP27118-Czerny,_Carl-160_Kurze_Uebungen_Op_821_Peters_6990-93_scan__017/1/3`) belongs to the lower
+system, the Vivace: it sits just above that system's high E. The 2026-12-04 entry above had left it as a possible
+further candidate. As with those rulings, gold had split the sign: its top bar (mark 9, rows 1720-1725, x 1582-1593)
+was the upper system's by the nearness rule, and its body (mark 10) was already the lower system's. Checked by eye in
+`crop_edge_labels.py zoom` before the change.
+
+**Edit.** `eval/crop_edge_labels.jsonl`: mark 9 added to that gap's `lower` list, with the reason "piece of the
+fingering 5 over the lower system's high E (user ruling 2026-12-07)"; the reviewer field is unchanged, and no other
+line changed. `crop_edge_labels.py export` rebuilt `eval/crop_edges_gold.jsonl`. The old labels re-export the old gold
+byte for byte (checked first), and the landed labels re-export the landed gold. Exactly 2 of 1,536 edges change, the
+two sides of that gap: system 2 bottom (tight row 1725 -> 1648, no longer overlapping) and system 3 top (tight row 1719
+unchanged, no longer overlapping). Spec 5 overlapping edges 328 -> 326. `test_crop_edges` passes (5).
+
+**Rescore** (`crop_edges.py --paired`, the same stored rows as the 2026-12-04 entry, CPU; old gold -> new). Polish is
+unchanged. Spec 5:
+
+| crop | own kept % | takes foreign % | clean % |
+|---|---|---|---|
+| default (own + give-back) | 98.4 -> 98.5 | 21.1 -> 21.1 | 77.3 -> 77.4 |
+| E + give-back | 97.4 -> 97.5 | 24.6 -> 24.6 | 72.9 -> 73.0 |
+| E (no give-back) | 97.4 -> 97.5 | 29.3 -> 29.3 | 68.1 -> 68.2 |
+
+All three crops cut row 1718 on both edges. On the old gold system 2's bottom edge cut the 5's top bar; on the new
+gold both edges are clean. E + give-back minus the default is unchanged: Spec 5 own kept -0.9 [-1.8, -0.2], clean
+-4.4 [-6.9, -2.4].
+
+**Files:** scratch/2026-12-07_gold_landing/crop/ (apply_ruling.py, export_with.py, zoom_*.png,
+crop_edge_labels_new.jsonl, gold_{old,new}_export.jsonl, gold_landed_reexport.jsonl, score_{old,new}.txt). The
+2026-12-04 scripts lived in a wiped scratchpad, so apply_ruling.py and export_with.py were rewritten there. Backups of
+both jsonl files and EXPERIMENTS.md: scratch/backups/2026-12-07/gold_landing/. Logged in "Gold confirmed by you"; tracker
+row "Crop-edge gold candidates" updated. CPU only; peak memory 0.77 GB (export and scoring). Nothing committed.

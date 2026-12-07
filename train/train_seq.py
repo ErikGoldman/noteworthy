@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 import math
 import re
@@ -64,13 +65,32 @@ def has_two_voices(sample) -> bool:
     return any(has_two_voices_on_a_staff(bar) for bar in bars_of(sample.lmx.read_text().split()))
 
 
+def mix_weight(text: str) -> tuple[int, float]:
+    """A --data set's weight as (repeat, share): a whole number repeats every sample; a fraction below 1 keeps
+    that share of the samples (grace Q22's sets at 0.3, 2026-12-07)."""
+    weight = float(text)
+    if weight >= 1 and weight == int(weight):
+        return int(weight), 1.0
+    if 0 < weight < 1:
+        return 1, weight
+    raise ValueError(f"a set's weight is a whole number or a fraction below 1, not {text!r}")
+
+
+def in_share(sample, root: Path, share: float) -> bool:
+    """Whether sample is in its set's kept share. Decided by a hash of its path in the set, so the same samples
+    are kept on every machine and every run, whatever order the set lists them in."""
+    digest = hashlib.sha1(str(sample.lmx.relative_to(root)).encode()).digest()
+    return int.from_bytes(digest[:8], "big") < share * 2**64
+
+
 def dataset_items(spec: str, two_voice_repeat: int = 1):
     root, split, *weight = spec.split(":")
-    items = samples(Path(root), split_names(Path(root), split))
+    repeat, share = mix_weight(weight[0] if weight else "1")
+    items = [s for s in samples(Path(root), split_names(Path(root), split)) if in_share(s, Path(root), share)]
     items += [s for s in items if rhythm_heavy(s)] * (RHYTHM_HEAVY_REPEAT - 1)
     if two_voice_repeat > 1:
         items += [s for s in items if has_two_voices(s)] * (two_voice_repeat - 1)
-    return items * int(weight[0] if weight else 1)
+    return items * repeat
 
 
 def training_items(specs: list[str], two_voice_repeat: int, positions: Path | None) -> list:
