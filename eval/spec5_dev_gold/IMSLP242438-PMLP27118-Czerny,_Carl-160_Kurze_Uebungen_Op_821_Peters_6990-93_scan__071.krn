@@ -223,20 +223,20 @@
 16cJJ	.	.	.
 8ryy	16E-LL 16A- 16d-X	8r	.
 .	16E-JJ 16A- 16d-	.	.
-*v	*v	*	*
-8r	16dnLL	8ryy
-.	16dJJ	.
-16E- 16A-	8r	16c 16e-
-16E- 16A-	.	16c 16e-
-*	*v	*v
-8r	16f'LL
-.	16f'
-16E-LL 16G 16d-X	16e-'
-16E-JJ 16G 16d-	16e-'JJ
-8r	16cc'LL
-.	16cc'
-16E-LL 16G 16d-	16e-' 16b-'
-16E-JJ 16G 16d-	16e-' 16b-'JJ
+2.ryy	8r	16dnLL	8ryy
+.	.	16dJJ	.
+.	16E- 16A-	8r	16c 16e-
+.	16E- 16A-	.	16c 16e-
+*	*	*v	*v
+.	8r	16f'LL
+.	.	16f'
+.	16E-LL 16G 16d-X	16e-'
+.	16E-JJ 16G 16d-	16e-'JJ
+.	8r	16cc'LL
+.	.	16cc'
+.	16E-LL 16G 16d-	16e-' 16b-'
+.	16E-JJ 16G 16d-	16e-' 16b-'JJ
+*v	*v	*
 =	=
 8r	16a-LL
 .	16a-JJ

@@ -41,7 +41,8 @@ as a V under the note (seq.v_accents), as Lemoine's plates print them. These two
 
 With --beamed-graces only systems with a beamed group are taken, and grace figures are put inside some groups
 (seq.beamed_graces: Op. 67's slashed eighth among sixteenths); the label follows the print. Piloted 2026-12-02 and
-not adopted: it invents graces on scans (MARKS.md). With --wide-staff-gaps the staves stand 8 to 11.5 interlines
+not adopted: it invents graces on scans (MARKS.md). The set in the training mix is grace Q22's, drawn on --broken-beams'
+systems by build_beamed_grace_crops.py. With --wide-staff-gaps the staves stand 8 to 11.5 interlines
 apart (WIDE_STAFF_SPACING), as the Polish scans print them, the build otherwise drawn as without it.
 
 With --thick-beams beams are drawn heavier, as on old plates and in copyists' hands, where
@@ -97,6 +98,7 @@ from seq.broken_beams import broken_second_beams
 from seq.interlocking import interlocked
 from seq.long_accents import UnreadAccent, has_accents, with_long_accents
 from seq.shared_beams import shared_beams
+from seq.shared_heads import headless_groups_shown
 from seq.split_triplets import split_triplets
 from seq.note_x import head_x
 from seq.ottava import TOKEN_ATTRIBUTE, move_octaves, notes_under_ottavas, written_part
@@ -106,6 +108,7 @@ from seq.tuplet_display import HIDING_MIXES, PLAIN_LOOK, ScoreTuplets, TupletDra
 from seq.tuplet_numbers import HIDDEN, START, starts_hidden_tuplet
 from seq.tuplet_svg import restyle_tuplets
 from seq.v_accents import V_ACCENT_DRAWINGS
+from seq import staccatissimo
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("NW_DATA", ROOT / "data"))
@@ -138,6 +141,7 @@ NATURALS_SHRUNK = 0.3
 # seq513 as a half rest (197 of 8,314 visible rests).
 OLD_QUARTER_RESTS = 0.2
 QUARTER_REST, OLD_QUARTER_REST = "E4E5", "E4F2"
+PRINT_STROKES = 0.5  # with Style.print_strokes, the share of systems whose staccatissimos are drawn as short strokes
 NATURAL_SCALE = (0.6, 0.85)
 FILLED_NOTEHEAD = "#E0A4"  # SMuFL noteheadBlack; Verovio appends a per-file suffix
 XLINK_HREF = "{http://www.w3.org/1999/xlink}href"
@@ -186,6 +190,8 @@ class Style:
     broken_beams: bool = False  # second beams broken inside groups (seq.broken_beams)
     long_accents: bool = False  # accents drawn 2 to 5 interlines wide (seq.long_accents)
     v_accents: str | None = None  # a V_ACCENT_DRAWINGS name: stem-up strong accents drawn as a V below (seq.v_accents)
+    print_strokes: bool = False  # on a share of systems, staccatissimo drawn as a plate's short stroke (seq.staccatissimo)
+    headless_stems_shown: bool = False  # head-none notes Verovio hid shown with their stems (seq.shared_heads)
 
 
 def is_training_score(source: str, conflicts: set[str]) -> bool:
@@ -273,7 +279,12 @@ def draw_some_meters_as_symbols(part: ET.Element, rng: random.Random) -> None:
 class WrittenLinearizer(Linearizer):
     """OLiMPiC's linearizer, with each tagged note's ottava token straight after its pitch,
     each measure's barline signs as tokens (seq.barlines), time signatures' symbols
-    (seq.time_symbols) and tuplets whose number is not drawn (seq.tuplet_numbers)."""
+    (seq.time_symbols), tuplets whose number is not drawn (seq.tuplet_numbers) and, with staccatissimo, the
+    staccatissimo token (seq.staccatissimo; without it the mark is labelled as nothing, as OLiMPiC's linearizer does)."""
+    def __init__(self, labels_staccatissimo: bool = False):
+        super().__init__(errout=None)
+        self.labels_staccatissimo = labels_staccatissimo
+
     def process_measure(self, measure: ET.Element):
         start = len(self.output_tokens)
         super().process_measure(measure)
@@ -288,6 +299,12 @@ class WrittenLinearizer(Linearizer):
         self._hides_tuplet_number = starts_hidden_tuplet(note)
         super().process_note(note, measure)
 
+    def _process_extended_notations(self, note: ET.Element):
+        start = len(self.output_tokens)
+        super()._process_extended_notations(note)
+        if self.labels_staccatissimo and staccatissimo.has_staccatissimo(note):
+            self.output_tokens[start:] = staccatissimo.with_token(self.output_tokens[start:])
+
     def _emit(self, token: str):
         super()._emit(token)
         if token in PITCH_TOKENS and self._ottava_token:
@@ -296,8 +313,8 @@ class WrittenLinearizer(Linearizer):
             self.output_tokens.append(HIDDEN)
 
 
-def linearize(part: ET.Element) -> str:
-    linearizer = WrittenLinearizer(errout=None)
+def linearize(part: ET.Element, with_staccatissimo: bool = False) -> str:
+    linearizer = WrittenLinearizer(with_staccatissimo)
     linearizer.process_part(written_part(part))
     return " ".join(linearizer.output_tokens)
 
@@ -796,10 +813,14 @@ def drawn_system(tk: verovio.toolkit, musicxml: str, rng: random.Random, style: 
         svg = shrink_naturals(svg, rng.uniform(*NATURAL_SCALE))
     if rng.random() < OLD_QUARTER_RESTS:
         svg = old_quarter_rests(svg, options["font"])
+    if style.print_strokes and rng.random() < PRINT_STROKES:
+        svg = staccatissimo.as_print_strokes(svg, options["font"], rng)
     if line is not None:
         svg = only_line(svg, line)
     if style.long_accents:
         svg = with_long_accents(svg, rng, SVG_UNITS_PER_INTERLINE)
+    if style.headless_stems_shown:
+        svg = headless_groups_shown(svg)
     use_smufl_fonts()  # music symbols in text (tempo marks) need the SMuFL fonts in cairo
     image = rasterized(svg)
     ys, xs = np.nonzero(image < 128)
@@ -831,9 +852,9 @@ def row_resized(row: float, factor: float) -> float:
     return (row + 0.5) * factor - 0.5
 
 
-def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool]) -> int:
+def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool, bool]) -> int:
     """Renders up to K systems of one score; returns how many."""
-    index, source, out, k, unmarked_tuplets, style, drawing, note_x = job
+    index, source, out, k, unmarked_tuplets, style, drawing, note_x, with_staccatissimo = job
     target = out / "samples" / f"{index:06d}"
     if target.exists():
         return len(list(target.glob("*.lmx")))
@@ -880,7 +901,7 @@ def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool
                 continue  # no strong accent on a stem-up note
             draw_some_meters_as_symbols(system.part, rng)
             draw_tuplet_numbers(system.part, unmarked_tuplets or style.split_triplets, tuplets, rng)
-            lmx = linearize(system.part)
+            lmx = linearize(system.part, with_staccatissimo)
             drawn, neighbours = (with_neighbours(in_order, in_order.index(system)) if open_at_an_edge(lmx)
                                  else (system.part, None))
             if style.joined_bars:
@@ -961,6 +982,12 @@ def main() -> None:
     ap.add_argument("--note-x", action="store_true",
                     help="write each label head's x across its crop (<sample>.x.json, seq.note_x) where the drawing "
                          "holds the label's measures only")
+    ap.add_argument("--print-strokes", action="store_true",
+                    help=f"on {PRINT_STROKES:.0%}% of systems draw staccatissimo as a plate's short thin stroke in place of "
+                         "Verovio's wedge (seq.staccatissimo.as_print_strokes)")
+    ap.add_argument("--staccatissimo", action="store_true",
+                    help="label staccatissimo marks with their token (seq.staccatissimo); without it the stroke Verovio "
+                         "draws is labelled as nothing")
     args = ap.parse_args()
     sources = args.scores.read_text().split("\n")
     hung_log = args.out / "hung.txt"
@@ -970,9 +997,10 @@ def main() -> None:
                   joined_bars=args.joined_bars, split_triplets=args.split_triplets, interlocking=args.interlocking,
                   shared_beams=args.shared_beams, beamed_graces=args.beamed_graces,
                   wide_staff_gaps=args.wide_staff_gaps, broken_beams=args.broken_beams,
-                  long_accents=args.long_accents, v_accents=args.v_accents)
+                  long_accents=args.long_accents, v_accents=args.v_accents, print_strokes=args.print_strokes)
     drawing = TupletDrawing(args.tuplet_hiding, args.varied_tuplet_looks)
-    jobs = [(i, s, args.out, args.systems_per_score, args.unmarked_tuplets, style, drawing, args.note_x)
+    jobs = [(i, s, args.out, args.systems_per_score, args.unmarked_tuplets, style, drawing, args.note_x,
+             args.staccatissimo)
             for i, s in enumerate(sources)
             if s not in hung and is_training_score(s, conflicts)]
     total = 0

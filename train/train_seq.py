@@ -301,7 +301,10 @@ def main() -> None:
                     help="StaffSeq2Seq: columns the attention across staves takes together; 0: none")
     ap.add_argument("--staff-outward", type=float, default=0.0,
                     help="StaffSeq2Seq: interlines the top and bottom staves' crops slide away from the system")
+    ap.add_argument("--print-args", action="store_true",
+                    help="print the options as a checkpoint records them (its 'args') and stop, to diff a recipe")
     args = ap.parse_args()
+    print_only = vars(args).pop("print_args")  # not a training option: checkpoints don't record it
     if args.staves and args.init:
         ap.error("--staves trains StaffSeq2Seq from scratch")
     if not args.staves and (args.blocks != 1 or args.across_columns != 1 or args.staff_outward or args.staff_jitter
@@ -326,6 +329,9 @@ def main() -> None:
         ap.error("--relative-rows is Seq2Seq's: a staff crop's rows already stand at fixed heights")
     if args.staves and args.staff_samples_only:
         ap.error("--staff-samples-only is for Seq2Seq; --staves already keeps only those samples")
+    if print_only:
+        print(json.dumps(plain(vars(args)), indent=1))
+        return
     torch.manual_seed(args.seed)
 
     device = torch.device("cuda")

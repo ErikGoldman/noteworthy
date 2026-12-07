@@ -1208,3 +1208,201 @@ and "can we just say 'a measure rest is the full length'?". Retrospective: https
 - Retrospective: https://claude.ai/artifact/AU3YYgw1U5G8FeT5B1w13A.
 - runs/ is gitignored, so the gold edits are untracked; backups are in the scratchpad's backups_2026-12-03/voicing_gold/.
   CPU only, nothing committed.
+
+### 2026-12-04 08:06 — voicing gold, second batch landed (8 of 9 bars)
+- Rebuilt after the reboot wiped the 2026-12-03 scratchpad build and its land2.sh. Built against today's files:
+  Spec 5 gold is the tracked eval/spec5_dev_gold/, and Polish gold comes from eval/polish_overrides.jsonl. Each bar
+  was checked by eye on the page image.
+- **Landed:**
+  - Spec 5 (kern edits in eval/spec5_dev_gold/; subspines reordered, or split to the barline, with hidden-rest
+    padding):
+    - Czerny p039 b7: F##3 alone; beats 1-2 with D#2.
+    - Czerny p071 st2 b15: the C4 16ths alone above; the chords in one voice to the barline.
+    - Op. 19b p011 b2 and b6: the octaves and the low rests in one voice.
+    - Heller Op. 47 p038 b5: A2 and the beat-1 rest apart from the groups beamed across.
+    - Op. 46 p011 b22: the half chord with the quarter chord and the low triplet.
+  - Polish (eval/polish_overrides.jsonl, 3645 lines):
+    - 096 b5: a `replace` of lines 56-61 swapping the two upper voices. The line-56 accent moved from column 2 to
+      column 1, so it stays on the B3 half.
+    - 058 b18: `hide_rest` on line 144, column 0.
+- **058 b18 verdict:** the bar's chords are drawn on the bass staff, but the existing move_down (lines 128-158)
+  already handles that. The one rest drawn is the bass voice's whole rest, hung from a ledger line and centred. The
+  tenor 8ths' half rest on beats 1-2 is not drawn, so the hide is right. hide_rest applies before the move, so column 0
+  is gold's own column.
+- **Skipped:** MacDowell p042 b19. The print draws two quarter rests in the upper staff, one high and one in the staff,
+  so gold's two rests match it. The approval assumed one; this is back on the tracker for a ruling.
+- **Check:** parsing old gold against new (omr_ned's parser) gives identical notes and slurs on all 7 pages. The only
+  differences are the regrouped bars (only the listed ones), new hidden padding rests (p071 b15 and p038 b5), and
+  058's half rest, now hidden. No shown rest changed on Spec 5. Polish Print gold rebuilt from the old overrides
+  reproduces runs/analysis_2026-12-03/rest_gold_2/gold_polish_print byte for byte. The new build differs on 058 and
+  096 only.
+- **Rescore**, dpo_control's stored crop-E readings (crop_adopt/reads/learned) with score.sh's comparison, old gold
+  against new; paired page bootstrap, 5000 resamples:
+  - Polish: 2.632 → 2.609 (−0.023 [−0.066, 0.000]).
+  - Spec 5: 3.594 → 3.566 (−0.029 [−0.060, −0.005]).
+  - Pooled: 3.255 → 3.228 (−0.027 [−0.052, −0.007]). The 2026-12-03 build measured −0.028 with p042 included.
+  - Pages moved (all better): 096 −0.95, 058 −0.18, Op. 19b p011 −0.98, p071 −0.55, p039 −0.45, Op. 46 p011 −0.35,
+    p038 −0.26.
+- **Landing:** Polish Print gold rebuilt into runs/analysis_2026-12-04/voicing_gold2/gold_polish_print.
+  crop_adopt/score.sh reads it by default; POLISH_PRINT_GOLD=<dir> selects rest_gold_2.
+- **Memory:** scoring ran under systemd-run with MemoryMax=6G. Spec 5 at --jobs 8 was OOM-killed inside its cap,
+  then ran at --jobs 4 with a 4.9 GB peak. The old-gold pass ran before the cap rule, uncapped at --jobs 8.
+- **Files:** scratch/2026-12-04_voicing_gold2/ (edit.py, verify.py, rescore.sh, bootstrap.py, land.sh). Backups:
+  scratch/backups/2026-12-04/voicing_gold2/. CPU only; nothing committed.
+- Retrospective Updates line: https://claude.ai/artifact/AU3YYgw1U5G8FeT5B1w13A.
+
+### 2026-12-04 13:45: Solution Review, one notehead shared by two voices: Q14 pilot (2.1 vs 2.8), Q15, Q16
+Doc: https://claude.ai/artifact/B5Hw7cs4S3fDvyNXHmzk9t. Approved by the user 2026-12-03 about 16:10. The 07:29 restart
+wiped the scratchpad: the reproduction's builder (render_sites.py), sites.py, reader.py, the real-crop scripts and the
+earlier pilots' control ft_plain were rebuilt or retrained in scratch/2026-12-04_shared_head_q14/.
+- **Builder bug found and fixed (scratch):** Verovio hides the whole note group of a `notehead none` note on some crops,
+  so one-head drawings lost the short note's stem (10 of 304 of Q9's held-out crops; 182 training crops). A source
+  quarter written `filled="no"` also beat the appended `none`. headless.py shows the group and drops the source head.
+  Q9's held-out numbers are unchanged (one head 29%, turned 53%, two heads 7%, control 5%).
+- **Pilot:** dpo_control + figure_ft recipe (1,500 steps, 2 arm / 2 hidden-group / 4 ordinary, seed 0). Arm crops:
+  1,145 training systems drawn as two heads (control), one head (2.1), one head plus 796 turned-stem drawings (2.8).
+  Dev greedy, crop E pinned; crop_adopt/score.sh (Polish voicing_gold2, Spec 5 eval/spec5_dev_gold, omr_ned.py md5
+  94a1f7a0); paired page bootstrap:
+  - 2.1 vs control: Polish -0.062 [-0.289, +0.151], Spec 5 -0.169 [-0.338, -0.013], pooled -0.132 [-0.262, -0.006].
+  - 2.8 vs control: Polish -0.325 [-0.609, -0.060], Spec 5 -0.160 [-0.429, +0.079], pooled -0.218 [-0.413, -0.032].
+  - 2.8 vs 2.1: Polish -0.263 [-0.499, -0.039], Spec 5 +0.010, pooled -0.086 [-0.233, +0.061].
+  - Held-out one-head p(short length) < 0.5: control 24.8%, 2.1 10.5%, 2.8 11.1% (two heads 5-7%); stems turned
+    51.0% / 36.5% / 27.0%. Filled heads unchanged.
+  - Dev open+filled sites (118 pages), both kept / long in both: Polish 44/6, 50/0, 55/1; Spec 5 93/6, 90/3, 89/1.
+    Polish 056 7 of 7 kept in both arms; Heller p024 bars 10 and 12 kept only by 2.8.
+- **Q15 (Op. 38 p006 b1, 3.4):** no real-crop edit brings G#3 back (p <= 0.001). On renders chord tops are kept 48/48
+  clean and lost to heads 1.25x / degradation, but as much or more with no shared head (control 19/48 at 1.25x). The
+  print's sextuplet grouping is read as triplet 16ths on 16/16 renders (hidden-tuplet failure). Not a shared-head
+  cause; 2.2 unsupported.
+- **Q16 (Polish 056 b15):** whiting out or lowering the beat-2 chord leaves the quarter lost (p 0.04 -> 0.04 / 0.10);
+  renders: a leap adds ~4 points over a step. 056 is the one-head figure; both arms fix it.
+- GPU about 160 min (scratch/gpu.lock; queue paused 11:27-11:40, one Spec 5 read redone). One seed per arm: a second
+  seed is the open check before adopting 2.8. No repo code changed; nothing committed.
+
+### 2026-12-05 01:40: Problem Review, lone notes voiced against their stems (CPU part; GPU part waiting)
+Doc: https://claude.ai/artifact/B6egDBDNsfJhsrMf6XL71i (split out of "reader groups against the print" 3.1, widened to
+every lone stretch). Preliminary, on stored readings of the default reader made before counting was on
+(scratch/2026-12-04_full_run/out/mix.own: l_system_mix1202_100k average_100000, greedy, crop_model_own); omr_ned.py md5
+94a1f7a0, gold voicing_gold2/gold_polish_print and eval/spec5_dev_gold, unchanged since 2026-12-04.
+- 1,702 same-staff lone stretches in two-voice staff-bars on 139 dev pages; 98 voiced against their stems. Priced by
+  moving each stretch into its stems' voice and re-scoring: 11 charged, 122 units (bar start 72, mid 20, end 30; lower
+  staff 78, upper 44; all are notes in the staff's first voice whose stems point down); 65 where gold follows the
+  reader (nothing charged); 13 no change; 9 not priceable.
+- 34 of the 122 units sit on bars "Voicing the print can't decide" lists as open. Gold-error candidates: Polish 096 b3,
+  b4 (the figure of the b5 fixed on 2026-12-04), proposed only.
+- Labels (1,500 per mix source): print-decided lone stretches labelled against their stems 6.3% at the bar start, 3.6%
+  mid, 3.2% end; 0.2-1.7% in the base sources, 9.2-10.9% in the four shared-beams-full sets. Reader on dev: 1.7% at
+  the bar start.
+- Synthetic set built (9 conditions x 16 seeds x 3 bars, clean and degraded), not yet read.
+- Scratch: scratch/2026-12-05_lone_notes_pr/. No GPU used; peak RSS 1.7 GB (scoring, 4 jobs). No repo code changed.
+
+### 2026-12-05 11:00: Problem Review, lone notes voiced against their stems (GPU part; final numbers)
+Doc: https://claude.ai/artifact/B6egDBDNsfJhsrMf6XL71i (the docs connector refused writes after 04:00, so sections 3-5
+wait in scratch/2026-12-05_lone_notes_pr/doc_sections_pending.md). Today's default readings (counting on, crop_model_own,
+greedy; scratch/2026-12-05_lone_notes_pr/reads/default), same scorer and gold as the 01:40 entry.
+- 99 same-staff lone stretches voiced against their stems of 1,668; 12 charged, 159 units on 9 pages (start 72, mid 20,
+  end 67). Checked by eye: 63 units in 4 bars are reader errors against the print (Heller Op. 47 p024 b20, Polish 096
+  b5, MacDowell p015 b22, Night p012 b2); 96 units in 8 bars are print-open (stems at pitch default). Op. 38 p007 b20
+  (37) joins only with counting on.
+- Cause (medium): the reader files a lone stretch by where the other voice starts and ignores the deciding stem.
+  Occlusion's hot spot is the other voice's first note (3/3 bars); erasing the deciding other-voice stem changes nothing
+  (Heller, MacDowell); 096 is a near tie any of three edits tips; Night is a decoding miss (teacher-forced margin +4.3).
+- Synthetic: the parent's bar-start render (voice-2 run alone, stems against pitch) 0/96 (dpo_control 16-19/48); mid-bar
+  8/96, bar end 12/96, bar start at pitch default 7/96; controls 0/240.
+- Gold-error candidates, proposed only: Polish 096 b3, b4 (figure of the fixed b5; about 46 units if fixed). 0 child
+  reviews. 26 GPU min; peak RSS 2.3 GB (reads), 1.8 GB (scoring). No repo code changed.
+
+### 2026-12-06 00:20: shared heads 2.8 ported to the repo and built (pdmx_shared_heads)
+Adopted 2026-12-05 from the shared-notehead Solution Review (https://claude.ai/artifact/B5Hw7cs4S3fDvyNXHmzk9t, Q14;
+entry 2026-12-04 13:45). CPU only; nothing pushed to R2, nothing launched. Work: scratch/2026-12-05_shared_head_port/.
+- **Code:** `train/seq/shared_heads.py` (the pilot's edits: one open head, stems turned, the cross-staff rule, Verovio's
+  hidden head-none groups shown), `train/build_shared_head_crops.py` (every system with an open+filled head, drawn
+  twice from one engraving draw: `s<k>_one_head`, `s<k>_stems_turned`; `outcome.json` per score counts what was left
+  out), `Style.headless_stems_shown` in build_seq_dataset.py (off by default, no random draws).
+  `train/test_shared_heads.py`: 12 tests, pass. build_seq_data.sh builds the set and its positions; train_seq.sh trains it.
+- **Pilot's hand lists now rules:** `turned_identical.txt` = turned image equals one-head image (11 of 11);
+  `turned_cross_staff.txt` = at a one-head place the short voice has a pitched note on the other staff in that bar.
+  Together exactly the pilot's 50 left-out drawings.
+- **Leak found in the pilot:** its builder skipped `is_training_score`. Of its 1,145 one-head crops, 256 came from
+  PDMX scores with a licence conflict and 55 from held-out (validation) scores, not dev pages. The port takes training
+  scores only, and keeps the pilot's exclusion of Q9's 5,999 probe scores.
+- **Reproduction:** the port as the pilot built it gave 834 one-head + 555 turned crops, byte-identical (png, lmx,
+  staves.json) to all 1,389 pilot crops of training scores; nothing missing on either side (16 vs 6 workers).
+- **Fixed after the eye check:** the pilot turned the long note's stem but not the rest of its chord, so 141 of the
+  555 turned crops labelled one chord with stems both ways (012855 s18: drawn one stem up, labelled F1 up, F2 down).
+  stems_turned now turns the long note's whole chord. Against the pilot-as-built set: 834 one-head and 414 turned
+  unchanged; 51 relabelled (the drawing already followed the head), 90 relabelled and redrawn; split chords 141 -> 0.
+  The 11 Verovio-drew-no-turn cases are now drawn and left out by the cross-staff rule (30 -> 41). Pilot-as-built set
+  kept in scratch (pdmx_shared_heads_as_pilot).
+- **Built:** `data/seq516g_data/seq2/pdmx_shared_heads`: 1,389 crops (834 one-head, 555 turned) from 12,014 scores,
+  223 MB; 109 crops had a short-note group Verovio hid (shown); 1,830 systems unlinearizable (vocabulary), logged and
+  counted; no hung scores. Positions `staff_positions_v2/pdmx_shared_heads.json`, 1,389 of 1,389 (md5 7c9f2baa...).
+- **By eye** (docs/TRAINING_DATA_CHECKS.md): pairs 003068 s17, 004521 s6, 012855 s18, 013386 s12, 001862 s85/s101,
+  002959 s5, 003139 s7, and old-vs-fixed 012123 s4, 005060 s7: one open head with both stems, stems as labelled.
+  Rare-token sheet (tremolos, 11in12, 9in8, 4in2) drawn as labelled. Old oddities: 013386 draws a missing-glyph box;
+  001862 s101 is a PDMX source with hidden 32nds under a visible beam (labelled print-object:no).
+- **Mix:** weight 1, as every fix set: the pilot showed each arm crop about 1.7 times (1,500 steps x 2 of 8); at
+  weight 1 the 100k-step run shows each about 3.5 times. 1,769 of 361,406 items (0.49%) by train_seq.training_items.
+  `--print-args` before/after differ only by this `--data` entry.
+- **Before launch:** push `seq2/pdmx_shared_heads` and its positions file to R2.
+- Peak memory: build 2.1 GB (6 workers, 8 GB cap), positions 0.3 GB.
+
+### 2026-12-06 02:00: graces slurred into either voice, pilot (Solution Review "reader groups against the print", Q7, Q12)
+- **Approved by the user 2026-12-05** (2.1 alone; 2.2 and Q9 dropped). Working files
+  `scratch/2026-12-05_graces_q12/`. Answers in the review doc (https://claude.ai/artifact/1c57QxYhscxf6kTRiwruSG).
+- **Q7 (CPU, from grace Q22's stored crop-E greedy reads):** the Q22 beamed-grace anneal moves no grace case bar. Base /
+  control / graces anneal: 3.2 units 52 / 42 / 62, grace voices identical (1 of 5 right, BSG b18 not read), Heller b13
+  wrong in all three. Q22's graces carry no slur and take the next note's voice, so they cannot teach the link.
+- **Builder:** `slurred_graces.py` (pilot copy): a grace or pair before a head of either of a staff's first two voices
+  that starts with a head of the other voice, slurred to it; half lower voice, half nearer the other voice's pitch;
+  key-signature spelling, letters with an accidental at or before the onset never used (2,603 places given up,
+  counted). `build_arms.py` draws each system plain and graced from the same random state: 13,056 training systems a
+  pool (pdmx + beams styles, scores < 6,400), 1,258 held out. Checked by eye.
+- **Pilot:** ft.py (strokes pilot recipe: 1,500 steps at 1e-5, batch 2 pool + 2 hidden-group + 4 ordinary, seed 0)
+  from l_system_mix1202_100k; arm and control differ only in the pool. Greedy reads, own crop.
+- **Renders (held-out, 420 systems):** lower-voice bar-start graces right base 17 / control 20 / arm 148 of 196;
+  mid-bar 22 / 23 / 79 of 118; upper-voice graces filed in the lower voice 3 / 3 / 17 of 322; added graces read at all
+  493 / 475 / 583 of 651; plain crops invented 0 / 1 / 0. Q5 unison crops right of 20 (start, mid, end): default
+  5, 2, 3; control 4, 2, 2; arm 18, 15, 4.
+- **Case bars (Spec 5):** 3.2 control 50 -> arm 30 units (BSG b22 11 -> 0 fixed; b23 13 -> 3, grace still in the wrong
+  voice; b18 and Op. 38 b28 unchanged). Heller b13 51 -> 1, but the control fine-tune broke it (default reader 3), so
+  that swing is fine-tune noise.
+- **Dev (score_dev.sh, jobs 4):** Polish 2.797 -> 3.001, +0.203 [+0.007, +0.422]; Spec 5 3.356 -> 3.474, +0.118
+  [-0.069, +0.307]; pooled +0.161 [+0.023, +0.304], arm worse. Guardrails fail: Spec 5 invented graces 33 -> 43;
+  Czerny Op. 821 p023 31 -> 45 units (invented 1 -> 3, missed 1 -> 5); Polish graceedit + graceslashedit 100 -> 190
+  units (pages 081, 095, 022, 017), likely the builder's grace value and slash mix (single graces eighth, half slashed;
+  pairs 16th/32nd), not ablated. Beam units up on both sets (174 -> 218, 387 -> 471).
+- **Conclusion:** the slur-to-voice link is learnable (renders 10% -> 76% right on the exact shape) but this fine-tune
+  is not adoptable. The user's call: rebuild with training's grace value mix and pilot again, fold at a small share into
+  the next full run, or live with 3.2.
+- GPU 75 min (00:19-01:34 ET). Peak memory: build 2.9 GB, GPU steps 5.3 GB scope, scoring 5.5 GB.
+
+### 2026-12-06 04:50: inner- and cross-staff-voice rests, pilot (Solution Review "inner-voice and cross-staff voice rests", Q12)
+- **Approved by the user 2026-12-05.** Working files `scratch/2026-12-05_rests_q12/`. Answer in the review doc
+  (https://claude.ai/artifact/VrxBfmg5MM9zdtnzaZzjmN, Q12).
+- **Arms** (pilot copies, not in the repo): 2.1 `build_xs.py`, cross-staff rests moved to the neighbour's staff and kept
+  only if the glyph, found by id, lands there (45% of 2,508 did; 491 PDMX pairs; 2 in 3 systems moved in the arm);
+  2.5 `build_arc.py`, an arc drawn note to note through an inner voice's rest with the slur labelled (1,128 pairs, 400
+  of them synthetic in_two); 2.3a `relabel_gs.py`, GrandStaff's merged pairs relabelled, the later voice's rest hidden,
+  only where label and kern agree (1,836 systems, 3,671 pairs). Checked by eye.
+- **Pilot:** `ft.py` from l_system_mix1202_100k, 1,500 steps at 1e-5, batch 3 fix crops (one per pool) + 5 of the
+  reader's own mix (no MusiCorpus), seed 0. Every run sees the same systems at the same steps; the control takes every
+  pool's unfixed twins, an arm its own pool fixed.
+- **The control is broken:** the fine-tune alone loses +0.404 pooled [+0.249, +0.574] against the default reader
+  (Polish 2.793 -> 3.349, Spec 5 3.657 -> 3.909), mostly tuplets (insertions +496 units). The graces Q12 control,
+  whose batch kept 2 hidden-group crops, held, so the dropped hidden-tuplet slot is the likely cause (not tested).
+  Lesson: from the default reader, keep the hidden-group slot.
+- **Synthetic (bars wrong of 48, clean/degraded):** C sh_one control 41/44 -> 2.3a 0/4 (sh_two 0); A xs_lh control
+  45/42 -> 2.1 48/45 (not fixed); B slur-through control 24/14 -> 2.5 22/10 (noise). Default reader: xs_lh 27/17,
+  slur 21/13, sh_one 35/39.
+- **Dev against the control:** 2.1 pooled -0.163 [-0.307, -0.027] (Polish -0.244 [-0.491, -0.017], Spec 5 -0.081
+  [-0.231, +0.065]); 2.5 -0.075 [-0.218, +0.058]; 2.3a -0.075 [-0.216, +0.060]. All arms worse than the default reader
+  (+0.24 to +0.33). The arm-control differences are mostly tuplet, note and voice edits; rest units 1,556 -> 1,570 /
+  1,507 / 1,606.
+- **Case units (control -> arm):** A 97 -> 54 with 2.1 (Op. 38 p008 b7-8 17 -> 0, Op. 102 p005 b29 18 -> 9, Op. 38
+  p005 b5 17 -> 5); C 54 -> 42 with 2.3a (138300 p009 b7 38 -> 32, Night p011 b7 3 -> 0); B 27 -> 28 with 2.5. Q2's
+  home-staff rests not moved by 2.1. Rests drawn by the neighbour read there 9 -> 21 with 2.1.
+- **Side finding:** about 321 GrandStaff systems' rebuilt labels put a cross-staff layer's rest on the other staff
+  from the image (beethoven sonata01-3 m. 3-6); a second label source of cause A, left out of 2.3a.
+- **The user's call:** rerun 2.1 and 2.3a with the earlier recipe (about 2 GPU h); 2.5 dropped (B to 2.8).
+- GPU 135 min (02:14-04:22 ET). Peak memory: builds 1.9 / 2.2 GB, fine-tunes 4.4 GB, reads 1.9 GB, scoring 6.1 GB.

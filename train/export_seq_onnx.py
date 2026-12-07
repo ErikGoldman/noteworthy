@@ -69,10 +69,10 @@ def export(model: Seq2Seq, out: Path) -> None:
                       opset_version=18, dynamo=True)
 
 
-def add_metadata(path: Path, vocab: Vocab, model: Seq2Seq) -> None:
+def add_metadata(path: Path, tokens: list[str], model: Seq2Seq) -> None:
     proto = onnx.load(path)
     for key, value in {
-        "vocabulary": json.dumps(vocab.tokens), "bos": str(BOS), "eos": str(EOS), "height": str(model.height),
+        "vocabulary": json.dumps(tokens), "bos": str(BOS), "eos": str(EOS), "height": str(model.height),
         "width_multiple": str(WIDTH_MULTIPLE), "max_width": str(max_width(model.height)), "max_tokens": str(model.max_tokens),
         "input": "float32 NCHW grayscale, value = 1 - pixel / 255 (paper = 0, ink = 1), zero padding",
     }.items():
@@ -108,8 +108,10 @@ def check_against_torch(model: Seq2Seq, out: Path, steps: int = 40) -> None:
 def main() -> None:
     checkpoint, out = Path(sys.argv[1]), Path(sys.argv[2])
     state = torch.load(checkpoint, map_location="cpu")
-    vocab = Vocab.load(VOCABULARY)
-    model = Seq2Seq(len(vocab), max_tokens=state["args"]["max_tokens"], height=state["args"].get("height", 256),
+    # Tokens are only ever added at the end (staccatissimo after arc:start), so a model's vocabulary is the start
+    # of today's, as long as the model's output has rows.
+    rows = len(state["model"]["out.weight"])
+    model = Seq2Seq(rows, max_tokens=state["args"]["max_tokens"], height=state["args"].get("height", 256),
                     row_stride=state["args"].get("row_stride", 32))
     model.load_state_dict(state["model"])
     model.eval()
@@ -117,7 +119,7 @@ def main() -> None:
     torch.backends.mha.set_fastpath_enabled(False)  # its fused layer kernels have no ONNX form
     with torch.no_grad():
         export(model, out)
-    add_metadata(out / "encoder.onnx", vocab, model)
+    add_metadata(out / "encoder.onnx", Vocab.load(VOCABULARY).tokens[:rows], model)
     check_against_torch(model, out)
     print(f"exported {checkpoint} (step {state['step']}) to {out}")
 

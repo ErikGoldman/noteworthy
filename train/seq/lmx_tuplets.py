@@ -35,6 +35,9 @@ class PageRule(Enum):
     WRONG_MARKS_CLEARED = "wrong_marks_cleared"
     DOTS_MENDED = "dots_mended"
     RUNS_OF_THREE = "runs_of_three"
+    # Applied after the others where the page is written (seq_pages.ruled_systems), since choosing among several
+    # fillings asks the reader: seq.hidden_counting. with_page_rules leaves it out.
+    COUNTED_TUPLETS = "counted_tuplets"
 
 
 # RUNS_OF_THREE is on trial (TODO, priority 1): applied only where asked for until it is measured on pages.

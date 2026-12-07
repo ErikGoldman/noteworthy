@@ -57,5 +57,39 @@ class BeamMends(unittest.TestCase):
         self.assertEqual([b.text for b in ours.iter("beam")], [b.text for b in theirs.iter("beam")])
 
 
+def marked_pitches(lmx: str) -> list[str]:
+    """Step and octave of each note delinearized() writes a staccatissimo on, in order."""
+    part = ET.fromstring(delinearized(lmx)[0]).find("part")
+    return [n.findtext("pitch/step") + n.findtext("pitch/octave") for n in part.iter("note")
+            if n.find("notations/articulations/staccatissimo") is not None]
+
+
+class Staccatissimo(unittest.TestCase):
+    def test_the_token_marks_the_note_it_follows(self):
+        self.assertEqual(marked_pitches(HEAD + "C4 quarter stem:up staccatissimo D4 quarter E4 half"), ["C4"])
+
+    def test_beside_other_articulations(self):
+        lmx = HEAD + "C4 quarter stem:up staccato staccatissimo accent D4 quarter E4 half"
+        part = ET.fromstring(delinearized(lmx)[0]).find("part")
+        self.assertEqual([a.tag for a in part.find("measure/note/notations/articulations")],
+                         ["accent", "staccato", "staccatissimo"])
+
+    def test_a_chord_member_and_a_note_in_a_later_measure(self):
+        lmx = (HEAD + "C4 quarter stem:up chord E4 quarter staccatissimo D4 quarter E4 half "
+               "measure G4 whole staccatissimo")
+        self.assertEqual(marked_pitches(lmx), ["E4", "G4"])
+
+    def test_after_a_backup_the_count_still_holds(self):
+        lmx = (HEAD + "C4 half voice:1 stem:up D4 half backup whole A3 voice:2 half stem:down staccatissimo "
+               "B3 half")
+        self.assertEqual(marked_pitches(lmx), ["A3"])
+
+    def test_without_the_token_the_output_is_unchanged(self):
+        lmx = HEAD + "C4 quarter stem:up staccato D4 quarter accent E4 half"
+        ours = ET.fromstring(delinearized(lmx)[0]).find("part")
+        theirs = ET.fromstring(plain_musicxml(lmx))
+        self.assertEqual([ET.tostring(n) for n in ours.iter("note")], [ET.tostring(n) for n in theirs.iter("note")])
+
+
 if __name__ == "__main__":
     unittest.main()

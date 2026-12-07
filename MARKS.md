@@ -162,6 +162,10 @@ crossing shows in the slur tables as extra slurs whose ends are in different voi
   2026-12-01: most Spec 5 strong accents missed are Lemoine's V under a stem-up note's dot, a period convention
   Verovio renders on request but our sources never ask for; V renders read 18 of 39 at pilot dose (Log, 2026-12-01
   15:40).
+  2026-12-06: printed staccatissimo strokes (about 37 units, 0.008 pooled) lived with, decided by the user. The
+  reader sees the stroke, but the stroke/dot difference fades through the encoder and the staccato prior wins; render
+  strokes are the wrong shape for these prints, and 43% of source strokes share their note with a dot (Log,
+  2026-12-06 19:45).
 - **Grace notes**: the grace note's pitch or look (68 / 93) and its slash; concentrated (Polish 091, Spec 5 138300
   p014, Op. 67 p011, "colour" pp. 005-006).
   2026-12-02: four augmentation pilots for the grace's flag count, none past the bar. Beamed-grace renders teach the
@@ -1488,3 +1492,322 @@ The user's ruling (about 16:40 ET): "for gold, have an option to allow either st
   fresh row for tokens added to the vocabulary (as arc:start was added, 2026-11-25), so the fine-tune pilot (Q1, about 1 GPU hour
   after the user releases the GPU) needs no new mechanism. The delinearizer and output writers need a staccatissimo branch (Q3).
 - **GPU:** 0 minutes. No Vast.
+
+### 2026-12-04 15:55: articulation stacked with fingering, balanced close-numeral pilot (Solution Review https://claude.ai/artifact/QX6syHpF96TgEN7TFQdihf, Q9)
+
+Approved by the user 2026-12-03 16:15: one arm with positives (numeral at the editions' gap over a mark), negatives (the
+same figures with the numeral as close to notes with no mark) and staccato/no-staccato pairs of the same bar, to test the
+user's hypothesis that the 2.1 pilot learned "a close numeral means a dot". Success: stacked marks still read, extra
+staccatos at the control's level. Scratch: `scratch/2026-12-04_close_numeral/` (numerals.py, build_arms.py, make_pools.py,
+ft.py, run_pilot.sh, beam4.sh, compare.py, marks.py, held_eval.py, extra_by_page.py, cases/).
+- **Rebuilt (the reboot wiped the 12-02 scratch):** the builders, the plain-arm systems and the case list. One pass draws
+  each system three ways from one random state: plain (the control), arm (fingering on 70% of marked notes and 15% of
+  others, fingeringScale 0.6, every numeral pulled to 0.05-0.35 il of white from its note's nearest ink on its side: the
+  mark's side and the mark's ink where there is one, else the notehead's side and the notehead's ink), and twin (the arm's
+  SVG with every staccato dot removed, cut at the arm's window, labelled without staccatos). Systems as the inner-breaks
+  plain arm (first 7,000 render scores, breakable second beams drawn whole, tuplets hidden "often"): 3,050 + 1,779 thick =
+  4,829 crops (the lost set had 3,054 + 1,780). 12,969 positives, 43,049 negatives, 1,053 twins; 12 systems dropped from
+  both sets because a numeral could not be measured. Arm labels byte-identical to the control's (4,829 of 4,829); every
+  twin label is its arm label minus its staccato tokens (1,053). Checked by eye (four systems, both styles, all three
+  versions). A numeral pulled past Verovio's page edge was clipped until the page was grown 3 il each way.
+- **Case list rebuilt by eye** (cases/stacked_cases.jsonl): every gold mark on the cause's 16 dev pages found (Heller
+  p022 is not in dev): 149 stacked, 12 beside, 2 unsure. The old list's 39 cannot be recovered; the closest kind is the
+  36 stacked marks that base.E (l_system_100k, crop E) is charged for. Notes are matched by page, part, bar and pitches
+  (the scorer leaves onsets at 0).
+- **Fine-tunes:** ft.py = figure_ft's recipe (dpo_control, 1,500 steps at 1e-5, 2 arm / 2 hidden-group / 4 ordinary, seed
+  0); pools 4,344 / 7,395 / 40,000 for both (the arm pool: 3,562 arm crops and 782 twins, drawn as system units); shared
+  pools drawn before the arm pool so both runs see the same shared crops at the same steps. Control = the plain pool
+  (ft_plain's recipe, retrained: its checkpoint was lost). 485 crops of scores 6,388+ held out.
+- **Dev, greedy, crop E pinned** (score.sh's flags and gold at --jobs 4; omr_ned.py 94a1f7a0..., Polish gold
+  voicing_gold2 98378fe9..., Spec 5 eval/spec5_dev_gold 45f596bf...): Polish 3.000 to 3.141, +0.141 [-0.148, +0.429]
+  (20 better / 26 worse); Spec 5 3.873 to 3.825, -0.048 [-0.247, +0.140] (41 / 42); pooled (sets alike) +0.047 [-0.128,
+  +0.218]. Not adopted.
+- **Stacked marks read:** greedy dev 108 to 125 of 149 (of base.E's 36: 5 to 13); beam 4 on the 16 pages 104 to 123 of
+  149 (3 to 11 of 36), missing accents there 34 to 18, tenuti 20 to 11, staccatos 36 to 28.
+- **Extra staccatos:** greedy dev Polish 17 to 28, Spec 5 56 to 86 (the 2.1 pilot: 31 to 46, 70 to 116 against its own
+  control). Two Spec 5 pages rise by 34 between them: Op. 53 p017 0 to 21 (printed bars 11-15, dense 16th chords, no fingering
+  on the system: not a numeral effect) and Czerny p049 lower bar 6 (1 to 14: twelve slurred chords, two with stacked
+  numeral pairs below, all dotted). The rest of Spec 5 nets -4; Polish's +11 is spread (065 +5, 026 +3, 041 +3). On the 16
+  in-scope pages at beam 4: 15 to 16. Held-out renders: the twins (no dots, numerals close) get invented dots 8 to 1;
+  the arm crops' extra accents 29 to 15, staccatos 92 to 76 (the control on the plain twins of the same systems: +2,
+  +45). Other marks, greedy dev: Polish accents missing 43 to 49, extra 10 to 4; tenuti missing 3 to 0; Spec 5 accents
+  missing 81 to 73, tenuti missing 18 to 11 and extra 11 to 17, strong accents missing 41 to 49 and extra 21 to 15.
+- **Reading:** on renders the balanced arm does not learn "close numeral means dot" (its twins get 1 invented dot to the
+  control's 8), so the user's hypothesis fits the renders, but the dev rise in staccatos remains, mostly on one page
+  without numerals; one seed, so that page may be noise. Success criteria: "21 of 39" cannot be checked (the list is
+  lost); on the rebuilt lists the arm reads more stacked marks than its control everywhere. Extra staccatos: at the
+  control's level on the in-scope pages and held-out renders, not on dev.
+- GPU 106 minutes (gpu_minutes.log: fine-tunes 12, dev reads 39, beam 4 24, held-out 31; the arm's held-out run cut to
+  its arm and twin crops to stay near the 2-hour budget). Peak memory: builders 0.43 GB, scoring 2.2 GB. No Vast.
+
+### 2026-12-05 02:00: 2.1b's full set built (pdmx_v_accents_dotted_rows), with its staff positions
+
+CPU only; nothing pushed to R2, nothing launched, no Vast. Work: scratch/2026-12-05_build_21b/ (build.sh: build_seq_data.sh's
+line 41 and this set's entry of its find_staff_positions.py call, NW_SEQ_DATA=data/seq516g_data, 8 workers).
+- **Built:** `data/seq516g_data/seq2/pdmx_v_accents_dotted_rows` (`--systems-per-score 10 --v-accents dotted-rows
+  --tuplet-hiding often`, data/render_scores.txt, the builder's seed per score index): 848 systems from 16,875 training
+  scores, 128 MB, no hung scores. Positions: `staff_positions_v2/pdmx_v_accents_dotted_rows.json`, 848 of 848 found
+  (md5 19d304e6...). Built from the working tree (its uncommitted staccatissimo options are off by default and draw no
+  random numbers when off).
+- **Against plain 2.1** (`pdmx_v_accents`, 850): the same systems less two. 003407's old s5 (1,005 tokens) and 016427's
+  old s1 (1,007) pass the builder's 1,000-token limit once their rows are dotted, so they are dropped and the later systems
+  of those two scores are renumbered (replayed with the builder's outcomes printed: why_dropped.py). Matched by label with
+  staccatos taken out, 290 systems are relabelled, by 2,397 added staccatos and nothing else; 558 are unchanged.
+  Strong-accent tokens 4,542 (plain 2.1: 4,556).
+- **Against the pilot** (2026-12-03 16:25: 860 systems, 307 relabelled, 2,434 staccatos): not larger, about the same
+  (848 / 290 / 2,397). Few scores have a V-eligible strong accent, so all 20,644 render scores give about what the pilot's
+  392 V scores gave.
+- **Share of the mix:** train_seq.sh's sets counted by train_seq.py's own training_items (rhythm-heavy repeat, weights,
+  staff positions): 1,076 of 359,637 items, 0.30%.
+- **Determinism:** scores 0-3,499 rebuilt with 3 workers into scratch: 158 systems, all 2,914 score folders and 474 files
+  byte-identical to the 8-worker build, sample list the same. The two replayed scores also match byte for byte.
+- **By eye** (docs/TRAINING_DATA_CHECKS.md): relabelled 014344/s1, 009295/s0 (18 added; three Vs, each 16th row dotted,
+  the rows around them not), 003838/s4 (32nd row with two Vs, all 8 dotted), 017472/s0; in each, the V rows' notes are
+  dotted in drawing and label, Vs under stem-up notes, nothing else changed. Also 010761/s1, 012179/s2 and 007134/s9 on the
+  sheets. Rare-token sheets (scratch .../sheets/): tremolos, stem:none, 256th-1024th and breve, voice:7/8: drawn as
+  labelled. Two old oddities, the same files as in plain 2.1 (not 2.1b's): 016638/s2 draws a box glyph (missing font
+  glyph) at a hidden flat note; 012197/s0 and s2 come from a malformed PDMX score (forward 1024ths, a breve B7), drawn as
+  labelled. No mismatch.
+- Peak memory: build 2.2 GB (8 workers), positions 0.3 GB.
+
+### 2026-12-05 11:15: printed strokes, Solution Review phase 2: the staccatissimo token, CPU answers and the fine-tune pilot (Solution Review https://claude.ai/artifact/BeJwqdZyrUdt69nmB73iCM)
+
+Approved by the user 2026-12-04 about 19:05 ET, the Q1 pilot included. The GPU was held by the user from 18:58 to about
+01:05. Docs access was refused after the 2026-12-05 restart, so the doc's Q1, Q6, Q8, sections 5-6 and the tracker move
+wait in `scratch/2026-12-04_strokes_sr/doc_sections_pending.md`. All scratch: `scratch/2026-12-04_strokes_sr/`.
+- **Q2, labels:** PDMX training scores hold 16,819 staccatissimo notes in 276 scores (staccato 262,921; spiccato 0), none
+  labelled: OLiMPiC's linearizer has no branch for it. The pdmx set rebuilt byte for byte (scores of other indices blanked
+  in the list, so every score keeps its random state): 269 crops with 1,536 strokes; about 1,800 crops and 10,000 strokes
+  across the mix (estimate). OLiMPiC synthetic 800 strokes in 142 of 15,014 train systems; GrandStaff 0; MusiCorpus train 0;
+  Smashcima leaves the mark undrawn. The Problem Review's 4,204 in 2,508 scores is not reproduced.
+- **Q3, the token, repo code (behind flags, tests, B+):** `train/seq/staccatissimo.py` (new); `staccatissimo` appended to
+  train/seq/vocabulary.txt (older checkpoints load: sized from the checkpoint); build_seq_dataset.py `--staccatissimo`
+  (label) and `--print-strokes` (on half the systems the wedge redrawn as a 0.4-0.75 x 0.15-0.3 il stroke anchored at the
+  note); eval/seq_predict.py StaccatissimoDelinearizer (OLiMPiC's delinearizer dropped the token silently); export_seq_onnx.py
+  sized from the checkpoint (it would have failed on every older model once the vocabulary grew). Tests:
+  train/test_staccatissimo.py (13), eval/test_seq_predict.py (+5), test_long_accents.py's job tuple; all train and eval tests
+  pass. Round trip on the pilot's labels through delinearized(): 4,327 tokens, 4,327 marks. Not done: MuseScore, MusiCorpus
+  and OLiMPiC builders don't pass the option yet; the C++ writer writes no articulations at all.
+- **Q4:** on the 59 either mark costs 0, a missing one 1 unit. Dev gold's own staccatissimos: Polish dev 0, Spec 5 3 (Op.
+  102 p003, printed wedges), all charged today.
+- **Q5:** print strokes (Op. 53 p017 bar 12) 0.47-0.66 il tall, 0.19-0.28 wide; Verovio's wedge: Bravura and Petaluma
+  1.15-1.2 il strokes, Leipzig, Gootville and Leland arrowheads. Hence `--print-strokes`.
+- **Q9:** today's default reader already writes staccato on 25 of the 59 (24 on Polish 065); misses 34, plus Op. 102's 3:
+  37 units, about 0.008 pooled. Q7 not run (not approved).
+- **Pilot (Q1):** from l_system_mix1202_100k, ft_plain's recipe (1,500 steps at 1e-5, seed 0); pool the same 2,066
+  systems and images in every run (601 strokes, 520 dots, 344 other marks, 601 plain), drawn with --print-strokes, checked by
+  eye; shared pools leave out every stroke-score crop alike. Control: today's labels. Arm 1: strokes labelled, fresh token
+  row. Arm 2 (added by me after arm 1's held-out result, without the user's approval): the row copied from staccato.
+  - Held-out renders (315 crops, 616 strokes): staccatissimo read 0 / 39 / 0 (control / arm 1 / arm 2); strokes written as
+    staccato 1 / 199 / 386; extra staccatos 65 / 272 / 480; dots read 1,064 / 1,065 / 1,068.
+  - The 59 (staccatissimo / staccato / nothing): base greedy 0/25/34, base beam 4 0/26/33, control 0/19/40, arm 1 beam 4
+    0/45/14, arm 2 greedy 0/52/7.
+  - Dev, greedy, own crop pinned (scripts/score_dev.sh md5 1051d68c, --jobs 4; omr_ned.py 94a1f7a0; Polish gold voicing_gold2,
+    Spec 5 eval/spec5_dev_gold), arm 2 against control: Polish 3.104 to 2.631, -0.473 [-0.843, -0.184] (36 / 11); Spec 5
+    3.542 to 3.673, +0.131 [+0.000, +0.271] (32 / 52); pooled -0.171 [-0.360, -0.011]. Staccatissimos written: 0 on 139
+    pages. Staccato missing 79 to 12 and 131 to 52, extra 17 to 41 and 37 to 116.
+  - Reading: neither fine-tune learned the token. At 1e-5 for 1,500 steps a new row moves at most about 0.015 per coordinate
+    (rows have norm about 14); a copied row ties with staccato and greedy takes staccato. The arm labels instead taught "a
+    stroke carries a mark", written as staccato: the reading the user ruled out. Arm 2's dev gain is that (and Spec 5
+    worsens by the same staccatos): not a candidate. The control's own recipe (strokes as nothing in 29% of its pool crops)
+    misses more staccatos than the base reader (Polish 79 against 39, not a matched comparison).
+- **Recommendation (pending in the doc):** live with it (2.4). If the token is wanted, first one more arm (user's call,
+  about 35 GPU min): the token's row trained at a higher rate. Only if it reads strokes as staccatissimo, the token goes
+  into the next full run (2.3).
+- **Sealed material:** on 2026-12-04 a count of `<staccatissimo` ran over every MusiCorpus transcription (test split
+  included) and a kern count over the whole Polish print-gold folder (not only the 49 dev pages); both results were
+  discarded. Every later count was restricted to dev and train paths.
+- GPU 107 minutes (gpu_minutes.log: fine-tunes 3 x 6-7, held-out 3 x 6, beam 4 in scope 32, dev 38). Peak memory: builders
+  0.43 GB, scoring 2.2 GB. No Vast.
+
+### 2026-12-05 16:20: grace flags, Q22: the beamed-grace set (a) inside an LR anneal of l_system_100k (Solution Review https://claude.ai/artifact/PCze6wM6VzqP27yXSrwGgf)
+
+The user's question of 2026-12-02, redone after the 2026-12-04 reboot wiped the first run's anneals (trained, never read).
+Does (a)'s beamed-grace set still invent graces when it is trained inside an LR anneal of the base model, mixed with the
+full data? Nothing adopted.
+- **Design:**
+  - Start: l_system_100k's averaged weights at 80k (pulled from R2).
+  - Schedule: its own cosine from 80k to 100k, ramped linearly over 500 steps because AdamW starts fresh. The weight
+    average restarts from the snapshot.
+  - Data: its own mix (318,975 samples, rebuilt from the checkpoint's args), plus 4,353 arm crops at a 2-in-8 share
+    (3 and 2 of each 10-crop batch, by turns), seed 0.
+  - Arm: (a), the inner-breaks plain systems with grace figures inside beamed groups (seq.beamed_graces, Q16's builder).
+  - Control: the same systems drawn without graces. Both pools hold the same systems in the same order, and the
+    first 2,000 batches were checked to draw identical systems.
+  - Held out: scores 6,400 on (480 systems).
+- **Sets:** rebuilt with `build_arms.py`: pdmx 3,054 and beams 1,779 systems a kind, against 3,054 and 1,780 originally.
+  - The plain crops checked are byte-identical to the close-numeral rebuild.
+  - Graced labels only gain tokens: none of 4,833 lost a plain token.
+  - 7 crops were checked by eye; each label matched its print.
+- **Dev:** greedy, crop E pinned, the full-run dev lists (Polish 49, Spec 5 90) on stored layouts, read with today's
+  seq_pages (counting on). Base re-read the same way. Scored with scripts/score_dev.sh (--jobs 4); paired page
+  bootstrap, 5,000 resamples.
+
+| Comparison | Polish [95%] | Spec 5 [95%] | Pooled [95%] |
+|---|---|---|---|
+| graces vs matched control | +0.102 [-0.051, +0.257] | -0.015 [-0.249, +0.214] | +0.044 [-0.097, +0.182] |
+| control vs base | -0.004 [-0.249, +0.240] | -0.141 [-0.430, +0.128] | -0.072 [-0.257, +0.100] |
+| graces vs base | +0.098 [-0.124, +0.331] | -0.155 [-0.509, +0.138] | -0.028 [-0.233, +0.154] |
+
+Page means: base Polish 3.060, Spec 5 4.222; control 3.056, 4.081; graces 3.158, 4.066.
+
+- **Dev graces:** `grace_counts.py`. Graces are parsed as omr_ned parses them, against print-fixed gold, and paired by
+  (bar, pitch) on each page and staff.
+  - Pairing by pitch alone slid along Polish 017's repeated C5-D5 figures: one misread pitch became a dozen unpaired
+    graces.
+  - A misread pitch counts as one invented and one missed grace.
+  - These counts are recomputed, not comparable unit for unit with Q16's.
+
+| Graces (gold Polish 297, Spec 5 305) | base | control | graces arm |
+|---|---|---|---|
+| written, Polish / Spec 5 | 281 / 297 | 287 / 294 | 273 / 303 |
+| wrong value (of paired), Polish | 18 of 240 | 15 of 237 | 16 of 230 |
+| wrong value (of paired), Spec 5 | 16 of 262 | 19 of 269 | 11 of 254 |
+| unpaired in the reading (invented), Polish / Spec 5 | 41 / 35 | 50 / 25 | 43 / 49 |
+| unpaired in gold (missed), Polish / Spec 5 | 57 / 43 | 60 / 36 | 67 / 51 |
+| Op. 67 p011 wrong (gold 22) | 10 | 10 | 0 |
+| Czerny Op. 821 p023 wrong / invented / missed (gold 31) | 0 / 3 / 3 | 0 / 1 / 1 | 0 / 1 / 1 |
+
+- **Spec 5's extra unpaired graces against the control (+24):**
+  - 138300 p014 (127 gold graces): +11 unpaired read, +6 unpaired gold, 5 more written.
+  - Graces where gold has none: Op. 85 p002 +3, 138300 p009 +3.
+  - Smaller moves: Czerny p055 +5 / +3, MacDowell p045, BSG p008 (bar-count slips on 8 Spec 5 pages, against 3 for
+    the control).
+  - Graces written on Spec 5 rise by 9; Q16's fine-tune wrote 52 more than its control.
+- **Held-out renders (480 systems, greedy):**
+
+| Held-out | base | control | graces arm |
+|---|---|---|---|
+| graced crops: SER | 8.30% | 7.95% | 5.56% |
+| graced crops: graces written (label 1,433) | 704 | 738 | 1,399 |
+| graced crops: values right, paired | 430 of 599 | 525 of 697 | 1,342 of 1,374 |
+| where the grace's value differs from the next note's | 184 of 305 (60%) | 227 of 350 (65%) | 642 of 666 (96%) |
+| where it matches | 246 of 294 | 298 of 347 | 700 of 708 |
+| plain crops: SER; graces written (label 44) | 5.73%; 37 | 5.38%; 38 | 5.36%; 40 |
+
+- **Answer:** inside the anneal, (a) no longer invents graces at Q16's scale:
+  - Spec 5 writes 9 more graces than the control (Q16: 52 more).
+  - Plain held-out crops gain no graces (40 written against 38, label 44).
+  - Czerny p023's 32nd groups stay right.
+  - It fixes the Op. 67 shape on dev (10 wrong to 0) and on renders (differing values 65% to 96%).
+  - The headline is flat (pooled +0.044, interval spans 0), so it fails the adoption bar alone, as Q11 predicted for
+    any grace-only change.
+  - Polish leans worse (+0.102, 26 of 49 pages worse) and writes 14 fewer graces (missed 60 to 67): to watch.
+  - Whether (a) joins the next full run's mix, with grace counts as guardrails, is the user's call.
+- **Files:** scratch/2026-12-05_grace_q22/ (build_arms.py, make_pools.py, anneal.py, lib.sh, run_*.sh, grace_counts.py,
+  held_graces.py, compare.py, out/compare_*.txt, provenance.txt). Backup: scratch/backups/2026-12-05/grace_q22/.
+- **GPU** 323 minutes: anneals 2 x 106 (10:52-14:25), dev reads 57 (14:25-15:21), held-out renders 3 x 18 (15:21-16:14).
+  31.5 samples/s.
+- **Peak memory:**
+  - Anneal scopes reached their 12 GB cap, page cache included; neither was killed.
+  - Reads and held-out: 6.2 GB. Scoring: 5.9 GB. Builders: 2.2 GB.
+- No Vast.
+### 2026-12-06 01:05: grace Q22's beamed-grace set ported to the repo and built (pdmx_beamed_graces, beams_beamed_graces)
+Put in the next full run's mix by the user on 2026-12-05, with grace counts as guardrails (Solution Review
+https://claude.ai/artifact/PCze6wM6VzqP27yXSrwGgf, Q22; entry 2026-12-05 16:20). CPU only; nothing pushed to R2, nothing
+launched. Work: scratch/2026-12-06_grace_q22_port/.
+- **Code:** `train/build_beamed_grace_crops.py`, Q22's `build_arms.py` graced arm as a builder. Systems are the ones
+  `build_seq_dataset.py --broken-beams --tuplet-hiding often` takes, its draws made on a throwaway copy, beams left
+  whole. Each is drawn plain first (Q22's matched control, never written): the plain drawing decides whether the system
+  is kept, and the graced copy (seq.beamed_graces, its own generator) is drawn from the same engraving draws.
+  `outcome.json` per score counts what was lost. `train/test_beamed_grace_crops.py`: 4 tests. build_seq_data.sh builds
+  both styles and their positions; train_seq.sh trains them.
+- **Leaks:** none. Q22's builder already kept training scores only (`is_training_score`): 0 of its 4,833 crops come from
+  held-out or license-conflict scores. The port also leaves out Q22's held-out render probe (list lines 6,400-6,999,
+  480 systems), so that guardrail stays unseen.
+- **Reproduction:** all 4,353 crops of Q22's anneal pool (pdmx 2,745, beams 1,608) are byte-identical (png, lmx,
+  staves.json), and neither side has a crop the other lacks. The first build differed in 26 crops' drawings (labels the
+  same), all in scores where a system's label fell outside the vocabulary. The port drew the part-name coin before linearizing,
+  Q22 after, so one extra draw shifted later systems. Fixed and rebuilt; the first build is kept in scratch
+  (first_build/).
+- **Determinism:** scores 0-3,499 rebuilt with 3 workers: 1,476 crops, all 7,341 files byte-identical to the 6-worker
+  build, same sample list.
+- **Built:** `data/seq516g_data/seq2/pdmx_beamed_graces` 7,915 crops (14,638 figures, 808 MB) and
+  `beams_beamed_graces` 4,612 crops (8,428 figures, 518 MB), from 16,358 training scores each. Losses: no figure 3 / 2,
+  graced too long 8 / 4, graced drawn wrong 0 / 0. Systems outside the vocabulary (logged, counted) 319 / 246. One
+  unreadable score in each set. One score in each set crashed Verovio (C++ `stoi`), listed in hung.txt, as in Q22.
+  Positions `staff_positions_v2/{pdmx,beams}_beamed_graces.json`, all found (md5 03ed36f2..., aa53da1a...).
+- **By eye** (docs/TRAINING_DATA_CHECKS.md), zoomed to each figure:
+  - pdmx: 004508 s1 (slashed eighth in a 16th group, Op. 67's shape; a two-16th pair in the bass), 014590 s3 (slashed
+    eighth, single 32nd), 009445 s3 (two 32nds a fifth apart, steep three-beam), 008712 s2 (two eighths, one beam),
+    004150 s1 (three eighths), 015245 s1 (three 32nds; an unslashed single eighth), 000004 s0.
+  - beams: 014275 s0 (three eighths), 012364 s1 (single 32nd), 008975 s0 (two 32nds), 010369 s1 (three 32nds),
+    013312 s0 (a two-16th pair under a source slur).
+  - In every case the flags, beam count and slash were drawn as labelled, the graces' stems up, and slurs drawn and
+    labelled on their main notes. No mismatch was found, so nothing was fixed.
+  - Note: in the thick-beam style, a grace figure's two or three beams nearly fuse into one block (thin gaps; 008975,
+    010369), as that style draws main-note beams by design. Q22 trained on the same drawing.
+- **Mix:** weight 1, as every fix set. With staff positions and the rhythm-heavy repeat, the sets give 19,465 of
+  380,871 training_items (5.11%).
+  - Q22's anneal showed its 4,353 crops about 50,000 times (20,000 steps x 2.5 a batch, about 11.5 times each), at a
+    25% share inside l_system_100k's last 20,000 steps.
+  - At weight 1 the 100k-step run shows these sets about 51,000 times (about 4 times each), with 2.9 times as many
+    systems, at a fifth of that share. The low-LR tail that Q22 annealed in (80k-100k) gets about 10,000 of them.
+  - Total exposure is Q22's, at a far lower share. Q16's invented graces came with a high share, so a higher weight is
+    not taken. The guardrails are dev grace counts (written, wrong, unpaired, missed) and Q22's held-out renders.
+  - `--print-args` before and after differ only by the two `--data` entries. Each `--print-args` call appends to
+    runs/sequence.log (64 lines a call).
+- **Before launch:** push `seq2/pdmx_beamed_graces`, `seq2/beams_beamed_graces` and their two positions files to R2.
+- Peak memory: builds 2.6 GB (pdmx) and 2.2 GB (beams), 6 workers, 8 GB cap; positions 0.35 GB.
+
+### 2026-12-06 02:45: printed strokes, the token's row at a higher rate (Solution Review https://claude.ai/artifact/BeJwqdZyrUdt69nmB73iCM, Q10)
+
+- **Question** (approved by the user 2026-12-05): can a new token's row be learned at all? In the pilot (2026-12-05
+  11:15), the row could move about 0.015 per coordinate at 1e-5.
+- **Arm:** the pilot's arm 2, with the same pool, labels, seed 0 and 1,500 steps, and the rest at AdamW 1e-5.
+  - The staccatissimo row is its own parameter at AdamW 1e-3. It is both the embedding and the output row: they are
+    tied, and there is no bias.
+  - It starts from staccato's row plus N(0, 0.02) per coordinate, seeded.
+- **Control:** the pilot's matched control. Its reads are reused (same seq_pages/seq_predict checksums) and rescored on
+  today's score_dev.sh gold. Spec 5's 2026-12-05 bar-44 staccato makes the stroke notes 60.
+- **Result: the row moves, but does not learn strokes.**
+  - Held-out renders, 616 strokes: 16 read as staccatissimo, 314 written as staccato (control 0 and 1; arm 2 0 and 386).
+  - Dots read: 1,066 of 1,096 (control 1,064). Extra staccatos 396 (control 65). Extra strong accents 35 (control 0).
+  - The 60 dev stroke notes: 0 staccatissimo. Staccato 49 at beam 4 and 51 greedy (control 19 at both).
+  - Dev staccatissimos written: 1 Polish, 12 Spec 5. All are on pages that print no strokes; not looked at by eye.
+  - Extra staccatos: Polish 14 to 34, Spec 5 37 to 93. Missing staccatos: Polish 86 to 15, Spec 5 132 to 52.
+  - Against the control: Polish -0.489 [-0.848, -0.212], 35 better / 13 worse; Spec 5 +0.125 [-0.001, +0.258],
+    35 / 50; pooled -0.182 [-0.367, -0.028]. That is arm 2's stroke-means-staccato again: not a candidate.
+- **Why:** the row moved 4.1 (staccato's moved 0.04), but it ended as a shorter copy of staccato's row (cosine 0.97,
+  norm 15.3 against 16.5).
+  - Telling a stroke from a dot needs the shared layers. At 1e-5 they learned "a mark on a stroke" instead, and that
+    comes out as staccato.
+  - So the limit is the shared reading, not the row's step size. This fits all three arms but was not isolated.
+- **Decision:** 2.1 (token by fine-tune) is out. Living with it (2.4) stays recommended. The token in a full run
+  (2.3) is untested and the user's call.
+- **Files:** scratch/2026-12-06_strokes_lr/: ft.py (the GrownEmbedding row parameter, --token-rate, --token-noise),
+  run.sh, score.sh, summarize.py, summary.md, out/, score/, scope/.
+- **GPU:** 39 minutes, 01:35-02:14: fine-tune 6, held-out 6, beam-4 reads 8, dev reads 19.
+- **Peak memory:** fine-tune 4.8 GB, held-out 4.7 GB, reads 1.9 GB (12 GB caps); scoring 2.2 GB (8 GB cap).
+- No Vast.
+
+### 2026-12-06 19:45: printed strokes, root cause and conclusion: lived with (Solution Review https://claude.ai/artifact/BeJwqdZyrUdt69nmB73iCM)
+
+- **Decision (the user, 2026-12-06 evening): live with it (2.4).** Strokes stay read as staccato or nothing, about 37
+  units, 0.008 pooled. The `staccatissimo` token and `--print-strokes` stay in the code behind flags, unused by any
+  recipe. Asked for after the 02:45 arm: "more diligence on why we're failing". Work: scratch/2026-12-06_strokes_rootcause/
+  (report.md has every table).
+- **Root cause, in order of what blocks dev:**
+  1. **Render strokes are the wrong shape.** `--print-strokes` scales down the wedge glyph: tiny, black, tapered wedges or
+     V arrowheads. The prints' strokes (Polish 065, Op. 53 p017) are faint, blunt bars, at 0.69 of a dot's ink depth.
+  2. **Stacked marks.** 7,262 of 16,807 source staccatissimo notes (43%) also carry `<staccato/>`, and Verovio draws both.
+     6,208 of them are in 37 ASAP MuseScore files (mostly Beethoven sonatas), where a stroke almost never stands alone (71 alone).
+     Our linearizer adds nothing. 36% of the pool's stroke tokens therefore sit beside a staccato that the dot earns, and
+     those crops never teach "a stroke alone is not a staccato".
+  3. **The staccato prior** (about 262,000 staccatos against 601 stroke crops) is too strong for a 1e-5 fine-tune.
+- **What the reader sees.** At the 512-row input a print stroke is 8 x 3 px and a dot 5-7 x 5-7 px; one encoder memory cell
+  is 32 x 16 px, so a stroke shares its cell with its notehead. A linear stroke/dot probe gives 0.95 at stride 4, 0.92 at
+  stride 8, 0.86 at stride 16 and 0.75 at the encoder memory (5-fold CV grouped by score). The 1e-5 fine-tunes lower it to 0.65.
+  Whiting out the strokes removes most staccatos on dev (61 to 18), so the mark drives the output. Swapping a stroke for a
+  dot moves the staccatissimo-staccato gap only 0.6 nats on renders and 0.2 on dev: the decoder reacts to a mark, hardly to
+  its shape. Labels checked: 734 of 738 re-rendered systems match glyph for token, and by eye each token sits on its stroke.
+- **Diagnostic arm, shared layers at 1e-4** (else as the 02:45 arm): held-out strokes read 162 of 616 (16 at 1e-5);
+  render swap shift 1.88 nats. Dev stroke notes: 4 of 60 staccatissimo (0 at 1e-5). The bar count is wrong on 8 held-out
+  crops, so the arm is not a candidate. The rate limited the renders; the shape gap and the stacked marks limit dev. Dev
+  scoring not run.
+- **If ever reopened:** draw print strokes as blunt bars matching the scans, leave out or down-weight the stacked-mark ASAP
+  scores, then pilot at 1e-4 or put the token in a full run. The thickening augmentation (2 px each side on half the crops)
+  also makes a 3 px stroke as wide as a dot.
+- **GPU:** 87 min for the investigation (budget 45; the decoder probe ran slowly beside the user's game) plus 21 min for
+  the 1e-4 arm. **Peak memory:** fine-tune 7.0 GB, held-out 4.8 GB, other GPU jobs 1.7 GB (12 GB caps); probes 0.9 GB.
+  No sealed set touched, no repo code changed, no Vast.

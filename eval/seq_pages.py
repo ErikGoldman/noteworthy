@@ -26,8 +26,9 @@ import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+import time
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from pathlib import Path
 
@@ -52,7 +53,8 @@ sys.path.insert(0, str(ROOT / "train"))
 from seq import decoding  # noqa: E402
 from seq.decoding import Decoding  # noqa: E402
 from seq.data import collate, scale_to_height, to_tensor  # noqa: E402
-from seq.lmx_tuplets import ALL_RULES, PageRule, bar_at_end, bar_fill, written_bar  # noqa: E402
+from seq.hidden_counting import CountingTally, Scorer, counted_tuplets  # noqa: E402
+from seq.lmx_tuplets import ALL_RULES, PageRule, bar_at_end, bar_fill, with_page_rules, written_bar  # noqa: E402
 from seq.meter import meter_tokens  # noqa: E402
 from seq.missed_bars import bar_to_check, missed_bars, with_filled_bars  # noqa: E402
 from seq.model import StaffSeq2Seq  # noqa: E402
@@ -230,6 +232,7 @@ class PageReadings:
     lmx: list[str]
     bars_missed: int = 0   # bars whose voices did not fill them, their systems read again with the checks
     bars_taken: int = 0    # of those, bars the second reading filled and that replaced the first's
+    crops: list[list[Crop]] = field(default_factory=list)  # each system's crop at each height, for the reader's choice
 
 
 def best_readings(model, vocab: Vocab, pages: list[np.ndarray], systems: list[SystemCrop], wanted, device,
@@ -259,8 +262,8 @@ def page_readings(model, vocab: Vocab, pages: list[np.ndarray], systems: list[Sy
     if model.meter_context or how.check_weight:
         chosen, crops = read(meters_in_force(chosen))
     retry = how.retry()
-    return (with_missed_bars_reread(model, vocab, chosen, crops, device, batch, retry) if retry
-            else PageReadings(chosen))
+    read = with_missed_bars_reread(model, vocab, chosen, crops, device, batch, retry) if retry else PageReadings(chosen)
+    return replace(read, crops=[list(heights) for heights in zip(*crops_by_ratio)])
 
 
 def bars_carried_in(lmx_of_systems: list[str]) -> list[Fraction | None]:
@@ -327,14 +330,76 @@ def drop_repeated_signatures(part: ET.Element, in_force: dict[tuple, str]) -> No
             in_force[slot] = content
 
 
+class ReadersChoice:
+    """The reader's own log-probability of a system's reading and of counting's alternatives to it (seq.hidden_counting:
+    a voice with several fillings takes the one the reader scores highest), teacher-forced on the system's crop at the
+    height where the reading itself scores best. Seconds spent, for the page's report line."""
+
+    def __init__(self, model, vocab: Vocab, device, chunk: int = 8):
+        self.model, self.vocab, self.device, self.chunk = model, vocab, device, chunk
+        self.seconds = 0.0
+
+    @staticmethod
+    def available(model) -> bool:
+        """Only a whole-system reader is scored here; a staff or interline reader leaves several fillings as read."""
+        return not isinstance(model, StaffSeq2Seq) and not model.interline_scaled
+
+    def scorer(self, crops: list[Crop]) -> Scorer:
+        return lambda reading, alternatives: self.scores(crops, reading, alternatives)
+
+    @torch.no_grad()
+    def scores(self, crops: list[Crop], reading: list[str], alternatives: list[list[str]]) -> list[float]:
+        start = time.perf_counter()
+        sequences = [reading] + alternatives
+        by_height = [self.on_crop(crop, sequences) for crop in crops]
+        if self.device.type == "cuda":
+            torch.cuda.synchronize()
+        self.seconds += time.perf_counter() - start
+        return max(by_height, key=lambda scores: scores[0])
+
+    def on_crop(self, crop: Crop, sequences: list[list[str]]) -> list[float]:
+        """Each sequence's summed log-probability on one crop: the crop encoded once, the sequences decoded in chunks."""
+        image, widths, _ = collate([(model_input(self.model, crop), torch.tensor([BOS]))])
+        with torch.autocast(self.device.type, dtype=torch.bfloat16):
+            memory, padding = self.model.encode(image.to(self.device), widths)
+        out = []
+        for first in range(0, len(sequences), self.chunk):
+            part = sequences[first:first + self.chunk]
+            _, _, ids = collate([(image[0], torch.tensor([BOS] + [self.vocab.index[t] for t in s])) for s in part])
+            ids = ids.to(self.device)
+            with torch.autocast(self.device.type, dtype=torch.bfloat16):
+                logits = self.model.decode(ids, memory.expand(len(part), -1, -1), padding.expand(len(part), -1))
+            logp = logits.float().log_softmax(-1)
+            for row, s in enumerate(part):
+                targets = ids[row, 1:len(s) + 1]
+                out.append(float(logp[row, torch.arange(len(s), device=logp.device), targets].sum()))
+        return out
+
+
+def ruled_systems(lmx_of_systems: list[str], rules: frozenset[PageRule] = ALL_RULES, carried: Fraction | None = None,
+                  scorers: list[Scorer | None] | None = None, tally: CountingTally | None = None) -> list[str]:
+    """Each system's reading with the page rules in rules applied: with_page_rules, then counting where
+    COUNTED_TUPLETS is in rules (scorers: each system's reader's choice, or None). carried: the bar in force before
+    the first system. tally: counts counting's outcomes."""
+    ruled, bar = [], carried
+    for k, lmx in enumerate(lmx_of_systems):
+        ruled_lmx = with_page_rules(lmx, bar, rules)
+        if PageRule.COUNTED_TUPLETS in rules:
+            ruled_lmx = counted_tuplets(ruled_lmx, bar, scorers[k] if scorers else None, tally)
+        ruled.append(ruled_lmx)
+        bar = bar_at_end(lmx.split(), bar)
+    return ruled
+
+
 def joined_musicxml(lmx_of_systems: list[str], rules: frozenset[PageRule] = ALL_RULES,
                     carried: Fraction | None = None) -> str:
-    """The systems as one score, the page rules in rules applied to each. Each keeps its own
-    <divisions>, which apply until replaced. carried: the bar in force before the first system
-    (from an earlier page), for the rules."""
+    """The systems as one score, the page rules in rules applied to each (ruled_systems: counting without the
+    reader's choice; pass already ruled systems with rules=frozenset() for it). Each keeps its own <divisions>,
+    which apply until replaced. carried: the bar in force before the first system (from an earlier page), for the
+    rules."""
     joined, in_force, bar = None, {}, carried
-    for lmx in lmx_of_systems:
-        score = ET.fromstring(delinearize(lmx, bar, rules))
+    for lmx, ruled in zip(lmx_of_systems, ruled_systems(lmx_of_systems, rules, carried)):
+        score = ET.fromstring(delinearize(ruled, bar, frozenset()))
         bar = bar_at_end(lmx.split(), bar)
         part = score.find("part")
         drop_repeated_signatures(part, in_force)
@@ -357,10 +422,22 @@ def mended_beams(lmx_of_systems: list[str], rules: frozenset[PageRule] = ALL_RUL
                  carried: Fraction | None = None) -> int:
     """How many beams the delinearizer mends on a page (seq_predict.BeamMendingDelinearizer), for its report line."""
     count, bar = 0, carried
-    for lmx in lmx_of_systems:
-        count += len(delinearized(lmx, bar, rules)[1])
+    for lmx, ruled in zip(lmx_of_systems, ruled_systems(lmx_of_systems, rules, carried)):
+        count += len(delinearized(ruled, bar, frozenset())[1])
         bar = bar_at_end(lmx.split(), bar)
     return count
+
+
+def rules_from_arguments(args) -> frozenset[PageRule]:
+    return ALL_RULES - {PageRule.COUNTED_TUPLETS} if args.no_counting else ALL_RULES
+
+
+def written_page(read: PageReadings, rules: frozenset[PageRule], choice: ReadersChoice | None,
+                 tally: CountingTally) -> tuple[str, int]:
+    """A page's MusicXML and its mended beams, counting's choices asked of the reader where it can be."""
+    scorers = [choice.scorer(crops) for crops in read.crops] if choice else None
+    ruled = ruled_systems(read.lmx, rules, None, scorers, tally)
+    return joined_musicxml(ruled, frozenset()), mended_beams(ruled, frozenset())
 
 
 def transcribe_pages(args, model, vocab, device, cropping) -> None:
@@ -368,14 +445,22 @@ def transcribe_pages(args, model, vocab, device, cropping) -> None:
     <page>.lmx.json, each system's reading before the page rules (seq_predict.delinearize), so a
     rule can be judged on the CPU without reading the page again."""
     args.out.mkdir(parents=True, exist_ok=True)
+    rules = rules_from_arguments(args)
+    choice = ReadersChoice(model, vocab, device) if PageRule.COUNTED_TUPLETS in rules and ReadersChoice.available(model) else None
     for image in sorted(args.pages.glob("*.png")):
         layout, pages = layout_of(args, [image], args.out / "work" / image.stem)
         systems = piano_systems(layout, page_scales(layout))
         read = page_readings(model, vocab, pages, systems, lambda _: True, device, args.batch, cropping,
                              decoding.from_arguments(args))
+        tally = CountingTally()
+        seconds = choice.seconds if choice else 0.0
+        musicxml, mended = written_page(read, rules, choice, tally)
         (args.out / f"{image.stem}.lmx.json").write_text(json.dumps(read.lmx))
-        (args.out / f"{image.stem}.musicxml").write_text(joined_musicxml(read.lmx))
-        print(image.stem, f"{len(systems)} systems, {retried(read)}, {mended_beams(read.lmx)} beams mended", flush=True)
+        (args.out / f"{image.stem}.musicxml").write_text(musicxml)
+        (args.out / f"{image.stem}.counting.json").write_text(json.dumps(tally))
+        spent = f", reader's choice {choice.seconds - seconds:.1f} s" if choice else ""
+        print(image.stem, f"{len(systems)} systems, {retried(read)}, {mended} beams mended, {tally.line()}{spent}",
+              flush=True)
 
 
 def transcribe_score(args, model, vocab, device, cropping) -> None:
@@ -386,8 +471,12 @@ def transcribe_score(args, model, vocab, device, cropping) -> None:
         systems = piano_systems(layout, page_scales(layout))
         read = page_readings(model, vocab, pages, systems, lambda _: True, device, args.batch, cropping,
                              decoding.from_arguments(args))
-    args.out.write_text(joined_musicxml(read.lmx))
-    print(f"{len(systems)} systems, {retried(read)}, {mended_beams(read.lmx)} beams mended: {args.out}")
+    rules = rules_from_arguments(args)
+    choice = ReadersChoice(model, vocab, device) if PageRule.COUNTED_TUPLETS in rules and ReadersChoice.available(model) else None
+    tally = CountingTally()
+    musicxml, mended = written_page(read, rules, choice, tally)
+    args.out.write_text(musicxml)
+    print(f"{len(systems)} systems, {retried(read)}, {mended} beams mended, {tally.line()}: {args.out}")
 
 
 def layout_of(args, inputs: list[Path], work: Path) -> tuple[dict, list[np.ndarray]]:
@@ -491,12 +580,14 @@ def transcribe_olimpic_pages(args, model, vocab, device, cropping) -> None:
         for index, number in enumerate(olimpic.page_numbers, 1):
             lmx = [reading for system, reading in zip(olimpic.annotated_systems(), read.lmx) if system.page == index]
             name = f"{song}-p{number}"
+            tally = CountingTally()
+            ruled = ruled_systems(lmx, rules_from_arguments(args), bar, None, tally)
             (args.out / f"{name}.lmx.json").write_text(json.dumps(lmx))
-            (args.out / f"{name}.musicxml").write_text(joined_musicxml(lmx, carried=bar))
-            mended = mended_beams(lmx, carried=bar)
+            (args.out / f"{name}.musicxml").write_text(joined_musicxml(ruled, frozenset(), carried=bar))
+            mended = mended_beams(ruled, frozenset(), carried=bar)
             for reading in lmx:
                 bar = bar_at_end(reading.split(), bar)
-            print(name, f"{len(lmx)} systems, {mended} beams mended", flush=True)
+            print(name, f"{len(lmx)} systems, {mended} beams mended, {tally.line()}", flush=True)
 
 
 def main() -> None:
@@ -517,6 +608,8 @@ def main() -> None:
                     help="each system's crop rows: the learned crop model, or the emptiest row (the crop before 2026-12-01)")
     ap.add_argument("--crop-model", type=Path, default=CROP_MODEL, help="--crop learned: its checkpoint")
     add_give_back_argument(ap)
+    ap.add_argument("--no-counting", action="store_true",
+                    help="pages, score, olimpic-pages: leave overfull voices as read (seq.hidden_counting, on by default since 2026-12-04)")
     decoding.add_arguments(ap)
     args = ap.parse_args()
     device = torch.device("cuda")

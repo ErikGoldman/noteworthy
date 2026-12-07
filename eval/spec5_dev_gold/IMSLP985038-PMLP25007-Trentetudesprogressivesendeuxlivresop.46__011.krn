@@ -282,13 +282,13 @@
 .	12eJ
 *^	*
 *tuplet	*tuplet	*tuplet
-12ryy	4CC' 4GG' 4C'	12c
-12G	.	12ryy
-12E	.	12ryy
+4CC' 4GG' 4C'	12ryy	12c
+.	12G	12ryy
+.	12E	12ryy
 *Xtuplet	*Xtuplet	*Xtuplet
-12cL	12CL	4ryy
-12G	12GG	.
-12EJ	12EEJ	.
+12CL	12cL	4ryy
+12GG	12G	.
+12EEJ	12EJ	.
 =	=	=
 4C'	4CC'	4ryy
 4r	4ryy	4r

@@ -30,10 +30,11 @@ SCANNED = OLIMPIC / "olimpic-1.0-scanned"
 sys.path.insert(0, str(OLIMPIC / "code" / "repo"))
 
 from app.linearization.Delinearizer import Delinearizer  # noqa: E402
-from app.linearization.vocabulary import BEAM_TOKENS  # noqa: E402
+from app.linearization.vocabulary import BEAM_TOKENS, NOTE_ROOT_TOKENS  # noqa: E402
 from app.symbolic.part_to_score import part_to_score  # noqa: E402
 from seq.data import SystemDataset, collate, samples, split_names  # noqa: E402
 from seq.model import Seq2Seq, StaffSeq2Seq  # noqa: E402
+from seq import staccatissimo  # noqa: E402
 from seq.ottava import add_octave_shifts, shifts_of, sounding  # noqa: E402
 from seq.barlines import add_barlines, without_barlines  # noqa: E402
 from seq.time_symbols import add_time_symbols, without_time_symbols  # noqa: E402
@@ -74,7 +75,26 @@ DROPPED_OPEN = "a beam still open at a backup, forward or barline, dropped"
 IGNORED_ON_CHORD_OR_REST = "beam tokens on a chord member or a rest, ignored"
 
 
-class BeamMendingDelinearizer(Delinearizer):
+class StaccatissimoDelinearizer(Delinearizer):
+    """OLiMPiC's delinearizer, which drops the staccatissimo token as unknown, with the token written back as
+    <staccatissimo/> on the note it follows (seq.staccatissimo)."""
+
+    def __init__(self, errout=None):
+        super().__init__(errout=errout)
+        self._staccatissimo_roots: set[int] = set()
+
+    def lex(self, text):
+        self._staccatissimo_roots = staccatissimo.marked_roots(text.split(), set(NOTE_ROOT_TOKENS))
+        return super().lex(text)
+
+    def process_note(self, tree):
+        note = super().process_note(tree)
+        if tree.root.position in self._staccatissimo_roots:
+            staccatissimo.mark(note)
+        return note
+
+
+class BeamMendingDelinearizer(StaccatissimoDelinearizer):
     """OLiMPiC's delinearizer, recording each beam it mends (the user's loud-fallbacks rule, 2026-11-30):
     it raises its open-beam count when a note closes more beams than are open, resets open beams at
     each backup, forward and measure, and ignores beam tokens on chord members and rests. Its output is unchanged."""

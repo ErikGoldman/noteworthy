@@ -8523,3 +8523,147 @@ parallel jobs. **From now on Spec 5 gold edits go to `eval/spec5_dev_gold/`** (n
 the `runs/spec5` originals stay in place but are no longer read by score.sh. Scripts that write through the old
 symlinks (scratchpad `voicing_gold/land2.sh`, not yet run) must write to the tracked copy instead, or be followed by
 a copy of the pages they wrote. Log: scratchpad `spec5_gold_check/` (check.sh, old/new .json and .log). CPU only. Nothing committed.
+
+## 2026-12-03/04: full run l_system_mix1202_100k (the four approved fixes in the mix)
+
+Run doc: https://claude.ai/artifact/GwRES7dijZa7UxSg9ypKnV. Approved by the user 2026-12-02 ("yes do it on vast with
+what it adds to the mix"). Commit 80fdf3e.
+- **Mix:** l_system_100k's recipe exactly (staff_experiment.sh, seed 0, `--staff-samples-only staff_positions_v2
+  --height 512`, cosine 3e-4 / warmup 4,800, batch 10, 100k steps), plus the nine sets train_seq.sh adds at weight 1:
+  pdmx/beams_broken_beams (2.2), pdmx/beams_long_accents (2.6), pdmx_v_accents (2.1), and
+  pdmx/beams/round/marks_shared_beams_full (Option 7). That is 360,096 training samples, against 318,975.
+  - 2.1b was not in: it wasn't in the repo at launch. It has since been approved and ported for the next run.
+  - The augmentation fix of 2026-11-19 rides along: all (l) seeds predate it.
+- **Host:** Vast instance 63888538 (RTX 5090, Ryzen 7 7800X3D, South Korea), $0.494/h. Rented 08:06 ET, trained
+  08:19–14:35, destroyed 14:50 (confirmed). 6 h 44 min, $3.68.
+- **OLiMPiC scanned dev SER at 100k:** 0.0795, against l_system_100k's 0.0717 and its seeds' 0.0770 / 0.0767.
+- **Dev** (2026-12-04; greedy, give-back, `--crop-model` pinned; headline scorer, omr_ned.py md5 94a1f7a0; Polish
+  gold runs/analysis_2026-12-04/voicing_gold2, 49 two-staff pages; Spec 5 eval/spec5_dev_gold, 90 pages; paired
+  page bootstrap, pooled = the mean of the two set means):
+  - **Ownership crop (adopted):** Polish 3.215 → 2.786 (−0.429 [−0.819, −0.060]), Spec 5 4.773 → 4.267 (−0.506
+    [−0.982, −0.063]), pooled **−0.467 [−0.768, −0.178]**.
+  - **Crop E:** Polish −0.365 [−0.730, −0.018], Spec 5 −0.407 [−0.890, +0.021], pooled −0.386 [−0.680, −0.115].
+  - These reproduce the pre-reboot scoring of the same reads (−0.48 and −0.395).
+- **(l) seeds, ownership crop, pooled:** seed 0 3.994, seed 1 3.893, seed 2 3.799, mix 3.527. Mix minus seed 1:
+  −0.366 [−0.641, −0.104]. Mix minus seed 2: −0.272 [−0.539, +0.008].
+- **Per cause** (ownership crop; crop E in brackets):
+  - **Inner breaks:** inner-break units on the four pages 303 → 59 (291 → 57); expected 325 → 30–60.
+    - Op. 46 p016 75 → 5 (page OMR-NED 9.35 → 1.85); p017 80 → 0 (13.63 → 3.48).
+    - Heller p019 69 → 34; p020 79 → 20.
+  - **Long accents:** Spec 5 accent + staccato net −49 (−53), against an expected −38.
+    - Accents missing on the listed pages: 20 → 16. Polish 055 6 → 6.
+  - **V accents:** strong accents missing on the 15 in-scope pages 26 → 23 (32 → 18). Seeds 1 and 2: 35, 51.
+  - **Shared beams:** not shown. The 22-unit class can't be recounted, and Czerny p046 bar 7 went 57 → 58.
+- **Where the gain is:** Spec 5's 20 cause pages took 5,002 → 3,379 units; its other 70 pages 10,833 → 10,606.
+  Polish 3,717 → 3,177, nearly all off the causes.
+  - By kind: notes left out (Spec 5 notedel 1,585 → 880), voices (voiceins 1,489 → 861), missing bars (insbar
+    533 → 277), and beam units off the cause pages (349 → 238 and 260 → 161).
+- **Worse:**
+  - Accents written where gold has none: Spec 5 14 → 28 (seeds 20, 13). This is 2.6's predicted failure; it fails
+    its guardrail.
+  - Spec 5 hidden tuplets: instuplet 3,446 → 3,628, edittuplet 1,213 → 1,576 (above all seeds).
+  - Pages: Op. 53 p006 +3.1 and BSG 008 +4.2 are worse than against every seed.
+- **Passed:** strong accents where gold has none (Polish 1 → 3, Spec 5 12 → 10).
+- **Seed caveat:** the seeds span 0.20 pooled, and the mix beats all three. The gain is real; its size (0.27–0.47)
+  and the two regressions are not settled by one run.
+- **Verdict:** better than the base on both sets; the user's call on adoption. A second seed of this exact mix is
+  worth it only to adopt it before the 2.1b run. Otherwise the 2.1b run is the second draw.
+
+**Log** (`scratch/2026-12-04_full_run/`): lib.sh, read_all.sh, score.sh, score_all.sh, seeds.sh, analyze.py,
+analysis_own.txt, analysis_E.txt, analysis_own_vs_seed{1,2}.txt, provenance.txt, memory.log.
+- The first measurement (2026-12-03/04 in the session scratchpad) was lost in the 07:29 reboot. It was redone
+  here; analyze.py was rebuilt, and its articulation counts are per paired note (marks on notes inserted or deleted
+  whole are not counted), so they differ from the pilots' tools.
+- Spec 5 at score.sh's `--jobs 8` was killed at the 6 GB cap; the copy runs `--jobs 4`.
+- Peak memory: about 2.2 GB, the largest single process.
+- Launch: runs/overnight_2026-11-14/launch_mix1202_2026-12-03.sh; run in runs/l_system_mix1202_100k.
+- GPU: 12 dev reads under the shared lock, about 110 minutes of reading (382 minutes wall, including lock waits and the user's 11:27–11:40 hold).
+
+## 2026-12-04 18:20: Problem Review, number drawn on hidden tuplet groups (diagnosis only)
+
+Doc: https://claude.ai/artifact/DEcJ3GUZ1ysC4GLcr9kNKi (child of the tuplets Problem Review's "hidden drawn as
+shown"). Scorer eval/omr_ned.py md5 94a1f7a0, whole page, print fixes; gold snapshot 16:14 ET (Polish voicing_gold2
+cat md5 54c63ba7, eval/spec5_dev_gold working tree 45f596bf); scored on the 65 dev pages holding a gold hidden group.
+All reads crop E (runs/crop_model/best.pt), greedy unless noted.
+- **Size:** the mix (plus counting) writes a number on 54 / 1,130 hidden groups (Polish / Spec 5; 13% / 37%);
+  unchanged on today's gold. Czerny Op. 821, Heller Op. 45 and 47 hold 76% of Spec 5's.
+- **Gold:** 7 pages (360 units) checked by eye: no gold errors. 945 of Spec 5's 1,129 drawn groups sit on crops
+  with no printed tuplet number at all.
+- **Root cause, OLiMPiC v1 labels (ablation):** l_system_relabel_100k (3c i) against l_system_two_voice_100k (the
+  repeat, same code, old labels), read today on the same pages: 0 / 122 against 29 / 822 (-86%); l_system_100k
+  65 / 847; dpo_control (beam 4) 0 / 90. The relabel doesn't trade away shown numbers (shown read hidden 13 vs 10).
+  Per epoch the mix shows the reader about 39,440 unnumbered groups labelled shown (OLiMPiC v1, weight 2), 25% of
+  all its unnumbered groups; other sources 0 by eye (16 crops of the nine new sets checked today).
+- **Reproduction:** spec 4's MuseScore hidden-number renders: the mix numbers 40% (clean) / 39% (degraded), the
+  relabel and the repeat 0%. Verovio renders of 8 dev passages: no model numbers any; shown control all numbered.
+- **Digits in the crop (about 14%, what survives the relabel, on fingered Peters editions):** white-outs on the mix:
+  erasing Heller Op. 45 p045's printed 3s turns SSSS x3 to hhhh x3 (the reader can see numbers); Czerny No. 55:
+  erase the 2 printed 3s -> 16 of 32 hidden, fingerings -> 27 of 31, both -> 33 of 34; Heller Op. 47 p021 s1:
+  fingerings and pedal erased -> 16 of 16 hidden; Polish 003: 3s pasted under bar 1 number all 12 groups. Erasing
+  all 5,137 digit-sized marks on 264 systems: numbered starts 1,400 -> 1,284, random patches 1,409.
+- **Child reviews:** 0. User's call: olimpic_written_v2 in the next full run's mix.
+- Files: scratch/2026-12-04_hidden_digit_pr/ (read.sh, score.sh, context.py, crop_context.py, exposure.py,
+  whiteout.py, digit_erase.py, verovio_repro.py, reads/, scored/, fig/). GPU about 75 minutes of reading under
+  the shared lock (238 minutes wall with lock waits); peak RSS 2.2 GB (reads), 1.8 GB (scoring).
+
+## 2026-12-04 18:40: counting plus the reader's choice shipped (on by default); invented-tuplets Solution Review
+Shipped on the user's call ("ship the counting + reader's choice with retro", about 16:35 ET). Solution Review
+https://claude.ai/artifact/WzykZchdP5uANPtNGxKXbr (option 2.1 with 2.2(a)), Retrospective
+https://claude.ai/artifact/JMcTKNHbRaQQFvQ18xpyBj, Problem Review "tuplets on today's reader" cause H2.
+- **What:** train/seq/hidden_counting.py (new): a voice still overfull after the page rules is filled by reading
+  runs of 3 (3:2) or 5 (5:4) unmarked notes of one plain length, each starting on a multiple of its span, as hidden
+  tuplets. One filling: written. Several: the one the reader scores highest, teacher-forced on the system's crop
+  (seq_pages.ReadersChoice). None, more than 64, or a forward/measure rest: left as read. PageRule.COUNTED_TUPLETS in
+  ALL_RULES, applied in seq_pages.ruled_systems after the other rules; --no-counting turns it off. Each page's tally
+  is in its report line and <page>.counting.json. The single-filling step is not certain (right in 80 voices, wrong
+  in 15 on l_system's readings); the user accepted it at about 16:20 ET as there is no probabilistic alternative.
+- **Verified with the repo code** (greedy, stored layouts, 62 GPU minutes): every page is byte for byte the
+  scratch measurement's (dpo_control crop E 139/139, the mix crop E 139/139); with counting off, 556 stored pages of
+  four reads are unchanged. Gold snapshot as the Solution Review: omr_ned.py md5 94a1f7a0, Polish rest_gold_2 (49
+  dev pages), Spec 5 eval/spec5_dev_gold. Mean page OMR-NED, Polish / Spec 5 / pooled, off -> on:
+  - dpo_control crop E: 2.870 / 3.902 / 3.538 -> 2.899 / 3.836 / 3.506; pooled -0.032 [-0.082, +0.008], Polish
+    +0.030 [-0.005, +0.075], Spec 5 -0.066 [-0.138, -0.008].
+  - dpo_control default crop (own): 2.899 / 3.906 / 3.551 -> 2.938 / 3.838 / 3.521; pooled -0.030 [-0.081, +0.013],
+    Polish +0.039 [-0.002, +0.091], Spec 5 -0.068 [-0.140, -0.010].
+  - l_system_mix1202_100k crop E: 2.794 / 4.304 / 3.772 -> 2.805 / 3.695 / 3.381; pooled -0.390 [-0.663, -0.158],
+    Polish +0.011 [-0.034, +0.056], Spec 5 -0.609 [-1.043, -0.251]. Against dpo_control crop E: -0.157
+    [-0.414, +0.091] (the default-reader question stays open).
+- **Regression on today's default reader:** Polish on dpo_control +0.030 / +0.039 (both crops; CIs touch 0), from
+  wrong single fillings (Polish 041 +0.78: a half and three quarters in 4/4 read as a quarter triplet; 051 +0.61).
+  Hidden invented rises on every reader (dpo_control crop E 130 / 452 -> 146 / 512; mix 6 / 90 -> 26 / 114).
+- **Reading time:** the choice scored 0.2-0.3 s per 49 Polish pages and 1.5-3.7 s per 90 Spec 5 pages (at most
+  1.4 s on one page), under 1% of a 7-10 s page read.
+- Tests: train/test_hidden_counting.py (7), eval/test_seq_pages.py CountingOnPages (2); 5 of 7 and 1 of 2 fail with
+  counting off. Backups: scratch/backups/2026-12-04/ship_counting/. Work: scratch/2026-12-04_ship_counting/ and
+  scratch/2026-12-04_invented_tuplets/.
+
+## Default reader: the mix plus counting (2026-12-04, US Eastern, the user's decision)
+
+From 2026-12-04 the default dev reader for experiments is `runs/l_system_mix1202_100k/average_100000.pt` (the 2026-12-03 full run), with counting plus the reader's choice on (shipped the same day, Retrospective https://claude.ai/artifact/JMcTKNHbRaQQFvQ18xpyBj) and the ownership crop. It replaces dpo_control. Measured on crop E, greedy: pooled 3.381 against dpo_control's 3.538, −0.157 [−0.414, +0.091]. That interval crosses 0, so it does not meet the adoption rule; the user chose it anyway, given the mix's −0.47 [−0.77, −0.18] over l_system_100k and its larger gain from counting (−0.39 against −0.03). Beam-4 reads of both, which would settle the comparison, are not run. Recorded in docs/EVALUATION_PROTOCOL.md ("The system").
+
+## 2026-12-05 01:55: next full run prepared (train_seq.sh = the mix + 2.1b + OLiMPiC v2); headline scorer into git
+
+CPU only; nothing launched, no Vast. Run doc: https://claude.ai/artifact/GwRES7dijZa7UxSg9ypKnV ("Next run" section).
+- **Recipe:** scripts/train_seq.sh now trains l_system_mix1202_100k's recipe (seed 0, `--staff-samples-only
+  staff_positions_v2 --height 512`, batch 10, cosine 3e-4 / warmup 4,800, `grandstaff_written_v2`, the mix's sets in its
+  order) with two changes: `pdmx_v_accents_dotted_rows` (2.1b) for `pdmx_v_accents`, and `OLIMPIC_WRITTEN` =
+  `olimpic_written_v2` for v1. The v2 default awaits the user's go (pilot or straight in). NW_SEQ_STEPS default
+  192,000 -> 100,000.
+- **Args diff:** new `train_seq.py --print-args` prints the options as a checkpoint stores them. `train_seq.sh
+  --print-args` (NW_SEQ_DATA=data/seq516g_data, NW_TRAIN_WORKERS=12) against average_100000.pt's `args`: only the two
+  `--data` entries differ. staff_experiment.sh with the same settings prints identical options. Loader workers decide
+  the augmentation streams (seq.data, one generator per worker): the mix had 12; train_seq.sh takes NW_TRAIN_WORKERS
+  (default min(nproc, 10)).
+- **Fresh clone:** build_seq_data.sh now writes GrandStaff to `grandstaff_written_v2` and positions to
+  `staff_positions_v2`, the names train_seq.sh reads (before, train_seq.sh read `olimpic_written`, which the script no
+  longer built). Today's builders reproduce `olimpic_written_v2`, `grandstaff_written_v2` (29,500 systems) and the
+  positions of GrandStaff v2, MusiCorpus and OLiMPiC scanned dev byte for byte (about 6 min CPU, peak 0.7 GB).
+- **Not yet built:** `pdmx_v_accents_dotted_rows` exists nowhere (local or R2). The working tree's vocabulary.txt adds
+  `staccatissimo` (strokes pilot, uncommitted); a run launched from this tree trains with it.
+- **Scorer:** runs/analysis_2026-12-01/crop_adopt/score.sh is now tracked as scripts/score_dev.sh, defaults unchanged
+  except `--jobs 4` (NW_SCORE_JOBS); the runs/ path calls it (old copy: score.sh.before_scripts_2026-12-05). On
+  crop_adopt/reads/learned: Polish P.json byte-identical to the old script's (md5 799291d9, OMR-NED 2.61); Spec 5
+  V.json identical at 4 and 2 jobs (507f6ebe, 3.57). The old script's Spec 5 at 8 jobs was killed even at an 8 GB cap.
+  Swapped at 01:52 ET with no scorer running. Peak 2.2 GB per process; 11 min at 4 jobs.
+- Backups: scratch/backups/2026-12-05/run_prep/. Work: scratch/2026-12-05_run_prep/ (mix_args.json, next_args.json,
+  rebuild/, score_check/).

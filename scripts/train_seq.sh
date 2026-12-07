@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
-# Trains the system-crop sequence model (train/seq) on the data build_seq_data.sh makes,
-# monitoring it on OLiMPiC scanned dev. Result: $NW_RUNS/$NW_SEQ_RUN/: best.pt, and the
+# Trains the system-crop sequence model (train/seq) on the data build_seq_data.sh makes, on the samples with
+# staff positions, monitoring it on OLiMPiC scanned dev. Result: $NW_RUNS/$NW_SEQ_RUN/: best.pt, and the
 # averaged weights every 10,000 steps and at the last step ($SEQ_CHECKPOINT, what is scored). A run that stopped goes on from
 # its last.pt; a new run takes its own NW_SEQ_RUN and NW_SEQ_DATA. benchmark_seq.sh scores it.
+# The recipe is l_system_mix1202_100k's (EXPERIMENTS.md, 2026-12-03/04) with 2.1b's set in place of plain 2.1's,
+# OLiMPiC's v2 labels, the shared-head set (2.8, MULTI_VOICE.md 2026-12-05) and grace Q22's beamed-grace sets (MARKS.md
+# 2026-12-06) at weight 1, as every fix set. Its sets keep that run's order, the new sets after the other fix sets: the
+# order decides which sample each seeded draw takes.
+# Options given are passed on to train_seq.py: --print-args prints the run's options and stops.
+# usage: train_seq.sh [TRAIN_SEQ_OPTIONS...]
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
 
@@ -11,20 +17,25 @@ clean_dev="$NW_DATA/olimpic_dev_clean.txt"
 
 data="${NW_SEQ_DATA:-$NW_DATA}"
 crops="$data/seq2"
-written="$data/olimpic_written"
-grandstaff="$data/grandstaff_written"
+# v2 draws tuplet numbers as the songs' scores do; v1 labels many unnumbered groups as numbered (hidden-digit
+# Problem Review, EXPERIMENTS.md 2026-12-04 18:20).
+OLIMPIC_WRITTEN="$data/olimpic_written_v2"
+grandstaff="$data/grandstaff_written_v2"
 # Handwriting, about 10% of samples: drawn by Smashcima, and real (MusiCorpus: 53 grand staves,
 # about 0.5%, each seen often; more would teach those pages rather than handwriting).
 SMASHCIMA_WEIGHT=2
 MUSICORPUS_WEIGHT=30
 # PDMX holds copies of some OLiMPiC songs: monitor on the dev songs without one.
 (cd "$ROOT/eval" && "$PY" olimpic_benchmark.py list --split dev > "$clean_dev")
-(cd "$ROOT/train" && "$PY" train_seq.py --data "$written:train:2" "$grandstaff:train" \
-  "$crops/pdmx:train" "$crops/beams:train" "$crops/round:train" "$crops/marks:train" "$crops/musescore:train" "$crops/unmarked:train" \
-  "$crops/smashcima:train:$SMASHCIMA_WEIGHT" "$data/musicorpus:train:$MUSICORPUS_WEIGHT" \
+(cd "$ROOT/train" && "$PY" train_seq.py --data "$OLIMPIC_WRITTEN:train:2" "$grandstaff:train" \
+  "$crops/pdmx:train" "$crops/beams:train" "$crops/round:train" "$crops/marks:train" "$crops/musescore:train" \
   "$crops/pdmx_broken_beams:train" "$crops/beams_broken_beams:train" "$crops/pdmx_long_accents:train" \
   "$crops/beams_long_accents:train" "$crops/pdmx_v_accents_dotted_rows:train" \
   "$crops/pdmx_shared_beams_full:train" "$crops/beams_shared_beams_full:train" \
-  "$crops/round_shared_beams_full:train" "$crops/marks_shared_beams_full:train" --dev "$olimpic/olimpic-1.0-scanned:dev" --dev-samples "$clean_dev" --dev-count 615 \
+  "$crops/round_shared_beams_full:train" "$crops/marks_shared_beams_full:train" "$crops/pdmx_shared_heads:train" \
+  "$crops/pdmx_beamed_graces:train" "$crops/beams_beamed_graces:train" \
+  "$crops/unmarked:train:1" "$crops/smashcima:train:$SMASHCIMA_WEIGHT" "$data/musicorpus:train:$MUSICORPUS_WEIGHT" \
+  --staff-samples-only "$data/staff_positions_v2" \
+  --dev "$olimpic/olimpic-1.0-scanned:dev" --dev-samples "$clean_dev" --dev-count 615 \
   --out "$NW_RUNS/$NW_SEQ_RUN" --height 512 --batch 10 --lr 3e-4 --warmup 4800 --steps "$NW_SEQ_STEPS" \
-  --workers "$NW_TRAIN_WORKERS") 2>&1 | tee -a "$NW_RUNS/$NW_SEQ_RUN.log"
+  --eval-every 5000 --workers "$NW_TRAIN_WORKERS" --seed 0 "$@") 2>&1 | tee -a "$NW_RUNS/$NW_SEQ_RUN.log"
