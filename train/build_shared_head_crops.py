@@ -7,7 +7,8 @@ usage: build_shared_head_crops.py --scores LIST.txt --out DIR [--workers W]
 Every system of every training score (build_seq_dataset.is_training_score) that holds a one-head place
 (seq.shared_heads.SharedHead.drawn_as_one_head) is drawn twice, from one engraving draw:
 
-  one_head      the filled note headless, its stem hanging from the open head; the label as the source has it
+  one_head      the filled note headless, its stem hanging from the open head; the label as the source has it,
+                grace slashes as drawn (seq.grace_slash)
   stems_turned  the same with the long note's stem and the short voice's stems in the place's bar turned over; the
                 label follows the stems
 
@@ -47,6 +48,7 @@ import verovio
 
 import build_seq_dataset as b
 from omr.pieces import pdmx_license_conflicts
+from seq.grace_slash import SlashCounts, tag_slashed_graces, with_slashes_as_drawn
 from seq.shared_heads import (headless_groups, mark_headless, short_notes_headless, short_voice_crosses_staves,
                               stems_turned)
 from seq.staff_positions import Staves, staff_count
@@ -58,10 +60,12 @@ HEADLESS_SHOWN = b.Style(headless_stems_shown=True)
 
 @dataclass(frozen=True)
 class Drawing:
-    lmx: str
+    lmx: str  # grace slashes as drawn (seq.grace_slash)
+    source_lmx: str  # as the edited part writes it
     image: np.ndarray
     staves: Staves
     hidden: int  # short-note groups Verovio hid, shown again
+    slashes: SlashCounts
 
 
 def turned_one_head(part: ET.Element) -> bool:
@@ -75,16 +79,17 @@ def drawing(tk: verovio.toolkit, system_part: ET.Element, edit: Callable[[ET.Ele
     part = copy.deepcopy(system_part)
     if not edit(part):
         return None
-    lmx = b.linearize(part)
+    source_lmx = b.linearize(part)
     marked = mark_headless(part)
     musicxml = ET.tostring(b.part_to_score(part).getroot(), encoding="unicode", xml_declaration=True)
-    rendered = b.render_system(tk, musicxml, random.Random(seed), HEADLESS_SHOWN)
-    if rendered is None or rendered[1] is None or len(rendered[1].centres) != staff_count(lmx):
+    rendered = b.drawn_system(tk, musicxml, random.Random(seed), HEADLESS_SHOWN)
+    if rendered is None or rendered.staves is None or len(rendered.staves.centres) != staff_count(source_lmx):
         return None
     groups, hidden = headless_groups(tk.renderToSVG(1).encode())
     if groups != marked:
         raise ValueError(f"{groups} headless note groups in the SVG, {marked} marked")
-    return Drawing(lmx, rendered[0], rendered[1], hidden)
+    labelled, slashes = with_slashes_as_drawn(part, rendered.svg)
+    return Drawing(b.linearize(labelled), source_lmx, rendered.image, rendered.staves, hidden, slashes)
 
 
 def systems_of(index: int, source: str) -> list:
@@ -93,6 +98,7 @@ def systems_of(index: int, source: str) -> list:
     if part is None:
         return []
     b.without_octave_clefs(part)
+    tag_slashed_graces(part)
     b.break_into_systems(part, random.Random(index))
     return [s for page in b.split_part_to_systems(part) for s in page.systems]
 
@@ -102,6 +108,7 @@ def write(target: Path, k: int, name: str, drawn: Drawing, outcome: Counter) -> 
     b.write_sample(target / f"s{k}_{name}", drawn.image, drawn.staves, None, drawn.lmx)
     outcome[name] += 1
     outcome["hidden groups shown"] += drawn.hidden > 0
+    outcome.update(drawn.slashes.as_dict())
 
 
 def draw_system(tk: verovio.toolkit, system_part: ET.Element, seed: int, target: Path, k: int,
@@ -113,7 +120,7 @@ def draw_system(tk: verovio.toolkit, system_part: ET.Element, seed: int, target:
     one_head = drawing(tk, system_part, short_notes_headless, seed)
     if one_head is None:
         return
-    if one_head.lmx != lmx:
+    if one_head.source_lmx != lmx:
         raise ValueError("short_notes_headless changed the label")
     write(target, k, "one_head", one_head, outcome)
     turned = drawing(tk, system_part, turned_one_head, seed)

@@ -27,6 +27,14 @@ build_crops pdmx
 build_crops beams --systems-per-score 2 --thick-beams
 build_crops round --systems-per-score 2 --thick-beams --round-heads
 build_crops marks --systems-per-score 2 --thick-beams --marks
+# The four sets again with a cross-staff voice's rests drawn on the staff of the notes beside them, as prints draw them,
+# in 2 of 3 systems holding one, where Verovio puts the glyph there (seq.cross_staff_rests; rests option 2.1,
+# MULTI_VOICE.md 2026-12-07). Every other system is drawn exactly as in the sets above, which build_onestaff_data.sh
+# reads; train_seq.sh trains these.
+build_crops pdmx_xs_rests --cross-staff-rests
+build_crops beams_xs_rests --systems-per-score 2 --thick-beams --cross-staff-rests
+build_crops round_xs_rests --systems-per-score 2 --thick-beams --round-heads --cross-staff-rests
+build_crops marks_xs_rests --systems-per-score 2 --thick-beams --marks --cross-staff-rests
 # Prints often number the first tuplets of a run and no more: systems with tuplets, numbers hidden.
 build_crops unmarked --systems-per-score 2 --unmarked-tuplets
 # Figures the prints have and the sources almost never do (MARKS.md, 2026-12-02), each set in the styles its pilot
@@ -59,6 +67,32 @@ build_beamed_graces() {
 }
 build_beamed_graces pdmx_beamed_graces
 build_beamed_graces beams_beamed_graces --systems-per-score 2 --thick-beams
+# Graces slurred into either voice of a two-voice staff-bar (seq.slurred_graces; option 2.1 of "reader groups against
+# the print", MULTI_VOICE.md and MARKS.md 2026-12-07), in the graces Q12 (a) rebuild's two styles. Its own builder: the
+# rebuild drew the graces on its matched control's systems, and the set reproduces it.
+build_slurred_graces() {
+  local name=$1; shift
+  (cd "$ROOT/train" && "$PY" build_slurred_grace_crops.py --scores "$NW_DATA/render_scores.txt" --out "$crops/$name" \
+    --workers "$NW_RENDER_WORKERS" "$@" 2>&1 | grep -v '^\[Warning\]')
+}
+build_slurred_graces pdmx_slurred_graces
+build_slurred_graces beams_slurred_graces --systems-per-score 2 --thick-beams
+# Every system whose cross-staff voice has a rest the print draws on the other staff, up to 8 a score, each drawn twice,
+# 2 in 3 drawings moved where Verovio puts the glyph there (seq.cross_staff_rests; rests option 2.1's pilot arm, which
+# the *_xs_rests sets above reach only a few dozen times), in the pdmx and beams styles: a weight of 1 for both is
+# about 0.8% of train_seq.sh's mix (each crop is repeated as a two-voice sample), the user's 0.5-1%.
+build_cross_staff_rests() {
+  local name=$1; shift
+  (cd "$ROOT/train" && "$PY" build_cross_staff_rest_crops.py --scores "$NW_DATA/render_scores.txt" --out "$crops/$name" \
+    --workers "$NW_RENDER_WORKERS" "$@" 2>&1 | grep -v '^\[Warning\]')
+}
+build_cross_staff_rests pdmx_cross_staff_rests
+build_cross_staff_rests beams_cross_staff_rests --thick-beams
+# Systems with the other voice's rests hidden beside lone notes, so that only stems name the lone notes' voice
+# (seq.lone_rests; lone notes option 2.1, MULTI_VOICE.md 2026-12-07). Its own builder: each system is drawn plain and
+# hidden from one random state and kept only where the two differ by the hidden rests alone.
+(cd "$ROOT/train" && "$PY" build_lone_rest_crops.py --scores "$NW_DATA/render_scores.txt" \
+  --out "$crops/pdmx_lone_rests" --workers "$NW_RENDER_WORKERS" 2>&1 | grep -v '^\[Warning\]')
 # v2: tuplet numbers drawn as the scores draw them (2026-11-17). The sets before it, olimpic_written
 # and olimpic_written_dev, are built by this script's history (git log scripts/build_seq_data.sh).
 (cd "$ROOT/train" && "$PY" build_olimpic_written.py "$olimpic/olimpic-1.0-synthetic" "$olimpic/lieder" "$data/olimpic_written_v2")
@@ -84,6 +118,10 @@ done
   "$crops/beams_long_accents:train" "$crops/pdmx_v_accents_dotted_rows:train" \
   "$crops/pdmx_shared_beams_full:train" "$crops/beams_shared_beams_full:train" \
   "$crops/round_shared_beams_full:train" "$crops/marks_shared_beams_full:train" "$crops/pdmx_shared_heads:train" \
-  "$crops/pdmx_beamed_graces:train" "$crops/beams_beamed_graces:train" "$olimpic/olimpic-1.0-scanned:dev")
+  "$crops/pdmx_beamed_graces:train" "$crops/beams_beamed_graces:train" "$crops/pdmx_xs_rests:train" \
+  "$crops/beams_xs_rests:train" "$crops/round_xs_rests:train" "$crops/marks_xs_rests:train" \
+  "$crops/pdmx_slurred_graces:train" "$crops/beams_slurred_graces:train" "$crops/pdmx_cross_staff_rests:train" \
+  "$crops/beams_cross_staff_rests:train" \
+  "$crops/pdmx_lone_rests:train" "$olimpic/olimpic-1.0-scanned:dev")
 (cd "$ROOT/train" && "$PY" find_staff_positions.py "$outer_dev/staff_positions" "$outer_dev/synthetic:dev" \
   "$outer_dev/scanned:dev")

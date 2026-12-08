@@ -8703,3 +8703,64 @@ crop_edge_labels_new.jsonl, gold_{old,new}_export.jsonl, gold_landed_reexport.js
 2026-12-04 scripts lived in a wiped scratchpad, so apply_ruling.py and export_with.py were rewritten there. Backups of
 both jsonl files and EXPERIMENTS.md: scratch/backups/2026-12-07/gold_landing/. Logged in "Gold confirmed by you"; tracker
 row "Crop-edge gold candidates" updated. CPU only; peak memory 0.77 GB (export and scoring). Nothing committed.
+
+## 2026-12-07 19:30: full run l_system_mix1207_100k, local (rests 2.1, slurred graces, lone notes 2.1, grace slashes)
+- **Where:** the local RTX 5080, not Vast. The user: "if we finish our experiments before, say, 1am, we can do the
+  training locally". Launch: scratch/2026-12-07_full_run/launch.sh (GPU lock, 16 GB cap). Run: runs/l_system_mix1207_100k.
+- **Recipe:** scripts/train_seq.sh, which is l_system_mix1202_100k's recipe with the user's calls of 2026-12-04 to 12-07:
+  - 2.1b's V set;
+  - OLiMPiC written v2;
+  - the shared-head set 2.8;
+  - Q22's beamed graces at 0.3;
+  - the four Verovio sets as *_xs_rests (rests 2.1 in place);
+  - pdmx/beams_cross_staff_rests at 1 (0.81%);
+  - slurred graces at 0.15 each (1.51%);
+  - pdmx_lone_rests at 0.3 (0.78%).
+  - Total 378,848 samples, all with staff positions.
+- **Slash fix:** every Verovio fix set was rebuilt with grace slashes taken from the drawing (seq.grace_slash; MARKS.md
+  2026-12-07 15:00). The rebuilt sets carry the original names. The old sets are in data/old_sets_2026-12-07_pre_slashfix/,
+  outside the R2 push.
+- **Tests:** train 598 and eval 241 pass (test_gold_overrides, test_hidden_tuplets and test_omr_ned under .venv-musicdiff).
+- **Speed:** 30 samples/s (3.0 steps/s at batch 10), so about 9.5 h; done about 05:00-05:30 ET 2026-12-08. Memory 7.6 GB.
+- **Then:** dev reads of both sets against the default reader, pooled CI. Also: the rests A case bars, grace 3.2 case bars,
+  Polish grace value and slash edits, invented graces, the lone-notes target bars, and Q1's renders. Beam 4 is to be
+  decided after this run.
+
+### 2026-12-08 10:15: full run l_system_mix1207_100k done; dev against the default reader (not adoptable yet)
+- **Run:** paused for the user's games 21:57-00:32 (stopped after the step-20,000 checkpoint, 900 steps lost, resumed
+  from last.pt); ended 09:25 rc=0. About 25 samples/s while the R2 push shared the disk. Dev SER (averaged weights):
+  0.166 at 20k, 0.077 at 50k, 0.066 at 90k, 0.067 at 100k. Peak memory reads 16,384 MiB (the cap); that count
+  includes the page cache charged to the scope. The trainer's RSS was about 7.6 GB, and nothing was killed.
+- **R2:** data/seq516g_data pushed, 168 shards, manifest written 05:31. The first push was OOM-killed at its 6 GB cap
+  at 03:02 (shard 129); a rerun under 10 GB skipped the shards already up.
+- **Dev** (average_100000.pt, seq_pages defaults, ownership crop, Q4's pinned gold; scratch/2026-12-08_full_run_eval/;
+  GPU 19 min; scoring 5.1 GB peak; no page charged 100):
+  - Polish 2.832 -> 2.824, -0.008 [-0.263, +0.243]; 23 better, 25 worse.
+  - Spec 5 3.657 -> 3.324, -0.333 [-0.701, +0.019]; 52 better, 37 worse.
+  - Pooled -0.171 [-0.392, +0.048]. The CI crosses 0, so this misses the adoption bar.
+- **Where it moves** (breakdown.py, edit cost by op):
+  - Spec 5: tuplet edits 2,081 -> 737 (OLiMPiC v2's hidden-tuplet labels), missed bars 277 -> 59. Against that, voice
+    and note deletions rise: voiceins +269, voicedel +207, notedel +305, rest-context edits +102.
+  - Polish: grace edits 362 -> 290 (graceedit -40, graceslashedit -17), tuplet -63; voiceins +29, editbeam +24.
+  - Worst pages: Mendelssohn Op. 102 p005 +4.89 (a second upper voice, with rests, written in about 6 bars where the
+    gold has none: voicedel about 33 per bar), Czerny p039 +3.90, p046 (bar 13 notedel 90).
+- **Op. 102 p005** (no voice ruling for it in "Gold confirmed by you"): the new reader writes the cross-staff 16th
+  arpeggio twice on the upper staff, as voice 2 and again as voice 5 (bar 16: the same 8 notes in both). A reader
+  error, not gold. Exact duplicates across dev (duplicated_voices.py): Polish 3 -> 1 bars, Spec 5 4 -> 7, all 4 new
+  ones on this page. So it is local, not what drives Spec 5's +780 voice/note units; those spread over Op. 38
+  p005-p008 (which also gain the most on tuplets), Czerny p046/p049 and Op. 53 p017.
+- **Case bars** (CPU agent, the pilots' scripts unchanged; scratch/2026-12-08_full_run_eval/cases/results.md; base
+  reproduces the earlier numbers: placement, A = 88, the Q4 lone-note scores; peak memory under 100 MiB):
+  - Graces: 3.2 case bars 57 -> 19 units (BSG b18 and b22 right; b23 13; Op. 38 b28 6, but no grace read). Invented
+    graces Polish 50 -> 36, Spec 5 40 -> 31. Polish graceedit 90 -> 50, graceslashedit 34 -> 17; pages 081/022/017/091
+    all down. Czerny p023 44 -> 21. Worse: Spec 5 grace units 354 -> 371 (138300 p014 +54); Heller p038 b13 3 -> 26
+    (graces no longer read); beam units Polish 161 -> 208, Spec 5 441 -> 467.
+  - Rests: A 88 -> 85 (the pilot's 2.1 got 58; Op. 38 p008 b7-8 17 -> 28, which 2.1 had fixed), B 23 -> 32, C 43 -> 30,
+    D 27 -> 24. Rest units Polish 218 -> 202, Spec 5 1,326 -> 1,438. Home-staff guard intact. Printed rests written
+    4,569 -> 4,607, hidden 505 -> 476.
+  - Lone notes: 3 of the 6 target bars now right (096 b5, Heller p024 b20, MacDowell p015 b22); 096 b3/b4 and Night
+    p012 b2 still wrong; page 096 11.23 -> 12.26.
+  - Skipped: Q1's renders and the rests synthetic renders (GPU).
+- **Beam 4** still waits for the user.
+- **DECIDED 2026-12-08 (the user): adopted** as the default dev reader (docs/EVALUATION_PROTOCOL.md). Committed with
+  the code and scripts that trained it.

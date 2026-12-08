@@ -1545,3 +1545,171 @@ entry 2026-12-04 13:45). CPU only; nothing pushed to R2, nothing launched. Work:
 - **Cost:** 55 GPU minutes. Peak memory: fine-tunes 4.4 GB, reads 2.5 GB, scoring 6.0 GB.
 - **Files:** scratch/2026-12-07_rests_seed1/ (drops/, out/, guard/). Backup: scratch/backups/2026-12-07/rests_seed1/. Nothing
   committed.
+
+### 2026-12-07 15:45: lone notes Q5 step 2, the default reader at beam 4 on both dev sets
+Doc: https://claude.ai/artifact/J3NvGrtKC6ADkrGBb63PiM (section 4, "Q5 step 2"). Default reader, the stored greedy reads'
+exact seq_pages call (counting plus the reader's choice, give-back, crop_model_own, the full-run agent's layouts) plus
+`--beam 4 --retry-weight 0`, which is Decoding(beam=4); `--beam 4` alone would also switch on the missed-bar retry.
+- **Check:** a greedy re-read of 3 pages (Polish 003, 005; Spec 5 31761040752289__121) matched the stored reads
+  (scratch/2026-12-05_rests_q12/out/base.E) byte for byte, so the comparison isolates the beam.
+- **Headline** (score_dev.sh, current gold; paired page bootstrap, 5,000 resamples, seed 0):
+  - Polish 2.832 -> 2.659, **-0.173 [-0.394, +0.041]**; 22 better, 11 worse.
+  - Spec 5 3.657 -> 3.534, **-0.123 [-0.253, +0.006]**; 43 better, 31 worse.
+  - Pooled **-0.148 [-0.276, -0.025]**: meets the adoption bar, narrowly.
+- **Scorer timeouts:** in the full scoring run, 4 Spec 5 pages hit omr_ned's 900 s page timeout and were charged 100
+  (Spec 5 7.852). Cause (found by the lead): the scoring was SIGSTOPped for the user's games from 14:35 to 15:21 ET,
+  and the timeout counts wall-clock time, so the pages in flight timed out. Rescored alone they took 25 s with no
+  errors; their scores are spliced into beam4s.E/V.json. Lesson: pausing scoring by SIGSTOP times out its pages;
+  rescore any page charged 100 after a pause.
+- **Target bars** (charged units in the staff-bar, greedy -> beam 4): Polish 096 b5 30 -> 14 (stretch now right);
+  096 b3 29, b4 29, Heller p024 b20 24, MacDowell p015 b22 10, Night p012 b2 11 unchanged (still against). Total
+  133 -> 117. Step 1 read 096 b5 wrong at beam 4 from one crop. The page path tries every crop height, which probably
+  explains the difference (not checked).
+- **Edit kinds:** Spec 5 tuplets inserted -254, voices deleted -105, beam edits -54; notes deleted +53, voices
+  inserted +48, bars inserted +37. Polish tuplets -59, notes inserted -37, slurs -28, graces -20, voices inserted +19.
+  - Largest gains: Heller Op. 45 p041 -2.71, Polish 096 -3.19, Polish 047 -2.80.
+  - Largest losses: Heller Op. 47 p023 +2.58 (notes and heads), Polish 083 +2.07 (notes and voices deleted),
+    Polish 062 +1.97.
+- **Read time:** beam 4 took 89 GPU minutes (Polish 22.4, Spec 5 67.0) against greedy's 19 (5, 14), so 4.7x.
+- **Cost:** 90 GPU minutes, about 15 over the 60-75 budget. Peak memory: reads 1.9 GB, scoring 5.0 GB,
+  edits 5.6 GB.
+- **Files:** scratch/2026-12-07_lone_notes_q5b/ (lib.sh, run_gpu.sh, run_score.sh, analyze.py, compare.txt,
+  analyze.txt, beam4.E, beam4s.E, rescore4, repro). Backup: scratch/backups/2026-12-07/lone_notes_q5b/. No repo code
+  changed. Nothing committed.
+
+### 2026-12-07 16:00: rests 2.1 ported to the builders and built in place (*_xs_rests)
+- **Approved by the user** for the next full run (cross-staff voices' rests drawn where the print would put them).
+  Lead's default, user informed: in place in the base Verovio sets. CPU only. Work: scratch/2026-12-07_port_fixes/.
+- **Code:** `train/seq/cross_staff_rests.py` (Q3's candidate rule; moved copy with ids; the 2-in-3 hash choice as the
+  rerun's moved_or_written; glyph found by id, kept only within 3 interlines of the target staff's centre).
+  `build_seq_dataset.py --cross-staff-rests` (`Style.cross_staff_rests`): where a system holds a candidate and the hash
+  of `<score>/<system>` picks it, the system is drawn moved; if the moved drawing is dropped or any moved glyph lands
+  off its staff, it is drawn as written from the same random state (counted, LOUD). No random draw is added, so every
+  other system is drawn as without the option. build_score's drawing step became `SystemDrawing.sample` (shared with
+  C1's slash rule and the slurred-graces builder). Per-score counts in `cross_staff_rests.json`.
+  `train/test_cross_staff_rests.py`: 16 tests. Whole train suite 584 tests OK.
+- **Sets:** pdmx, beams, round and marks. The rule is about the music, not the style, and on the candidate slice (164
+  scores) it behaves alike in all four: about 45% of moved drawings land on target, and only moved systems differ. Marks
+  alone drops some moved drawings (10 of 62 candidates in full; its ottava check), drawn as written. unmarked and the
+  fix sets are not changed.
+- **Checks** (slices/, candidate slice and a 114-score slice):
+  - Option off = HEAD builder byte for byte (before C1's slash rule); after it, option off vs HEAD differs only by
+    dropped `grace:slash` tokens, images identical.
+  - Option on vs off: the same sample list; exactly the systems counted "drawn moved" differ, and their labels only
+    in staff tokens. No knock-on change to later systems.
+  - Two builds with the option on: byte-identical (all four styles).
+  - By eye: eye/rests_{pdmx,beams,round,marks}_*.png, zooms eye/zoom_002290.png, eye/zoom_003099.png: the rests sit
+    on the neighbour's staff among its notes, as labelled.
+- **Built** (`data/seq516g_data/seq2/<style>_xs_rests`, positions `staff_positions_v2/<style>_xs_rests.json`, all found):
+
+  | set | systems | candidate systems | drawn moved (rests) | off staff | moved drawing dropped | by the hash as written | s | peak GB |
+  |---|---|---|---|---|---|---|---|---|
+  | pdmx_xs_rests | 56,727 | 98 | 28 (48) | 34 | 2 | 34 | 958 | 5.5 |
+  | beams_xs_rests | 29,267 | 47 | 15 (25) | 18 | 0 | 14 | 667 | 4.0 |
+  | round_xs_rests | 29,266 | 47 | 16 (26) | 17 | 0 | 14 | 662 | 3.9 |
+  | marks_xs_rests | 29,068 | 62 | 15 (25) | 18 | 10 | 19 | 673 | 3.7 |
+
+  - Against the existing plain sets: same sample lists; labels differ only by staff tokens on the moved systems and
+    C1's dropped slashes (481 / 251 / 251 / 239). Images differ on the moved systems plus 011003 s0 (and 003826 s0 in
+    pdmx and beams), neither holding a candidate: rebuilt alone, HEAD and the new builder agree with each other and not
+    with the November sets (003826), and 011003 s0 shifts a few pixels between parallel builds (C1 saw the same).
+    Pre-existing, not this change.
+- **The exposure is tiny:** 74 moved crops in 144,328 (0.02% of the mix's items), against the pilot's 2 in 3 of 491
+  pairs seen in every batch. Base sets take 2 or 4 random systems a score, and only 251 of 16,875 scores hold a
+  candidate. In place, 2.1 will likely do little in the full run; a separate set at a share (the pilot's 491 pairs)
+  is the alternative the queue named. The user's call.
+- **Mix:** scripts/train_seq.sh trains `*_xs_rests` in place of pdmx/beams/round/marks (same order): 154,699 items,
+  40.88% (train_seq.training_items). build_seq_data.sh builds them after the plain four (kept: build_onestaff_data.sh
+  reads them) and finds their positions.
+- **Before launch:** push the four sets and their positions files to R2.
+- Peak memory: builds 3.7-5.5 GB (12 GB cap, 8 workers, cpu_heavy lock), positions 1.3 GB, slices 1.1-1.6 GB. No GPU.
+- Backups: scratch/backups/2026-12-07/port_fixes/ (build_seq_dataset.py, build_seq_data.sh, train_seq.sh,
+  MULTI_VOICE.md, MARKS.md). Nothing committed.
+
+### 2026-12-07 17:10: lone notes Q2 (training labels by cue) and Q4 pilot (2.1 vs 2.2 vs control)
+Doc: https://claude.ai/artifact/J3NvGrtKC6ADkrGBb63PiM (section 4, Q2 and Q4). Approved by the user (Q4, with Q2 first).
+- **Q2, labels by deciding cue** (label_cues.py, label_counts.py's 19 sources × 1,500 labels, 1/2 and 5/6 pairs):
+  - A drawn rest on the other voice decides 16,147 of 25,958 lone stretches; labelled against it 0.6-7.9%.
+  - The other voice's stem with no drawn rest (Q1's failing figure): rare in clean sources (239 per 6,000 Verovio base
+    labels, 48 MuseScore, 50 Smashcima, 419 OLiMPiC written), common in derived sets that number it against the cue:
+    21.5% in broken beams / long accents / v accents, 45.0% in shared beams full.
+  - "Against" is a voice-number test; 4 eye-checked examples showed no clear label error (overlaps Q3).
+  - Pool for 2.2 large enough (about 2,100 clean crops), so Q4 got a 2.2 arm.
+- **Arms:**
+  - 2.1 (build_lone.py, first 4,000 PDMX training scores): the other voice's drawn rests over a lone stretch hidden (label
+    too), twin = same system with rests drawn, same engraving draw. "other" form (other voice's stem decides) 1,720 pairs,
+    "own" form (own stems, mid/end) 715 pairs. Kept only if labels differ by the hidden-rest tokens alone and the image only
+    loses ink; 2,389 dropped for layout shifts (LOUD, counted). Eye sheets and token check clean.
+  - 2.2 (collect_22.py): 2,143 existing crops holding the figure labelled with the print (OLiMPiC written, pdmx, round,
+    musescore, smashcima); twins ordinary crops of the same sources.
+  - ft.py: rests rerun recipe, 3 fix (other, own, 2.2) + 2 hidden-group + 3 mix, seed 0, 1,500 steps, matched twins.
+- **Dev (score_dev.sh, current gold; no page timed out, nothing rescored):**
+  - Control vs default reader: Polish +0.013 [-0.217, +0.215], Spec 5 -0.200 [-0.441, +0.063], pooled -0.094 [-0.255, +0.072].
+  - 2.1 vs control: Polish -0.138 [-0.488, +0.176], Spec 5 -0.067 [-0.302, +0.172], pooled -0.102 [-0.308, +0.094].
+  - 2.2 vs control: Polish -0.100 [-0.334, +0.129], Spec 5 +0.075 [-0.059, +0.211], pooled -0.012 [-0.142, +0.123].
+  - 2.1 vs default reader: pooled -0.196 [-0.410, +0.025].
+- **Q1's held-out renders** (lone 16ths into the quarters' voice, of 96; default → control → 2.1 → 2.2): stem end 63 → 41 →
+  3 → 32; stem + slur end 54 → 30 → 5 → 28; bass stem + slur start 13 → 30 → 3 → 20; own mid/end 22/26 → 14/19 → 0/1 →
+  20/19. Stem conditions plus slur in total: 208 (control) → 14 (2.1). Drawn-rest renders 0 everywhere.
+- **Six dev bars:** 2.1 reads Polish 096 b4, b5 and MacDowell p015 b22 right; Heller p024 b20, 096 b3, Night p012 b2 stay
+  against. Control and 2.2: all six against. Units not priced; 096's page is still 1.61 worse than the control under 2.1.
+- **Guardrails:** nothing-alone renders 0/192 (2.1: 1, a missing quarter, not a voice). Lone stretches against stems on
+  all dev pages: default 100/1,775, control 113/1,801, 2.1 103/1,830, 2.2 110/1,818.
+- **Recommendation:** fold 2.1 into the full run as a builder option (hide the other voice's rests over lone stretches
+  in a share of two-voice systems), the user's call since it misses the pooled bar; drop 2.2.
+- **Cost:** 91 GPU minutes (fine-tunes 19, render reads 12, dev reads 60). Peak memory: fine-tunes 5.1 GB, render reads
+  4.5 GB, dev reads 3.7 GB, scoring 5.2 GB, arm build 4.0 GB, label counts 0.7 GB, 2.2 collect 0.6 GB.
+- **Files:** scratch/2026-12-07_lone_notes_q4/ (label_cues.py, q2_*.md, build_lone.py, arms21/, collect_22.py,
+  pool22.json, ft.py, lib.sh, run_gpu.sh, run_score.sh, compare.txt, synth_table.md, bars.md, out/). Backup:
+  scratch/backups/2026-12-07/lone_notes_q4/MULTI_VOICE.md. Nothing committed.
+
+### 2026-12-07 19:30: rests 2.1 also as sets of their own (pdmx/beams_cross_staff_rests at 1)
+- **The user's call** (about 16:10 ET, after the in-place exposure above came out at 74 crops): keep the in-place
+  *_xs_rests, and add every candidate system in a set of its own at about 0.5-1% of the mix. CPU only.
+- **Code:** `train/build_cross_staff_rest_crops.py` (reuses seq.cross_staff_rests and build_seq_dataset's
+  `moved_rests_sample` / `SystemDrawing`). It takes up to 8 systems a score, in print order, whose candidate rests change
+  the label when moved, and draws each twice, as build_xs.py did. Each render has its own generator (score, system, r)
+  and the base builder's per-system draws (meter symbols, tuplet numbers, marks in the marks style). The hash of
+  `<score>/<system>/r<r>` picks 2 in 3 renders to draw moved; a moved drawing off its staff or dropped falls back to
+  as written (counted). Training scores only. Systems open at an edge are drawn with their neighbours, which the
+  pilot skipped.
+  3 more tests in test_cross_staff_rests.py (19). Whole train suite 587 tests OK.
+- **Checks:** two slice builds are byte-identical. By eye (eye/xsset_pdmx.png, xsset_marks.png, xsset_beams_full.png):
+  each system's two renders, one with the rest on the neighbour's staff, one at home, labelled as drawn. Rare tokens:
+  none outside the vocabulary.
+- **Built** (`data/seq516g_data/seq2/<style>_cross_staff_rests`, positions all found), 577 systems taken from 16,875
+  scores in each:
+
+  | set | crops | drawn moved (rests) | off its staff | moved dropped | as written by the hash | renders not drawn | s | peak GB |
+  |---|---|---|---|---|---|---|---|---|
+  | pdmx | 1,087 | 294 (525) | 426 | 41 | 391 | 63 | 166 | 2.7 |
+  | beams | 1,087 | 294 (525) | 426 | 41 | 391 | 63 | 164 | 2.6 |
+  | round | 1,087 | 293 (524) | 427 | 41 | 391 | 63 | 161 | 2.5 |
+  | marks | 824 | 235 (434) | 312 | 185 | 373 | 279 | 156 | 2.5 |
+
+  - About 27% of each set's crops are moved; the rest are as written, since about 55% of moved drawings land off staff.
+- **Mix:** the rule holds in all four styles, but pdmx, beams and round draw the same systems with the same choices, and
+  each crop counts twice (two-voice repeat): all four at 1 would be 1.52%. scripts/train_seq.sh trains pdmx and beams at
+  1 (the pilot's two grace styles; marks loses most moved drawings to its ottava check): 3,068 items, 0.82% of 375,888.
+  round and marks are built but not trained, and build_seq_data.sh builds only the two.
+- **Before launch:** push pdmx/beams_cross_staff_rests and their positions files to R2.
+- Backups: scratch/backups/2026-12-07/port_fixes_followup/. Nothing committed.
+
+### 2026-12-07 19:35: lone notes 2.1 ported to the builders (pdmx_lone_rests at 0.3, user's call ~19:00)
+- **Decision:** the user folded lone-notes 2.1 into the next full run (2.2 dropped; beam 4 decided after the run).
+- **Code:** train/seq/lone_rests.py and train/build_lone_rest_crops.py (G2).
+  - A lone stretch whose voice only the stems name, in either form: "other", the other voice's stem against pitch; or "own", its own stems against pitch, mid-bar or bar end.
+  - The other voice's rests over the stretch are hidden, in image and label alike.
+  - A drawing is kept only if the label differs by the hidden-rest tokens alone and the image by removed ink alone.
+  - The cue logic lives in one place (stem_cue, follows_cue).
+  - Slashes follow the drawing (seq.grace_slash).
+  - Training scores only; held-out lines 6,400-6,999 are left out. PDMX style only, as piloted.
+- **Tests:** test_lone_rests (11). The train suite passes (598). Two slice builds are byte-identical. By-eye sheet:
+  scratch/2026-12-07_lone_rests_port/eye_slice.png.
+- **Built:** data/seq516g_data/seq2/pdmx_lone_rests, 9,268 crops from 16,358 scores (18,566 candidate systems).
+  - 21,933 rests hidden.
+  - 8,484 systems dropped because the layout moved (counted).
+  - 546 systems raised.
+  - 648 s, peak memory 2.7 GB. Positions found for all.
+- **Mix:** `pdmx_lone_rests:train:0.3` in scripts/train_seq.sh, 2,960 items, 0.78% of 378,848; added to build_seq_data.sh.
+- Backups: scratch/backups/2026-12-07/lone_rests_port/, scratch/backups/2026-12-07/wave2/. Nothing committed.

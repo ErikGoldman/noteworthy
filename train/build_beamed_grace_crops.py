@@ -45,18 +45,21 @@ import build_seq_dataset as b
 from omr.pieces import pdmx_license_conflicts
 from seq.beamed_graces import graces_in_beamed_groups
 from seq.broken_beams import broken_second_beams
+from seq.grace_slash import SlashCounts, tag_slashed_graces, with_slashes_as_drawn
 from seq.staff_positions import Staves, staff_count
 from seq.tuplet_display import ScoreTuplets, TupletDrawing
 
 Q22_HELD_OUT = range(6400, 7000)
 TUPLETS = TupletDrawing("often", False)
+ADDED_GRACE_TAG = "nw-slash-added-"  # seq.grace_slash ids of the graces graces_in_beamed_groups puts in
 
 
 @dataclass(frozen=True)
 class Drawing:
-    lmx: str
+    lmx: str  # grace slashes as drawn (seq.grace_slash)
     image: np.ndarray
     staves: Staves
+    slashes: SlashCounts
 
 
 @dataclass(frozen=True)
@@ -94,19 +97,20 @@ def drawn_part_and_line(score: Score, i: int, part: ET.Element, lmx: str) -> tup
 
 def drawing(score: Score, i: int, part: ET.Element, lmx: str, hide_name: bool, rng: random.Random) -> Drawing | None:
     """b.build_score's drawing of system i with `part` as its label part (linearized: lmx), or None where that builder
-    drops it (staves not as labelled, ottavas not drawn as labelled)."""
+    drops it (staves not as labelled, ottavas not drawn as labelled); its label's grace slashes are the drawing's."""
     drawn, neighbours = drawn_part_and_line(score, i, part, lmx)
     musicxml_score = b.part_to_score(drawn).getroot()
     if hide_name:
         b.hide_part_name(musicxml_score)
     musicxml = ET.tostring(musicxml_score, encoding="unicode", xml_declaration=True)
-    rendered = b.render_system(score.tk, musicxml, rng, score.style, neighbours[0] if neighbours else None,
-                               score.tuplets.look)
-    if rendered is None or rendered[1] is None or len(rendered[1].centres) != staff_count(lmx):
+    rendered = b.drawn_system(score.tk, musicxml, rng, score.style, neighbours[0] if neighbours else None,
+                              score.tuplets.look)
+    if rendered is None or rendered.staves is None or len(rendered.staves.centres) != staff_count(lmx):
         return None
     if not b.ottavas_drawn_as_labelled(score.tk, part, neighbours or (0, 0)):
         return None
-    return Drawing(lmx, rendered[0], rendered[1])
+    labelled, slashes = with_slashes_as_drawn(part, rendered.svg)
+    return Drawing(b.linearize(labelled), rendered.image, rendered.staves, slashes)
 
 
 def graced_drawing(score: Score, i: int, rng: random.Random, figure_seed: int, outcome: Counter) -> Drawing | None:
@@ -129,6 +133,7 @@ def graced_drawing(score: Score, i: int, rng: random.Random, figure_seed: int, o
     if not figures:
         outcome["no figure"] += 1
         return None
+    tag_slashed_graces(graced, ADDED_GRACE_TAG)
     graced_lmx = b.linearize(graced)
     if len(graced_lmx.split()) > b.MAX_TOKENS:
         outcome["graced too long"] += 1
@@ -138,6 +143,7 @@ def graced_drawing(score: Score, i: int, rng: random.Random, figure_seed: int, o
         outcome["graced drawn wrong"] += 1
         return None
     outcome["figures"] += figures
+    outcome.update(drawn.slashes.as_dict())
     return drawn
 
 
@@ -148,6 +154,7 @@ def score_of(index: int, source: str, style: b.Style, rng: random.Random) -> Sco
     if part is None:
         return None
     b.without_octave_clefs(part)
+    tag_slashed_graces(part)
     b.break_into_systems(part, rng)
     systems = [s for page in b.split_part_to_systems(part) for s in page.systems]
     tk = verovio.toolkit()

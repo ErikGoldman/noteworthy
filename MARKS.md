@@ -1821,3 +1821,144 @@ launched. Work: scratch/2026-12-06_grace_q22_port/.
   ones. Whole-number weights are unchanged. Tests: test_two_voice_repeat.MixWeights (2).
 - scripts/train_seq.sh: `pdmx_beamed_graces:train:0.3` and `beams_beamed_graces:train:0.3`. Kept: 3,603 of 12,330 and
   2,103 of 7,135 items (counted with the rhythm repeat), 5,706 in all, about 1.55% of the mix.
+
+### 2026-12-07 15:00: beamed-grace slash labels follow the drawing (builders fixed; fix sets rebuilt as *_slashfix)
+
+- **Problem** (MULTI_VOICE.md 2026-12-07 05:45, "Separate finding"): sources mark slash="yes" on every note of a
+  beamed acciaccatura figure, and the linearizer wrote `grace:slash` for each. Verovio draws no slash there. Fixing
+  it in the builders before the full run was approved by the user. CPU only. Work: scratch/2026-12-07_slashfix/.
+- **Certainty, synthetic** (certainty/matrix.py, matrix.tsv, sheets/eye1.png): 197 grace figures: 1-4 notes;
+  eighth, 16th, 32nd and quarter; slashed on all, none, first or last note; beamed or flagged; stems up and down;
+  voices 1, 2 and 5; cue size; chords; malformed beams; figures inside main-note beam groups. Each was drawn through
+  build_seq_dataset.drawn_system in all 5 fonts x 5 styles (pdmx, beams, round, marks, long_accents), 9,850 notes in
+  all. The slash was read from the SVG (a slanted path in the stem group) and checked by eye on a sheet.
+  - Verovio never draws a slash on a grace beamed to other graces.
+  - It always draws one on a flagged grace marked slash="yes", including a flagged grace inside a main-note beam group
+    (Q22's slashed eighth).
+  - It never draws one on a grace the source leaves unslashed.
+  - No font or style differs.
+  - The source's <beam> elements do not decide. A begin with no end draws flags and slashes. A grace whose beam ends
+    on a main note draws beamed, unslashed. A grace inside a main-note group sits in an MEI <beam> but is drawn
+    flagged and slashed.
+  - So the label follows the drawing per note.
+- **Certainty, corpus** (audit/reverse_check.py): every grace was tagged and pdmx's and marks' grace-holding scores
+  were rebuilt.
+  - pdmx: 3,819 graces. 1,659 slashed and drawn slashed; 481 slashed and drawn plain; 1,679 plain and drawn plain.
+  - marks: 1,976 graces. 835 slashed and drawn slashed; 239 slashed and drawn plain; 902 plain and drawn plain.
+  - Drawn slashed but plain in the source: 0. Not found in the drawing: 0.
+- **Fix:** `train/seq/grace_slash.py`. It follows mark_headless's id technique.
+  - `tag_slashed_graces(part)`: once per score, before cutting systems. Each slashed grace gets an id `nw-slash-<k>`,
+    which Verovio keeps in the SVG.
+  - `with_slashes_as_drawn(part, svg)`: returns a label copy in which a grace keeps slash="yes" only where its stem
+    (or its chord's) draws the slash, plus `SlashCounts`.
+  - A slashed grace missing from the drawing keeps its slash and is counted as LOUD. That count was 0 everywhere.
+  - Wired into build_seq_dataset.py (`SystemDrawing.sample`; per-score `grace_slashes.json`, summed at the end),
+    build_beamed_grace_crops.py (Q22's added graces tagged `nw-slash-added-`; counts in outcome.json) and
+    build_shared_head_crops.py (counts in outcome.json; its label check compares the pre-drawing label).
+  - Test: `train/test_grace_slash.py` (5 tests; all 5 fonts x 4 styles on 7 figure kinds). With the 16 neighbouring
+    builder test modules: 154 tests OK.
+  - Rule summary for C2: scratch/2026-12-07_slashfix/RULE.md.
+- **Determinism** (slice: 147 scores, every pdmx/beams score with a beamed slashed grace plus every 400th score;
+  slice/):
+  - The HEAD builder reproduces the existing sets byte for byte: pdmx, beams, unmarked, broken_beams, long_accents,
+    v_accents_dotted_rows, shared_beams_full, shared_heads, pdmx/beams_beamed_graces.
+  - The new builder gives the same png and staves.json everywhere. Labels differ only by dropped `grace:slash`
+    tokens. New files: grace_slashes.json, or slash counts in outcome.json.
+  - By eye (pdmx 000481 s1, 000081 s1): beamed pairs are drawn plain and lose the slash; a flagged single keeps it.
+- **Audit of the other sets:**
+  - The *_broken_beams, *_long_accents, v_accents_dotted_rows, *_shared_beams_full, unmarked and shared_heads sets
+    share the writer and carry the error. They were rebuilt (below).
+  - Q22's own graces: beamed figures were already plain and singles slashed as drawn. The source graces in those
+    systems carry the error: the slice dropped 176 (pdmx) and 131 (beams) tokens.
+  - slurred_graces.py: target_mix.json has no slashed figure of more than one note, so its figures are drawn plain and
+    labelled plain. C2's port tags natural and added graces per RULE.md.
+  - smashcima: its builder removes every grace (0 in labels). Nothing to fix.
+  - musescore: MuseScore draws differently, and its labels do not match either.
+    - A slashed 16th or 32nd grace is drawn plain even when flagged (001883 s3): 161 such notes are labelled slashed.
+    - A beamed slashed eighth figure is drawn with one slash through the first stem and the beam (000219 s0).
+    - A beamed 16th pair is drawn plain (000481 s1).
+    - Our vocabulary has no single slash for a whole beamed figure, and MuseScore's rule is not established, so this
+      was not fixed: reported only (1,514 slashed grace notes in the set).
+- **Rebuilt** (new sibling sets `data/seq516g_data/seq2/<name>_slashfix`; positions in
+  `staff_positions_v2/<name>_slashfix.json`, staves identical to the old files; old sets untouched; the old set's
+  hung.txt copied in):
+
+  | set | systems | crops relabelled | slash tokens dropped | build s | peak GB |
+  |---|---|---|---|---|---|
+  | unmarked | 3,987 | 40 | 150 | 161 | 2.6 |
+  | pdmx_broken_beams | 8,226 | 70 | 275 | 266 | 3.2 |
+  | beams_broken_beams | 4,785 | 49 | 193 | 186 | 2.6 |
+  | pdmx_long_accents | 4,020 | 47 | 218 | 168 | 2.6 |
+  | beams_long_accents | 2,423 | 30 | 146 | 122 | 2.4 |
+  | pdmx_v_accents_dotted_rows | 848 | 10 | 34 | 100 | 2.4 |
+  | pdmx_shared_beams_full | 4,312 | 30 | 91 | 193 | 2.6 |
+  | beams_shared_beams_full | 2,892 | 30 | 100 | 155 | 2.4 |
+  | round_shared_beams_full | 2,866 | 28 | 90 | 138 | 2.5 |
+  | marks_shared_beams_full | 2,605 | 19 | 67 | 151 | 2.5 |
+  | pdmx_shared_heads | 1,389 | 28 | 116 | 117 | 2.2 |
+  | pdmx_beamed_graces | 7,915 | 69 | 272 | 464 | 3.1 |
+  | beams_beamed_graces | 4,612 | 49 | 193 | 329 | 2.8 |
+  | **all 13** | 50,880 | 499 | 1,945 | 2,550 (43 min) | 3.2 max |
+
+  - In each set: samples.train.txt is identical, and every label differs only by dropped `grace:slash` tokens.
+  - No "LOUD slashed grace not in the drawing" in any set. Beamed-graces and shared-heads outcome.json files differ
+    only by the added slash counts.
+  - Images are identical except 5 png out of 50,880:
+    - pdmx_broken_beams 011003 s0, pdmx_beamed_graces 011003 s0, unmarked 007134 s1, marks_shared_beams_full 004172
+      s0 and 016579 s0.
+    - None of these systems was relabelled: four hold no grace, and the 011003 beamed-graces label is unchanged.
+    - Rebuilt alone, 011003 (both builders) and 007134 give the old bytes with either the old or the new builder. So
+      this is rare run-to-run nondeterminism in the parallel build, not the fix. In 007134 the arpeggio wiggle is drawn
+      longer. Not chased further.
+  - The base sets pdmx/beams/round/marks were not rebuilt by C1: C2 rebuilds them as *_xs_rests with this rule in
+    the code, and train_seq.sh trains those.
+- **Not done:** train_seq.sh and build_seq_data.sh still name the old sets. Switching to *_slashfix, and pushing to
+  R2, are wave 2's.
+  - Done in wave 2 (2026-12-07 19:30): the 13 *_slashfix sets and their positions files were moved into the original
+    names, so train_seq.sh trains them unchanged. The old sets are in data/old_sets_2026-12-07_pre_slashfix/
+    ({seq2,staff_positions_v2}), outside the R2 push path. Nothing was deleted.
+- Peak memory: builds 2.2-3.2 GB (12 GB cap, 8 workers); corpus check 2.0 GB; slices 0.8-1.4 GB. No GPU. No Vast.
+- Backups: scratch/backups/2026-12-07/slashfix/ (build_seq_dataset.py at HEAD and in the worktree before this change,
+  build_beamed_grace_crops.py, build_shared_head_crops.py, MARKS.md). Nothing committed.
+
+### 2026-12-07 16:00: graces slurred into either voice ported and built (pdmx/beams_slurred_graces at 0.3)
+- **Approved by the user** for the next full run at a small share (graces Q12 (a) rebuild, MULTI_VOICE.md 2026-12-07
+  05:45). CPU only. Work: scratch/2026-12-07_port_fixes/.
+- **Code:** `train/seq/slurred_graces.py` (the rebuild's slurred_graces.py; target_mix.json's shapes now written in
+  the module, in the same order), `train/build_slurred_grace_crops.py` (the rebuild's build_arms.py: systems with a
+  place, drawn plain then graced from the plain drawing's random state, graces from their own generator
+  index * 1000 + k; plain never written). Training scores only (is_training_score); the held-out render probe's scores
+  (lines 6,400-6,999, as Q22) left out. Slashes follow C1's rule (seq.grace_slash, scratch/2026-12-07_slashfix/RULE.md):
+  natural graces tagged per score, added graces tagged `nw-slash-added-`, every label relabelled from the drawing.
+  The rebuild's figures of two or more notes were already unslashed. Systems that raise (vocabulary misses such as
+  beats:17, 11in8, clef:TAB5, as in every builder) are counted, not silent.
+  `train/test_slurred_graces.py`: 8 tests. Whole train suite 584 tests OK.
+- **Reproduces the rebuild:** every crop of scores below 6,400 matches the rebuild's arm sets: 7,422 (pdmx) and 5,169
+  (beams) crops, the rebuild's 12,591-system pool. Images and staves.json are byte-identical. Labels differ only by the
+  slashes the rule drops on the source's own beamed graces (156 and 83 tokens). Before the rule, all files were
+  byte-identical (800-score slice). Two builds of a slice: byte-identical.
+- **Built** (`data/seq516g_data/seq2/{pdmx,beams}_slurred_graces`, positions in staff_positions_v2, all found):
+
+  | set | crops | grace notes / figures | places given up (unspellable) | no grace | raised | slashes dropped | s | peak GB |
+  |---|---|---|---|---|---|---|---|---|
+  | pdmx_slurred_graces | 19,814 | 35,703 / 24,144 | 7,440 | 4,659 | 829 | 339 | 3,710 | 3.6 |
+  | beams_slurred_graces | 13,586 | 23,827 / 16,147 | 4,892 | 3,124 | 673 | 180 | 712 | 3.1 |
+
+  - Shapes as target_mix.json (pdmx: 1:eighth/ 13,887, 2:16th 4,271, 1:eighth 1,413, 3:16th 1,270, ...); lower 12,364
+    vs upper 11,780; near own 12,035 vs near other 12,109.
+  - One pdmx score hung past 300 s (004017, in hung.txt). Its 4 crops finished late and are in the set, but its counts
+    are not in the totals (systems 19,810 vs 19,814 crops). A fresh build that times it out would lack them.
+  - Rare tokens (vs pdmx/beams): nothing outside the vocabulary. 6 added grace notes sit below A0 (F0, G0), slurred to
+    very low source notes (000902 s3). They are drawn as labelled (eye/graces_full_low.png).
+  - By eye: eye/graces_port.png (beamed figures drawn and labelled plain, singles slashed).
+- **Mix:** weight 0.3 each in scripts/train_seq.sh, after Q22's beamed-grace sets: 6,729 + 4,552 = 11,281 items, 2.98%
+  of 378,393. That is twice the 1.5% the queue proposed, because the full sets cover every training score (the pilot
+  covered 6,400). 0.15 each would give about 1.5%. The user's call.
+- **Before launch:** push both sets and their positions files to R2.
+- Peak memory: builds 3.1-3.6 GB (12 GB cap, 8 workers, cpu_heavy lock). No GPU.
+- Backups: scratch/backups/2026-12-07/port_fixes/. Nothing committed.
+
+### 2026-12-07 19:30: slurred graces lowered to 0.15 each
+- The user's call (about 16:10 ET): pdmx/beams_slurred_graces at 0.15 each in scripts/train_seq.sh (was 0.3). By
+  `--print-args` and train_seq.training_items: 3,420 + 2,288 = 5,708 items, 1.52% of 375,888. Backup:
+  scratch/backups/2026-12-07/port_fixes_followup/.

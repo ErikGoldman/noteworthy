@@ -19,13 +19,16 @@ synthetic. No labelled real scans." until then.*
   2026-11-08), the final step of its fixed schedule, with no checkpoint selection: `best.pt` is
   chosen on real scans (OLiMPiC scanned dev), so it is not used. Here they differ: best.pt is
   step 160,000. seq512 (`runs/seq512/last.pt`) was the candidate before it.
-- Dev reader, the default for experiments from 2026-12-04 (the user's decision), replacing
-  dpo_control: `runs/l_system_mix1202_100k/average_100000.pt`, read with the learned ownership
-  crop (`runs/crop_model_own/best.pt`) and with counting plus the reader's choice
+- Dev reader, the default for experiments from 2026-12-08 (the user's decision):
+  `runs/l_system_mix1207_100k/average_100000.pt`, trained by `scripts/train_seq.sh` as committed
+  with it (EXPERIMENTS.md 2026-12-07 19:30 and 2026-12-08 10:15). It reads with the learned
+  ownership crop (`runs/crop_model_own/best.pt`) and with counting plus the reader's choice
   (`train/seq/hidden_counting.py`, on by default in `eval/seq_pages.py`, `--no-counting` turns it
-  off). On crop E, greedy, it scored 3.381 pooled against dpo_control's 3.538 (−0.157
-  [−0.414, +0.091]). It was trained by `scripts/staff_experiment.sh` with the extra sets, not by
-  `train_seq.sh`, whose recipe differs. The two must be made one before a published run.
+  off). Greedy, against the previous default: Polish −0.008, Spec 5 −0.333, pooled −0.171
+  [−0.392, +0.048]; adopted although the interval crosses zero.
+  - Previous default (2026-12-04 to 12-07), now a comparison only:
+    `runs/l_system_mix1202_100k/average_100000.pt`, trained by `scripts/staff_experiment.sh`
+    with the extra sets. It replaced dpo_control (crop E, greedy: −0.157 [−0.414, +0.091]).
 - Dev sets: Polish dev (the dev half, two-staff pages, Print gold) and, from 2026-11-22, Spec 5
   (90 pages of other public-domain piano editions, gold in `eval/spec5_dev_gold/`, reviewed
   from the images, about 0.8% wrong in an audit, with `eval/spec5_print_fixes.jsonl` for what

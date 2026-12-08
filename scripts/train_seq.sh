@@ -6,8 +6,14 @@
 # The recipe is l_system_mix1202_100k's (EXPERIMENTS.md, 2026-12-03/04) with 2.1b's set in place of plain 2.1's,
 # OLiMPiC's v2 labels, the shared-head set (2.8, MULTI_VOICE.md 2026-12-05) at weight 1, as every fix set, and grace Q22's
 # beamed-grace sets (MARKS.md 2026-12-06) at 0.3, a fixed 30% of each, about 1.6% of the mix (the user's call 2026-12-07:
-# Q22 moved no grace bar alone, and beamed-grace renders have invented graces). Its sets keep that run's order, the new
-# sets after the other fix sets: the order decides which sample each seeded draw takes.
+# Q22 moved no grace bar alone, and beamed-grace renders have invented graces). For the run after it (the user's calls of
+# 2026-12-07, MULTI_VOICE.md and MARKS.md): the four Verovio sets drawn with cross-staff voices' rests where prints draw
+# them (*_xs_rests, rests option 2.1), in their places, and also every such system in sets of their own (pdmx and beams
+# *_cross_staff_rests at 1, about 0.8% of the mix: in place they reach only 74 crops), and the graces slurred into
+# either voice (*_slurred_graces) at 0.15 each, about 1.5%, and lone notes whose voice only the stems name, the other
+# voice's rests hidden (pdmx_lone_rests, lone-notes option 2.1) at 0.3, about 0.7%. The fix sets' grace slashes follow the
+# drawing (seq.grace_slash, rebuilt 2026-12-07). Its sets keep that run's order, the new sets after the other
+# fix sets: the order decides which sample each seeded draw takes.
 # Options given are passed on to train_seq.py: --print-args prints the run's options and stops.
 # usage: train_seq.sh [TRAIN_SEQ_OPTIONS...]
 set -euo pipefail
@@ -29,12 +35,16 @@ MUSICORPUS_WEIGHT=30
 # PDMX holds copies of some OLiMPiC songs: monitor on the dev songs without one.
 (cd "$ROOT/eval" && "$PY" olimpic_benchmark.py list --split dev > "$clean_dev")
 (cd "$ROOT/train" && "$PY" train_seq.py --data "$OLIMPIC_WRITTEN:train:2" "$grandstaff:train" \
-  "$crops/pdmx:train" "$crops/beams:train" "$crops/round:train" "$crops/marks:train" "$crops/musescore:train" \
+  "$crops/pdmx_xs_rests:train" "$crops/beams_xs_rests:train" "$crops/round_xs_rests:train" "$crops/marks_xs_rests:train" \
+  "$crops/musescore:train" \
   "$crops/pdmx_broken_beams:train" "$crops/beams_broken_beams:train" "$crops/pdmx_long_accents:train" \
   "$crops/beams_long_accents:train" "$crops/pdmx_v_accents_dotted_rows:train" \
   "$crops/pdmx_shared_beams_full:train" "$crops/beams_shared_beams_full:train" \
   "$crops/round_shared_beams_full:train" "$crops/marks_shared_beams_full:train" "$crops/pdmx_shared_heads:train" \
   "$crops/pdmx_beamed_graces:train:0.3" "$crops/beams_beamed_graces:train:0.3" \
+  "$crops/pdmx_slurred_graces:train:0.15" "$crops/beams_slurred_graces:train:0.15" \
+  "$crops/pdmx_cross_staff_rests:train:1" "$crops/beams_cross_staff_rests:train:1" \
+  "$crops/pdmx_lone_rests:train:0.3" \
   "$crops/unmarked:train:1" "$crops/smashcima:train:$SMASHCIMA_WEIGHT" "$data/musicorpus:train:$MUSICORPUS_WEIGHT" \
   --staff-samples-only "$data/staff_positions_v2" \
   --dev "$olimpic/olimpic-1.0-scanned:dev" --dev-samples "$clean_dev" --dev-count 615 \

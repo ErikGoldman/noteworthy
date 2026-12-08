@@ -3,7 +3,7 @@ sequence model (train_seq.py).
 
 usage: build_seq_dataset.py --scores LIST.txt --out DIR [--systems-per-score K] [--workers W]
                             [--unmarked-tuplets] [--thick-beams] [--round-heads] [--marks]
-                            [--tuplet-hiding {engravers,often}] [--varied-tuplet-looks]
+                            [--tuplet-hiding {engravers,often}] [--varied-tuplet-looks] [--cross-staff-rests]
 
 Held-out scores (omr.held_out) and PDMX scores with a license conflict are left out. Each two-staff (piano) part is cut into systems of a few measures, which OLiMPiC's code
 turns into self-contained parts: clefs and key repeated at each system start, the time
@@ -57,6 +57,12 @@ or dotted, as plates vary (Polish 110 has a dotted `8` over each staff). A segno
 and only 4% of real crops have any ottava. Bass-clef sharps follow old plates, with A sharp on the
 top line: a model that knows only the modern layout reads five of them as three.
 
+With --cross-staff-rests a cross-staff voice's rests are drawn on the staff of the notes beside them, as prints draw
+them, in 2 of 3 systems holding such a rest (chosen by a hash, no random draw), wherever Verovio puts every moved glyph
+on its staff; otherwise, and in the other systems, the system is drawn as written, exactly as without the option
+(seq.cross_staff_rests; rests Solution Review option 2.1, MULTI_VOICE.md 2026-12-07). Each score's outcomes are counted
+in its directory (CROSS_STAFF_RESTS_LOG) and summed at the end.
+
 Labels give pitches as printed, ottavas as tokens (seq.ottava).
 
 Writes DIR/samples/<score index>/s<k>.png + .lmx, and DIR/samples.train.txt listing
@@ -78,6 +84,7 @@ import shutil
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -108,7 +115,8 @@ from seq.tuplet_display import HIDING_MIXES, PLAIN_LOOK, ScoreTuplets, TupletDra
 from seq.tuplet_numbers import HIDDEN, START, starts_hidden_tuplet
 from seq.tuplet_svg import restyle_tuplets
 from seq.v_accents import V_ACCENT_DRAWINGS
-from seq import staccatissimo
+from seq import cross_staff_rests, staccatissimo
+from seq.grace_slash import SlashCounts, tag_slashed_graces, with_slashes_as_drawn
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("NW_DATA", ROOT / "data"))
@@ -124,6 +132,8 @@ INTERLINE_PX = (14.0, 26.0)
 MARGIN_INTERLINES = (0.5, 3.0)
 HUNG_SCORE_S = 300         # a score not done by then is hung inside Verovio
 UNREAD_ACCENTS_LOG = "unread_accents.txt"  # in a score's directory: each system dropped for an accent it could not read
+CROSS_STAFF_RESTS_LOG = "cross_staff_rests.json"  # in a score's directory: moved_rests_sample's counts
+GRACE_SLASHES_LOG = "grace_slashes.json"  # in a score's directory: its written samples' seq.grace_slash counts
 PART_NAME_HIDDEN = 0.85    # only a score's first system shows the instrument name
 KEEP_FIRST_TUPLET_NUMBER = 0.5
 TUPLET_NUMBERS_HIDDEN = 0.2  # of systems with tuplets, as engravers do once a passage settles
@@ -192,6 +202,7 @@ class Style:
     v_accents: str | None = None  # a V_ACCENT_DRAWINGS name: stem-up strong accents drawn as a V below (seq.v_accents)
     print_strokes: bool = False  # on a share of systems, staccatissimo drawn as a plate's short stroke (seq.staccatissimo)
     headless_stems_shown: bool = False  # head-none notes Verovio hid shown with their stems (seq.shared_heads)
+    cross_staff_rests: bool = False  # cross-staff voices' rests drawn on their neighbour's staff (seq.cross_staff_rests)
 
 
 def is_training_score(source: str, conflicts: set[str]) -> bool:
@@ -852,6 +863,101 @@ def row_resized(row: float, factor: float) -> float:
     return (row + 0.5) * factor - 0.5
 
 
+@dataclass(frozen=True)
+class Sample:
+    drawn: DrawnSystem
+    lmx: str
+    slashes: SlashCounts = SlashCounts()
+
+
+@dataclass(frozen=True)
+class SystemDrawing:
+    """What build_score draws system i of a score with (in_order: the score's systems as they print)."""
+    tk: verovio.toolkit
+    in_order: list
+    i: int
+    style: Style
+    look: TupletLook
+    note_x: bool
+    with_staccatissimo: bool
+
+    def drawn_part_and_line(self, label_part: ET.Element, lmx: str) -> tuple[ET.Element, tuple[int, int] | None]:
+        """What Verovio draws for the system with label_part as its label part, and the measures drawn before and
+        after it (with_neighbours) when a tie or slur runs on from or into the systems beside it."""
+        if not open_at_an_edge(lmx):
+            return label_part, None
+        systems = list(self.in_order)
+        systems[self.i] = copy.copy(systems[self.i])
+        systems[self.i].part = label_part
+        return with_neighbours(systems, self.i)
+
+    def sample(self, label_part: ET.Element, rng: random.Random) -> Sample | None:
+        """The system drawn and labelled from label_part, or None where it is not drawn as labelled."""
+        lmx = linearize(label_part, self.with_staccatissimo)
+        drawn, neighbours = self.drawn_part_and_line(label_part, lmx)
+        if self.style.joined_bars:
+            drawn = copy.deepcopy(drawn)  # label_part is the label's, and the ottava check reads it
+            if not with_bars_joined(drawn, rng, neighbours or (0, 0)):
+                return None  # nothing joinable: a set of joined bars holds none without
+        score = part_to_score(drawn).getroot()
+        if rng.random() < PART_NAME_HIDDEN:
+            hide_part_name(score)
+        if not 10 <= len(lmx.split()) <= MAX_TOKENS:
+            return None
+        musicxml = ET.tostring(score, encoding="unicode", xml_declaration=True)
+        line = neighbours[0] if neighbours else None
+        drawn_as_labelled = neighbours is None and not self.style.joined_bars  # the drawing holds the label's measures only
+        rendered = drawn_system(self.tk, musicxml, rng, self.style, line, self.look,
+                                label_part if self.note_x and drawn_as_labelled else None)
+        # A system Verovio broke over several lines draws more staves than the label has.
+        if (rendered is None or rendered.staves is None or len(rendered.staves.centres) != staff_count(lmx)
+                or not ottavas_drawn_as_labelled(self.tk, label_part, neighbours or (0, 0))):
+            return None
+        labelled, slashes = with_slashes_as_drawn(label_part, rendered.svg)
+        return Sample(rendered, linearize(labelled, self.with_staccatissimo), slashes)
+
+
+def moved_rests_sample(drawing: SystemDrawing, name: str, rng: random.Random, counts: Counter) -> Sample | None:
+    """The system drawn with its cross-staff voices' rests moved (seq.cross_staff_rests), where it holds such a rest,
+    the hash of its name picks it, and every moved glyph lands on its staff; else None, rng left as it was, so that
+    the system is drawn as written exactly as without the option. Every outcome is counted."""
+    written = drawing.in_order[drawing.i].part
+    moved, rests = cross_staff_rests.with_rests_moved(written)
+    if not rests:
+        return None
+    if linearize(moved, drawing.with_staccatissimo) == linearize(written, drawing.with_staccatissimo):
+        counts["LOUD label unchanged by the move"] += 1
+        return None
+    counts["candidate systems"] += 1
+    if not cross_staff_rests.drawn_moved(name):
+        counts["drawn as written by the hash"] += 1
+        return None
+    state = rng.getstate()
+    outcome = moved_rests_outcome(drawing, moved, rests, rng)
+    if isinstance(outcome, Sample):
+        counts["drawn moved"] += 1
+        counts["rests moved"] += len(rests)
+        return outcome
+    counts[f"LOUD {outcome}, drawn as written"] += 1
+    rng.setstate(state)
+    return None
+
+
+def moved_rests_outcome(drawing: SystemDrawing, moved: ET.Element, rests: list[cross_staff_rests.MovedRest],
+                        rng: random.Random) -> Sample | str:
+    """The moved drawing, or why it is not used."""
+    try:
+        sample = drawing.sample(moved, rng)
+    except Exception:  # noqa: BLE001  the written drawing follows, and handles the same failure as without the option
+        return "moved drawing raised"
+    if sample is None:
+        return "moved drawing dropped"
+    if not cross_staff_rests.all_on_target(sample.drawn.svg, sample.drawn.origin[0], sample.drawn.staves, rests,
+                                           rasterized):
+        return "moved rest off its staff"
+    return sample
+
+
 def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool, bool]) -> int:
     """Renders up to K systems of one score; returns how many."""
     index, source, out, k, unmarked_tuplets, style, drawing, note_x, with_staccatissimo = job
@@ -864,6 +970,7 @@ def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool
         if part is None:
             return 0
         without_octave_clefs(part)
+        tag_slashed_graces(part)
         break_into_systems(part, rng)
         systems = [s for page in split_part_to_systems(part) for s in page.systems]
         in_order = list(systems)
@@ -879,6 +986,8 @@ def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool
     tk = verovio.toolkit()
     tk.setOptions({"xmlIdSeed": index})
     written = 0
+    rest_counts = Counter()
+    slash_counts = Counter()
     for system in systems:
         if written == k:
             break
@@ -901,26 +1010,11 @@ def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool
                 continue  # no strong accent on a stem-up note
             draw_some_meters_as_symbols(system.part, rng)
             draw_tuplet_numbers(system.part, unmarked_tuplets or style.split_triplets, tuplets, rng)
-            lmx = linearize(system.part, with_staccatissimo)
-            drawn, neighbours = (with_neighbours(in_order, in_order.index(system)) if open_at_an_edge(lmx)
-                                 else (system.part, None))
-            if style.joined_bars:
-                drawn = copy.deepcopy(drawn)  # system.part is the label's, and the ottava check reads it
-                if not with_bars_joined(drawn, rng, neighbours or (0, 0)):
-                    continue  # nothing joinable: a set of joined bars holds none without
-            score = part_to_score(drawn).getroot()
-            if rng.random() < PART_NAME_HIDDEN:
-                hide_part_name(score)
-            musicxml = ET.tostring(score, encoding="unicode", xml_declaration=True)
-            line = neighbours[0] if neighbours else None
-            drawn_as_labelled = neighbours is None and not style.joined_bars  # the drawing holds the label's measures only
-            rendered = (render_system(tk, musicxml, rng, style, line, tuplets.look,
-                                      system.part if note_x and drawn_as_labelled else None)
-                        if 10 <= len(lmx.split()) <= MAX_TOKENS else None)
-            # A system Verovio broke over several lines draws more staves than the label has.
-            drawn_right = (rendered is not None and rendered[1] is not None
-                           and len(rendered[1].centres) == staff_count(lmx)
-                           and ottavas_drawn_as_labelled(tk, system.part, neighbours or (0, 0)))
+            system_drawing = SystemDrawing(tk, in_order, in_order.index(system), style, tuplets.look, note_x,
+                                           with_staccatissimo)
+            sample = (moved_rests_sample(system_drawing, f"{index:06d}/{system_drawing.i}", rng, rest_counts)
+                      if style.cross_staff_rests else None)
+            sample = sample or system_drawing.sample(system.part, rng)
         except UnreadAccent as unread:
             with (partial / UNREAD_ACCENTS_LOG).open("a") as log:
                 log.write(f"{unread}\n")
@@ -929,10 +1023,15 @@ def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool
             # Nothing may escape to the pool: CairoError cannot be unpickled, which kills
             # the pool's result thread and silently stalls every later score.
             continue
-        if not drawn_right:
+        if sample is None:
             continue
-        write_sample(partial / f"s{written}", *rendered, lmx)
+        write_sample(partial / f"s{written}", sample.drawn.image, sample.drawn.staves, sample.drawn.x, sample.lmx)
+        slash_counts.update(sample.slashes.as_dict())
         written += 1
+    if rest_counts:
+        (partial / CROSS_STAFF_RESTS_LOG).write_text(json.dumps(rest_counts, sort_keys=True))
+    if any(slash_counts.values()):
+        (partial / GRACE_SLASHES_LOG).write_text(json.dumps(slash_counts, sort_keys=True))
     partial.rename(target)
     return written
 
@@ -941,6 +1040,12 @@ def unread_accent_drops(out: Path, scores: set[str]) -> int:
     """How many systems of the listed scores were dropped for an unreadable accent (seq.long_accents.UnreadAccent)."""
     return sum(len(log.read_text().splitlines()) for log in (out / "samples").glob(f"[0-9]*/{UNREAD_ACCENTS_LOG}")
                if log.parent.name in scores)
+
+
+def logged_counts(out: Path, scores: set[str], log: str) -> Counter:
+    """A per-score count log summed over the listed scores."""
+    return sum((Counter(json.loads(path.read_text())) for path in (out / "samples").glob(f"[0-9]*/{log}")
+                if path.parent.name in scores), Counter())
 
 
 def main() -> None:
@@ -985,6 +1090,9 @@ def main() -> None:
     ap.add_argument("--print-strokes", action="store_true",
                     help=f"on {PRINT_STROKES:.0%}% of systems draw staccatissimo as a plate's short thin stroke in place of "
                          "Verovio's wedge (seq.staccatissimo.as_print_strokes)")
+    ap.add_argument("--cross-staff-rests", action="store_true",
+                    help="draw a cross-staff voice's rests on the staff of the notes beside them in 2 of 3 systems "
+                         "holding one, where Verovio draws them there (seq.cross_staff_rests)")
     ap.add_argument("--staccatissimo", action="store_true",
                     help="label staccatissimo marks with their token (seq.staccatissimo); without it the stroke Verovio "
                          "draws is labelled as nothing")
@@ -997,7 +1105,8 @@ def main() -> None:
                   joined_bars=args.joined_bars, split_triplets=args.split_triplets, interlocking=args.interlocking,
                   shared_beams=args.shared_beams, beamed_graces=args.beamed_graces,
                   wide_staff_gaps=args.wide_staff_gaps, broken_beams=args.broken_beams,
-                  long_accents=args.long_accents, v_accents=args.v_accents, print_strokes=args.print_strokes)
+                  long_accents=args.long_accents, v_accents=args.v_accents, print_strokes=args.print_strokes,
+                  cross_staff_rests=args.cross_staff_rests)
     drawing = TupletDrawing(args.tuplet_hiding, args.varied_tuplet_looks)
     jobs = [(i, s, args.out, args.systems_per_score, args.unmarked_tuplets, style, drawing, args.note_x,
              args.staccatissimo)
@@ -1029,6 +1138,9 @@ def main() -> None:
     if style.long_accents:
         print(f"{unread_accent_drops(args.out, kept)} systems dropped for an accent that could not be read "
               f"(samples/*/{UNREAD_ACCENTS_LOG})")
+    if style.cross_staff_rests:
+        print(f"cross-staff rests (samples/*/{CROSS_STAFF_RESTS_LOG}): {dict(logged_counts(args.out, kept, CROSS_STAFF_RESTS_LOG))}")
+    print(f"grace slashes (samples/*/{GRACE_SLASHES_LOG}): {dict(logged_counts(args.out, kept, GRACE_SLASHES_LOG))}")
 
 
 if __name__ == "__main__":
