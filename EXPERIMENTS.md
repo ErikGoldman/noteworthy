@@ -8764,3 +8764,20 @@ row "Crop-edge gold candidates" updated. CPU only; peak memory 0.77 GB (export a
 - **Beam 4** still waits for the user.
 - **DECIDED 2026-12-08 (the user): adopted** as the default dev reader (docs/EVALUATION_PROTOCOL.md). Committed with
   the code and scripts that trained it.
+
+### 2026-12-08 15:00: hidden counting counts every voice from the measure's start (adopted)
+
+Solution Review "hidden tuplets counting leaves out" (https://claude.ai/artifact/YVJVssVBYhJp5dU5c3AUN5), item 2.
+- **Cause:** counting searched each voice's fillings from the reader's own backup position (`voice.start`), but the
+  page writer takes every backup back to the measure's start (`rewind_to_measure_start`). A reader backup that landed
+  mid-measure left a voice with no filling (138300 p009 b8, b24; Heller Op. 47 p024 b27). Counting from the measure's
+  start matches what is written, so it is certain. A first version (start where the filled voice ends) was dropped:
+  it made Op. 46 p017 b21 worse by 14 units.
+- **Change:** `fillings(timed, MEASURE_START, b)` in train/seq/hidden_counting.py; 4 tests
+  (`EveryVoiceIsCountedFromTheMeasureStart`), 3 of which fail on the old code.
+- **Dev** (counting rerun on the stored new.E readings, CPU; scratch/2026-12-08_sr_hidden_tuplets/out/start0_nc;
+  against new.E): Polish +0.006 [+0.000, +0.018] (0 better / 1 worse), Spec 5 -0.042 [-0.078, -0.011] (8 / 2),
+  pooled -0.018 [-0.037, -0.001]. 11 bars turn right (tuplet edits 200 -> 64 units); 2 turn wrong (+10: Polish 093 b18,
+  138300 p014 b15, voices misread elsewhere, the counting risk accepted 2026-12-04); Op. 38 p007 b5 neutral.
+- **DECIDED 2026-12-08 (the user): adopted** although Polish's CI touches 0 from above. Default dev reads with the fix:
+  scratch/2026-12-08_sr_hidden_tuplets/out/start0_nc.

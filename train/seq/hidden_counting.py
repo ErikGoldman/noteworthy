@@ -23,6 +23,7 @@ from seq.lmx_tuplets import NOTE_START, PITCH, TUPLET, Note, Voice, bars_in_forc
 
 RATIOS = {3: Fraction(2, 3), 5: Fraction(4, 5)}
 RATIO_TOKEN = {3: "3in2", 5: "5in4"}
+MEASURE_START = Fraction(0)
 MOST_FILLINGS = 64  # a voice with more ways to fill is left as read (counted)
 BEFORE_TUPLET_MARKS = re.compile(r"^(stem:|staff:|beam:|tied:stop$|sharp$|flat$|natural$|double-sharp$|flat-flat$"
                                  r"|voice:|\d+in\d+$)")
@@ -157,7 +158,10 @@ def counted_tuplets(lmx: str, bar: Fraction | None = None, score: Scorer | None 
             if timed is None:
                 tally["not modelled"] += 1
                 continue
-            found, capped = fillings(timed, voice.start, b)
+            # The page is written with every backup taken back to the measure's start
+            # (seq_predict.rewind_to_measure_start), so each voice is counted from there, whatever backup the reader
+            # wrote (138300 p009 bars 8 and 24 found no filling from the 1/4 their backups put them at).
+            found, capped = fillings(timed, MEASURE_START, b)
             if capped:
                 tally["too many"] += 1
             elif not found:
