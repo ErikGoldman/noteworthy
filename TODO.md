@@ -147,6 +147,15 @@ from saved readings). Built by `scripts/build_seq_data.sh` with the rest (always
 - C++ port: off plan until there is a good model.
 - Spec 5's source and reviewer: decided 2026-11-18 (above, step 2b).
 
+## Decided 2026-12-08 (user): the meter carried across pages
+
+- When a piece's pages are read together, the bar length in force at the end of one page carries into the next, as it
+  already carries from system to system; a page that prints no time signature no longer guesses its bar. Build it with
+  whole-piece reading (the Night Album test is a whole PDF). Dev pages are scored alone, so dev cannot measure it
+  without also reading each page's predecessor. Evidence: Solution Review "hidden tuplets counting leaves out"
+  (https://claude.ai/artifact/YVJVssVBYhJp5dU5c3AUN5), section 3; with gold's meter standing in, pooled -0.012
+  [-0.033, +0.001] on 12 of 78 unsigned pages. No per-piece meter given by hand.
+
 ## Rules that are easy to forget
 
 - Gold must be checked through converter21 (`eval/check_gold.py`), never music21's own kern reader.

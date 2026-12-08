@@ -8781,3 +8781,10 @@ Solution Review "hidden tuplets counting leaves out" (https://claude.ai/artifact
   138300 p014 b15, voices misread elsewhere, the counting risk accepted 2026-12-04); Op. 38 p007 b5 neutral.
 - **DECIDED 2026-12-08 (the user): adopted** although Polish's CI touches 0 from above. Default dev reads with the fix:
   scratch/2026-12-08_sr_hidden_tuplets/out/start0_nc.
+- **Item 3, the previous page's meter: DECIDED 2026-12-08 (the user): option (a)**, carry the bar across page breaks
+  when a piece's pages are read in order; built with whole-piece reading, not measured on dev (TODO.md). With gold's
+  meter standing in on the 12 dev pages whose guess differs: Polish +0.001, Spec 5 -0.026 [-0.067, +0.000], pooled
+  -0.012 [-0.033, +0.001]. Czerny p038's hidden 12-note groups print no number (checked by eye); gold is right.
+- **Beam 4: DECIDED 2026-12-08 (the user): parked.** "I want to get the base model as strong as possible before
+  experiments like that." Greedy stays the default; beam 4's last measure (on mix1202) was pooled -0.148
+  [-0.276, -0.025] at 4.7x read time.

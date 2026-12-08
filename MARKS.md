@@ -1962,3 +1962,11 @@ launched. Work: scratch/2026-12-06_grace_q22_port/.
 - The user's call (about 16:10 ET): pdmx/beams_slurred_graces at 0.15 each in scripts/train_seq.sh (was 0.3). By
   `--print-args` and train_seq.training_items: 3,420 + 2,288 = 5,708 items, 1.52% of 375,888. Backup:
   scratch/backups/2026-12-07/port_fixes_followup/.
+
+### 2026-12-08: long accents (2.6) retrospective closed: kept (the user)
+
+The long-accents sets (`pdmx_long_accents`, `beams_long_accents`) stay in the mix. Their guardrail (accents written
+where gold has none) failed in mix1202 (14 -> 28) and still fails on mix1207. Accent edits from the stored dev edit
+dumps (scratch/2026-12-08_full_run_eval/out/{base,new}.E/*.edits.jsonl), mix1202 -> mix1207: Spec 5 missed 53 -> 43,
+added 28 -> 35; Polish missed 38 -> 35, added 10 -> 6. Net gain against the pre-set reader, about 0.02 pooled at stake.
+DECIDED 2026-12-08 (the user): keep, guardrail breach accepted; no review of the extra accents now.
