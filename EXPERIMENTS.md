@@ -8788,3 +8788,127 @@ Solution Review "hidden tuplets counting leaves out" (https://claude.ai/artifact
 - **Beam 4: DECIDED 2026-12-08 (the user): parked.** "I want to get the base model as strong as possible before
   experiments like that." Greedy stays the default; beam 4's last measure (on mix1202) was pooled -0.148
   [-0.276, -0.025] at 4.7x read time.
+
+### 2026-12-09 15:00: uneven-beam-ink augmentation, pilot (arm vs control fine-tunes)
+
+Problem Review "hidden tuplets counting leaves out", item 4 (Op. 53 FE's two-tone heavy beam read as two beams);
+approved by the user 2026-12-08 22:05. Work in scratch/2026-12-08_uneven_beam_aug/ (the machine powered off 02:30 on
+2026-12-09 mid-pilot; resumed 11:57 from the finished arm).
+- **Augmentation:** `UnevenBeamInk(share)` in train/omr/augment.py, `--uneven-beam-ink SHARE` in train_seq.py
+  (default 0). On each beam found in the crop, the top 25-45% keeps its ink and the rest is lightened 20-50% of the
+  way to paper with a fine mottle; ink is only lightened; labels untouched; nothing pasted. Applied first in
+  `seq/data.degrade`. 6 tests in train/test_augment.py. By eye: 24 crops look like the FE beams, all labels match.
+- **Reproduces the failure:** on clean hidden-triplet renders the base reader reads 16ths in 0/8 drawn as is, but
+  13/24 (0.75 interline beam) and 21/24 (1.0) with the augmentation applied.
+- **Pilot:** 4,000-step fine-tunes of mix1207 at 100k on its own recipe, lr 3e-5: arm `--uneven-beam-ink 0.25`,
+  control 0.
+  - Augmented renders read with a 16th: control 14/24 and 21/24, arm 0/24 and 4/24.
+  - Op. 53 p007 sys 3, 16ths: base 29, control 29, arm 7 (31 eighths). 16ths on p005-p007: 64, 63, 15 (gold has about
+    10).
+  - **Dev, arm against control:** Polish 2.883 -> 2.851, -0.032 [-0.263, +0.187]; Spec 5 3.321 -> 3.179, -0.142
+    [-0.321, +0.033] (47 better / 31 worse); pooled -0.087 [-0.234, +0.051]. Against start0_nc: pooled -0.041
+    [-0.153, +0.068]. The CI crosses 0, so not proven on dev.
+  - By edition (Spec 5, sum of page deltas, arm - control): Op. 53 FE -5.28 over 4 pages (p005 3.38 -> 1.74, p007
+    5.01 -> 3.00), Op. 85 -4.13, Heller Op. 45 BNE -2.38 over 11 (the pale-streak edition), Op. 46 -2.31; worst Op. 102
+    +4.94 over 4 (p001, p003, p005: the arm writes 8-39 more notes, no 16ths lost; p005 is the page whose upper voice
+    doubles, a decoding choice).
+- **Cost:** 124 GPU min (training 26 + 27, peak 10.7 GB; reads and checks the rest); scoring peak 5.0 GB.
+- Nothing committed. Fine-tunes are not candidate readers; the question is whether the augmentation goes into the next
+  full run (the user's call). The crop-height Solution Review (https://claude.ai/artifact/SMfKHCNLu5WijtyjWvtJUT)
+  proposes adding a pale-streak form for Heller Op. 45 BNE to the same augmentation.
+
+### 2026-12-09 15:45: two identical fine-tunes differ on dev by GPU nondeterminism alone
+The uneven-beam pilot's control and the A1 pilot's control are the same recipe (mix1207 recipe, `--init`
+mix1207 average_100000, 4,000 steps, lr 3e-5, seed 0). Their losses agree to 3 decimals but the weights differ
+(different checksums), from GPU nondeterminism.
+- Dev (scratch/2026-12-09_control_noise/): Polish 2.883 vs 2.909, +0.026 [+0.002, +0.055]; Spec 5 3.321 vs 3.265,
+  -0.057 [-0.124, -0.003]; pooled -0.015 [-0.051, +0.014]. Mean page difference 0.04 (Polish) and 0.10 (Spec 5), up to
+  1.5 on one page; 5 of 90 Spec 5 pages move by more than 0.5.
+- **So the page-bootstrap CI does not cover training noise:** both per-set CIs exclude 0 between two copies of one
+  model. A per-set result of about 0.06 or less, or a "set got worse" of that size, can be noise even when its CI
+  excludes 0. The adoption rule (pooled CI excludes 0, neither set worse) should be read with this margin, or with
+  a second seed for close calls.
+- The crop-height Solution Review found the same instability at read time (1 px of white moves a reading about 40% as
+  much as switching crop height).
+
+### 2026-12-09 16:50: crop height follow-ups: white floor at 0.0, pale-streak beams, one read
+
+Follow-ups to the crop-height Solution Review (https://claude.ai/artifact/SMfKHCNLu5WijtyjWvtJUT, section "Follow-ups
+run 2026-12-09"). Work in scratch/2026-12-09_crop_followups/. 97 GPU min; peak 6.8 GB training, 4.8 GB scoring.
+
+- **B, white floor (5.5 interlines above and below the staff) on the 0.0 crop, default reader:** 0.0 alone goes from
+  +0.248 [+0.068, +0.464] behind the default (two heights) to +0.038 [-0.117, +0.205]. Against plain 0.0: pooled
+  -0.210 [-0.427, -0.011], Spec 5 -0.395, Polish within 0.03. Op. 38: +7.47 behind the default becomes -5.86 ahead,
+  all four pages better. Still behind: Heller BNE (+8.92) and Op. 53 FE (+5.74), the uneven-beam editions.
+- **A, pale-streak form of UnevenBeamInk (--uneven-beam-streak 0.5, share 0.25):** measured on BNE p022 (2-4 px streak
+  in a 10 px beam). Reproduces on renders (base reads 469 of 512 triplet eighths as 16ths at 0.0); the arm fixes
+  them (0 of 512; two-tone arm 8). Dev, streak vs control pooled +0.016 [-0.096, +0.134]; streak vs two-tone arm
+  +0.103 [-0.011, +0.227]. The two-tone form already fixes BNE; the streak form only helps beams thicker than the dev
+  editions print. Code uncommitted (augment.py, train_seq.py, 6 tests).
+- **C preview:** the two-tone pilot arm read once at 0.0 with the floor, against the default reader's two heights:
+  pooled -0.063 [-0.209, +0.098] (Polish -0.051, Spec 5 -0.074) at half the reading time. A pilot fine-tune, so a
+  preview only; the test is the next full run.
+
+### 2026-12-09 18:50: seed-to-seed noise in the 4,000-step pilots is about 5 times the GPU noise
+
+The A1 pilot's control (scripts/train_seq.sh from mix1207 average_100000, lr 3e-5, warmup 400, 4,000 steps) trained
+with seed 0 and seed 1 (scratch/2026-12-09_seed1_pilots/cmp_a1.txt):
+- Control seed 1 vs seed 0: Polish +0.276 [+0.081, +0.495], Spec 5 +0.014 [-0.124, +0.152], pooled +0.145
+  [+0.021, +0.274]. The same recipe and seed twice (15:45 entry) differed pooled -0.015.
+- The A1 arm, seed 1 vs seed 0: pooled -0.149 [-0.264, -0.038].
+- Missed or extra barlines (a page's measure count changes, and whole-page alignment shifts everything after it)
+  explain about a third: Polish control 13.5 points in all, 5.0 of them on the 2 pages whose measure count changed
+  (Polish 051 alone: 22 measures against 23, +3.05). The rest is spread over many pages (measure_shift_a1.txt).
+- So one arm-vs-control pair cannot resolve a pooled effect under about 0.15, even when its CI excludes 0. Earlier
+  single-seed pilot verdicts near that size should be read as unresolved. Seeds 1 and 2 of the uneven-beam pilot and
+  seed 2 of A1 are running to measure this further (scratch/2026-12-09_seed{1,2}_*).
+
+### 2026-12-09 20:45: uneven-beam pilot, seed 1; seed decides more than GPU noise
+
+Uneven-beam pilot repeated with seed 1 for arm and control (scratch/2026-12-09_seed1_uneven/; 77 GPU min, peak
+5.0 GB scoring; comparisons in scratch/2026-12-09_seed1_pilots/cmp_uneven.txt).
+- Seed 1, arm vs control: Polish -0.259 [-0.465, -0.057], Spec 5 -0.073 [-0.216, +0.077], pooled -0.166
+  [-0.298, -0.040]. Seed 0 was pooled -0.087 [-0.234, +0.051].
+- Mean over the two seeds: Polish -0.145 [-0.304, +0.004], Spec 5 -0.108 [-0.226, +0.001], pooled -0.127
+  [-0.223, -0.034]. Both seeds lean the same way on both sets.
+- The arm is stable across seeds (arm1 vs arm0 pooled +0.011); the control is not (Polish 2.883 -> 3.139).
+- The two seed-1 controls (this pilot's and A1's, the same recipe and seed) differ only pooled +0.040
+  [+0.008, +0.078], with no measure-count changes; the seed-0 pair differed -0.015. Both seed-1 controls read Polish
+  about 0.26-0.30 worse than both seed-0 controls. So the seed (data order and augmentation draws) is the main
+  source of pilot noise, not GPU nondeterminism, and seed 1's control is a poor draw on Polish.
+- An arm that adds data or augmentation draws its random numbers differently, so arm and control at the same seed
+  are effectively different draws; the arm-vs-control CI must allow for seed variance. Seed 2 of both pilots is
+  running (scratch/2026-12-09_seed2_*).
+
+### 2026-12-10 03:40: uneven-beam pilot, seed 2: better over three seeds
+
+Seed 2 for arm and control (scratch/2026-12-09_seed2_uneven/; about 80 GPU min; scratch/2026-12-09_seed1_pilots/
+uneven_3seeds.txt).
+- Seed 2, arm vs control: Polish +0.024 [-0.179, +0.238], Spec 5 -0.179 [-0.330, -0.037], pooled -0.077.
+- Three seeds: Polish -0.089 [-0.237, +0.054], Spec 5 -0.132 [-0.235, -0.034], pooled -0.110 [-0.200, -0.023].
+  Spec 5 is better in every seed (-0.142, -0.073, -0.179); Polish is mixed (-0.032, -0.259, +0.024).
+- Seed 3 and the floor reads across seeds are running (scratch/2026-12-10_floor_seeds/, scratch/2026-12-10_seed3_uneven/).
+
+### 2026-12-10 06:00: one read at 0.0 with the white floor, across six pilot models
+
+The six uneven-beam pilot fine-tunes (arm and control, seeds 0-2) each read dev once per system at the 0.0 height with
+the 5.5-interline white floor (crop follow-ups' floor.py), compared with the same model's default two-height reads
+(scratch/2026-12-10_floor_seeds/out/compare_3seeds.txt once seed 3 lands; about 45 GPU min, 7 min a model).
+- One floored read against two heights, mean over six models: Polish -0.051 [-0.251, +0.164], Spec 5 +0.089
+  [-0.036, +0.220], pooled +0.019 [-0.096, +0.149]. Spec 5 is worse for every one of the six models (+0.015 to
+  +0.259); Polish swings both ways (-0.359 to +0.182). So reading once costs Spec 5 a little (about 0.09) and halves
+  reading time; the single-model preview (-0.063) was a lucky draw.
+- The uneven-beam augmentation under the floored single read: arm vs control, three seeds, Polish -0.085, Spec 5
+  -0.177 [-0.370, -0.022], pooled -0.131 [-0.236, -0.037]; at two heights -0.110 [-0.200, -0.023]. Its gain holds
+  either way.
+- The floor against plain 0.0 (option B) was not re-measured here; no plain 0.0 reads exist for these models.
+
+### 2026-12-10 07:00: uneven-beam pilot over four seeds; one floored read over eight models
+
+- Seed 3 (scratch/2026-12-10_seed3_uneven/): arm vs control pooled -0.152 [-0.266, -0.046]. Four seeds
+  (uneven_4seeds.txt): Polish -0.098 [-0.226, +0.026], Spec 5 -0.143 [-0.241, -0.051], pooled -0.121 [-0.203,
+  -0.043]; Spec 5 better in all four seeds, Polish in three of four.
+- One read at 0.0 with the 5.5-interline floor against two heights, all eight models (scratch/2026-12-10_floor_seeds/
+  out/compare.txt): Polish -0.045, Spec 5 +0.091 [-0.031, +0.225], pooled +0.023 [-0.095, +0.158]. Spec 5 is worse
+  for all eight models (+0.015 to +0.259). The uneven-beam arm vs control under the floored read, four seeds:
+  pooled -0.135 [-0.234, -0.047].

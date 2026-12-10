@@ -1713,3 +1713,61 @@ Doc: https://claude.ai/artifact/J3NvGrtKC6ADkrGBb63PiM (section 4, Q2 and Q4). A
   - 648 s, peak memory 2.7 GB. Positions found for all.
 - **Mix:** `pdmx_lone_rests:train:0.3` in scripts/train_seq.sh, 2,960 items, 0.78% of 378,848; added to build_seq_data.sh.
 - Backups: scratch/backups/2026-12-07/lone_rests_port/, scratch/backups/2026-12-07/wave2/. Nothing committed.
+
+### 2026-12-08 22:10: correction: GrandStaff v2 and --staff-samples-only were not 1207 changes
+- Both were already in l_system_mix1202 (its args, taken from `arm_args.py`), so they were the same in both runs.
+  The voice-count review and the parent reviews listed them among the 1202 → 1207 differences; that list was
+  two items too long. Found by the combined solution review "material crossing between the staves"
+  (https://claude.ai/artifact/2aAxTSAQyfQjTQgtPc2pux).
+- The changes that do touch these labels: the cross-staff-rests sets (+1,152 crossing-voice draws, +1,640
+  cross-staff-beam draws), beamed graces (+182), shared heads (+74), OLiMPiC v2 (54 fewer crossing-voice draws).
+- Same review, the user's calls: A0 (renders closer to the scans) approved; B (pilots without lone rests and
+  without slurred graces) held.
+
+### 2026-12-09 15:45: one-stem chord across the staves, A1 pilot (Solution Review "material crossing between the staves")
+A0 (2026-12-08 22:20) reproduced the dropped treble heads of Polish 062 b12 on renders: a beamed, stem-down bass chord
+whose top heads sit on the treble staff (0 training draws). A1 approved by the user 2026-12-08 22:30.
+- **Builder:** train/seq/cross_staff_chords.py and train/build_cross_staff_chord_crops.py: a bass voice's beamed group
+  under a treble clef, heads from middle C up moved to the treble staff on the chord's one stem, labelled `chord X
+  staff:1`; all-or-none per chord (v1 drew chords upside down across the staves, caught by eye, rebuilt as v2). 17
+  tests. Built data/seq516g_data/seq2/pdmx_cross_staff_chords_v2: 8,454 crops (29,008 heads moved); 107 + 15 LOUD
+  drops. v1 (pdmx_cross_staff_chords, 9,086 crops, buggy) is left on disk, not trained; deleting it is the user's call.
+  scripts/build_seq_data.sh has the v2 block (backup scratch/backups/2026-12-08/a1_chord_cross/).
+- **Pilot:** 4,000-step fine-tunes of mix1207 at 100k, arm with the set at weight 0.4, control without (seed 0 both).
+- **A0 renders (96 bars each):** chord across the staves, right 13 -> 64, dropped 71 -> 2 (control -> arm). Controls
+  hold except chord_ctrl degraded, 6 bars duplicated in the arm. Op. 38 crossing note unchanged (right 12 -> 10);
+  ledger form unchanged.
+- **Dev, between-staves notes missed:** Polish 202 -> 193, Spec 5 564 -> 521 (control -> arm; start0 189 and 575).
+- **Dev, headline, arm against control:** Polish +0.031 [-0.148, +0.216], Spec 5 +0.121 [-0.076, +0.331], pooled
+  +0.076 [-0.059, +0.222] (positive = arm worse). Spec 5 worst: Czerny Op. 821 +5.38 over 15 pages (p055 +4.34),
+  Op. 38 p006 +5.26, Op. 53 +2.28; best Op. 85 -2.33, Heller Op. 47 -1.23.
+- **Noise floor** (EXPERIMENTS.md 2026-12-09 15:45): two control fine-tunes of the same recipe and seed differ by
+  Polish +0.026, Spec 5 -0.057, pooled -0.015 from GPU nondeterminism alone.
+- **Reading:** the form is learned (renders fixed, missed between-staves notes down 8% on Spec 5), but dev leans worse
+  and is not proven either way. 93 GPU min, peak 9.4 GB. Nothing committed. Whether it goes into the next full run is
+  the user's call.
+- **Worst page looked at:** Czerny p055 (+4.34): the arm reads 19 measures where the control reads 20 (one
+  barline missed), so every later bar shifts; not cross-staff placement. Op. 38 p006 (+5.26): the arm writes 29 more
+  rests and moves 13 notes to the upper staff; not looked at by eye.
+
+### 2026-12-09 18:50: A1 pilot, seed 1: the sign flips
+
+Same recipe as the 15:45 pilot (A1_CHORD_WEIGHT 0.4, 4,000 steps from mix1207), seed 1 for arm and control
+(scratch/2026-12-09_seed1_a1/; 83 GPU min, peak 9.5 GB training, 4.9 GB scoring).
+- Seed 1, arm vs control: Polish -0.362 [-0.602, -0.137], Spec 5 -0.075 [-0.247, +0.084], pooled -0.218 [-0.366, -0.083].
+- Seed 0 was pooled +0.076 [-0.059, +0.222]. Mean of the two seeds (compare_seeds.py, page bootstrap on the
+  per-page mean of arm minus control): Polish -0.165 [-0.323, -0.013], Spec 5 +0.023 [-0.127, +0.174],
+  pooled -0.071 [-0.183, +0.036].
+- Most of the flip is the control: seed 1's control reads Polish 3.185 against seed 0's 2.909 (+0.276). Against the
+  un-fine-tuned reader (start0) the arms are pooled +0.106 (seed 0) and -0.043 (seed 1).
+- So A1's effect on dev is not resolved by two seeds; seed 2 is queued (scratch/2026-12-09_seed2_a1/).
+
+### 2026-12-10 02:00: A1 pilot, seed 2: neutral on dev over three seeds
+
+Seed 2 for arm and control (scratch/2026-12-09_seed2_a1/; the control's first try was killed at 21:15 for the user's
+games and retrained from scratch; about 80 GPU min).
+- Seed 2, arm vs control: Polish +0.152 [-0.080, +0.430], Spec 5 -0.088 [-0.293, +0.118], pooled +0.032.
+- Three seeds (compare_seeds.py): Polish -0.059 [-0.177, +0.057], Spec 5 -0.014 [-0.132, +0.093], pooled -0.037
+  [-0.120, +0.044]. Single seeds pooled +0.076, -0.218, +0.032.
+- So A1 neither helps nor hurts dev within what three seeds can show; its render fix (chord renders right 13 -> 64
+  of 96) stands. Including it in a full run is the user's call.

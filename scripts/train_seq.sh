@@ -13,7 +13,9 @@
 # either voice (*_slurred_graces) at 0.15 each, about 1.5%, and lone notes whose voice only the stems name, the other
 # voice's rests hidden (pdmx_lone_rests, lone-notes option 2.1) at 0.3, about 0.7%. The fix sets' grace slashes follow the
 # drawing (seq.grace_slash, rebuilt 2026-12-07). Its sets keep that run's order, the new sets after the other
-# fix sets: the order decides which sample each seeded draw takes.
+# fix sets: the order decides which sample each seeded draw takes. Added for the next run (the user's calls of
+# 2026-12-10): one-stem chords across the staves (pdmx_cross_staff_chords_v2, A1, MULTI_VOICE.md 2026-12-10) at 0.4,
+# and uneven beam ink (two tones) on 0.25 of crops (--uneven-beam-ink, EXPERIMENTS.md 2026-12-10 07:00).
 # Options given are passed on to train_seq.py: --print-args prints the run's options and stops.
 # usage: train_seq.sh [TRAIN_SEQ_OPTIONS...]
 set -euo pipefail
@@ -44,9 +46,9 @@ MUSICORPUS_WEIGHT=30
   "$crops/pdmx_beamed_graces:train:0.3" "$crops/beams_beamed_graces:train:0.3" \
   "$crops/pdmx_slurred_graces:train:0.15" "$crops/beams_slurred_graces:train:0.15" \
   "$crops/pdmx_cross_staff_rests:train:1" "$crops/beams_cross_staff_rests:train:1" \
-  "$crops/pdmx_lone_rests:train:0.3" \
+  "$crops/pdmx_lone_rests:train:0.3" "$crops/pdmx_cross_staff_chords_v2:train:0.4" \
   "$crops/unmarked:train:1" "$crops/smashcima:train:$SMASHCIMA_WEIGHT" "$data/musicorpus:train:$MUSICORPUS_WEIGHT" \
   --staff-samples-only "$data/staff_positions_v2" \
   --dev "$olimpic/olimpic-1.0-scanned:dev" --dev-samples "$clean_dev" --dev-count 615 \
   --out "$NW_RUNS/$NW_SEQ_RUN" --height 512 --batch 10 --lr 3e-4 --warmup 4800 --steps "$NW_SEQ_STEPS" \
-  --eval-every 5000 --workers "$NW_TRAIN_WORKERS" --seed 0 "$@") 2>&1 | tee -a "$NW_RUNS/$NW_SEQ_RUN.log"
+  --uneven-beam-ink 0.25 --eval-every 5000 --workers "$NW_TRAIN_WORKERS" --seed 0 "$@") 2>&1 | tee -a "$NW_RUNS/$NW_SEQ_RUN.log"

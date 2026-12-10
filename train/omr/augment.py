@@ -114,6 +114,75 @@ Bleed = InkBleed | InkPooling
 HEAVY_BLEED = InkBleed(blur=(0.07, 0.10), level=(210 / 255, 225 / 255), share=0.15)
 
 
+@dataclass(frozen=True)
+class UnevenBeamInk:
+    """Beams printed in two tones, drawn on `share` of crops: the top `dark_share` of each beam's height keeps its
+    ink, the rest is paler, `pale_level` of the way from the crop's ink to its paper and mottled by noise of `mottle`
+    that span (ranges, drawn per crop). Ink is only lightened, and only on beams (and the odd heavy slur, which
+    beam_mask cannot tell from one): paper, a white head's hollow and the white between stacked beams stay as they
+    are, so the label still says what is drawn.
+    The First Edition of Mendelssohn's Op. 53 prints its heavy single beams so (about 0.85 interline high; down a
+    column 66 at the top to 112 at the bottom, on paper 205). The reader took each for two beams: 29 of 38 short notes
+    of one system read as 16ths, 1 with the beams repainted in one tone (hidden-tuplets Solution Review, 2026-12-08)."""
+    share: float
+    dark_share: tuple[float, float] = (0.25, 0.45)
+    pale_level: tuple[float, float] = (0.2, 0.5)
+    mottle: tuple[float, float] = (0.03, 0.08)
+
+    def apply(self, rng: np.random.Generator, image: np.ndarray, interline: float) -> np.ndarray:
+        beams = beam_mask(image, interline)
+        depth_down, depth_up = run_depths(beams), run_depths(beams[::-1])[::-1]
+        share_of_height_above = (depth_down - 1) / np.maximum(depth_down + depth_up - 1, 1)
+        pale = beams & (share_of_height_above >= rng.uniform(*self.dark_share))
+        ink, paper = np.percentile(image, 1), np.median(image)
+        tone = ink + (paper - ink) * (rng.uniform(*self.pale_level)
+                                      + _fine_noise(rng, image.shape, rng.uniform(*self.mottle)))
+        return np.where(pale, np.maximum(image, np.clip(tone, 0, 255)), image).astype(np.uint8)
+
+
+# Beams found as ink in rows at least BEAM_MIN_LENGTH long (stems and most text are shorter) and in columns at least
+# BEAM_MIN_HEIGHT high (staff lines, ledger lines, slurs and ties are thinner), in interlines, in pieces at least
+# BEAM_MIN_ELONGATION times as long as they are high. The interline is only the crop's estimate
+# (seq.data.CROP_INTERLINES), up to half the true one on a crop of one staff, where noteheads pass the first two tests;
+# their shape fails the third. A row run in a beam of height t and slope s is about t / s long: a half-interline beam
+# is found up to a slope of a third.
+BEAM_MIN_LENGTH = 1.5
+BEAM_MIN_HEIGHT = 0.35
+BEAM_MIN_ELONGATION = 3
+
+
+def beam_mask(image: np.ndarray, interline: float) -> np.ndarray:
+    ink, paper = np.percentile(image, 1), np.median(image)
+    inked = (image < (ink + paper) / 2).astype(np.uint8)
+    long_rows = cv2.morphologyEx(inked, cv2.MORPH_OPEN, np.ones((1, odd_pixels(BEAM_MIN_LENGTH * interline)), np.uint8))
+    tall = cv2.morphologyEx(long_rows, cv2.MORPH_OPEN, np.ones((odd_pixels(BEAM_MIN_HEIGHT * interline), 1), np.uint8))
+    _, pieces, stats, _ = cv2.connectedComponentsWithStats(tall)
+    width, area = stats[:, cv2.CC_STAT_WIDTH], stats[:, cv2.CC_STAT_AREA]
+    elongated = width * width >= BEAM_MIN_ELONGATION * area  # width over mean height (area / width)
+    elongated[0] = False  # the background
+    return elongated[pieces]
+
+
+def odd_pixels(length: float) -> int:
+    """A kernel's length: odd, so that it is centred on its anchor (an even one shifts what it opens by a pixel)."""
+    return 2 * round((length - 1) / 2) + 1
+
+
+def run_depths(mask: np.ndarray) -> np.ndarray:
+    """For each pixel of the mask, how many of its column's pixels from the top of its vertical run down to it,
+    itself included; 0 off the mask."""
+    depths = np.zeros(mask.shape, np.int32)
+    for row in range(mask.shape[0]):
+        depths[row] = (depths[row - 1] + 1) * mask[row] if row else mask[row]
+    return depths
+
+
+def _fine_noise(rng: np.random.Generator, shape: tuple[int, int], sd: float) -> np.ndarray:
+    """Pixel noise blurred over a pixel or so, as a print's mottled ink; `sd` after the blur."""
+    noise = cv2.GaussianBlur(rng.standard_normal(shape).astype(np.float32), (0, 0), 1.0)
+    return noise * (sd / (noise.std() + 1e-6))
+
+
 def fade_staff_lines(rng: np.random.Generator, image: np.ndarray, packed_masks: np.ndarray) -> np.ndarray:
     """Lighten or break staff lines (where nothing else is drawn); common in scans and photos."""
     masks = unpack_masks(packed_masks)

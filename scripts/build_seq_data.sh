@@ -88,6 +88,13 @@ build_cross_staff_rests() {
 }
 build_cross_staff_rests pdmx_cross_staff_rests
 build_cross_staff_rests beams_cross_staff_rests --thick-beams
+# Systems with a lower-staff chord's top heads drawn on the upper staff on the chord's one beamed stem, as prints draw
+# them (seq.cross_staff_chords; cross-staff Solution Review option A1, approved 2026-12-08: Polish 062 b12's dropped
+# treble heads, reproduced on renders in scratch/2026-12-08_a0_render_repro). Up to 2 systems a score, drawn once. v2:
+# a chord's high heads move all together (the set before it, pdmx_cross_staff_chords, drew some chords upside down).
+(cd "$ROOT/train" && "$PY" build_cross_staff_chord_crops.py --scores "$NW_DATA/render_scores.txt" \
+  --out "$crops/pdmx_cross_staff_chords_v2" --systems-per-score 2 --renders 1 --workers "$NW_RENDER_WORKERS" 2>&1 \
+  | grep -v '^\[Warning\]')
 # Systems with the other voice's rests hidden beside lone notes, so that only stems name the lone notes' voice
 # (seq.lone_rests; lone notes option 2.1, MULTI_VOICE.md 2026-12-07). Its own builder: each system is drawn plain and
 # hidden from one random state and kept only where the two differ by the hidden rests alone.
@@ -121,7 +128,7 @@ done
   "$crops/pdmx_beamed_graces:train" "$crops/beams_beamed_graces:train" "$crops/pdmx_xs_rests:train" \
   "$crops/beams_xs_rests:train" "$crops/round_xs_rests:train" "$crops/marks_xs_rests:train" \
   "$crops/pdmx_slurred_graces:train" "$crops/beams_slurred_graces:train" "$crops/pdmx_cross_staff_rests:train" \
-  "$crops/beams_cross_staff_rests:train" \
+  "$crops/beams_cross_staff_rests:train" "$crops/pdmx_cross_staff_chords_v2:train" \
   "$crops/pdmx_lone_rests:train" "$olimpic/olimpic-1.0-scanned:dev")
 (cd "$ROOT/train" && "$PY" find_staff_positions.py "$outer_dev/staff_positions" "$outer_dev/synthetic:dev" \
   "$outer_dev/scanned:dev")

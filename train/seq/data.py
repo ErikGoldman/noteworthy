@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 import torch
 
-from omr.augment import Bleed, capture_degradation, stroke_weight
+from omr.augment import Bleed, UnevenBeamInk, capture_degradation, stroke_weight
 
 from .label_form import LabelForm
 from .meter import with_meter
@@ -58,11 +58,12 @@ def load_scaled(path: Path, height: int = HEIGHT) -> np.ndarray:
     return scale_to_height(cv2.imread(str(path), cv2.IMREAD_GRAYSCALE), height)
 
 
-def augment(rng: np.random.Generator, image: np.ndarray, bleed: Bleed | None = None) -> np.ndarray:
+def augment(rng: np.random.Generator, image: np.ndarray, bleed: Bleed | None = None,
+            beam_ink: UnevenBeamInk | None = None) -> np.ndarray:
     """What separates engraved scans from clean renders: margins and scale (crops are cut
-    by hand), slight rotation, stroke weight, ink bleed, scan tone, blur, noise, JPEG."""
+    by hand), slight rotation, beam ink, stroke weight, ink bleed, scan tone, blur, noise, JPEG."""
     interline = image.shape[0] / CROP_INTERLINES
-    return degrade(rng, reframe(rng, image)[0], interline, bleed)
+    return degrade(rng, reframe(rng, image)[0], interline, bleed, beam_ink)
 
 
 def reframe(rng: np.random.Generator, image: np.ndarray) -> tuple[np.ndarray, Callable[[float], float]]:
@@ -94,14 +95,18 @@ def blank_margins(image: np.ndarray) -> tuple[int, int]:
     return int(inked[0]), int(image.shape[0] - 1 - inked[-1])
 
 
-def degrade(rng: np.random.Generator, image: np.ndarray, interline: float, bleed: Bleed | None = None) -> np.ndarray:
-    """Stroke weight, ink bleed (on its share of crops), a binarized scan, and capture's tone, blur,
-    noise and JPEG; sized by the interline, in pixels."""
+def degrade(rng: np.random.Generator, image: np.ndarray, interline: float, bleed: Bleed | None = None,
+            beam_ink: UnevenBeamInk | None = None) -> np.ndarray:
+    """Two-tone beams and ink bleed (each on its share of crops), stroke weight, a binarized scan, and
+    capture's tone, blur, noise and JPEG; sized by the interline, in pixels."""
+    # Each drawn only when on, so the generator's draws, and every build's crops, stay as they were without it.
+    # Beams are found before stroke weight, which can thicken staff lines to a beam's height.
+    if beam_ink and rng.random() < beam_ink.share:
+        image = beam_ink.apply(rng, image, interline)
     if rng.random() < 0.5:
         # Never thinned: a crop's staff lines are 1-3 px, which thinning erases, the label keeping
         # the notes on them (EXPERIMENTS.md).
         image = stroke_weight(rng, image, interline * 2, thin=False)
-    # Drawn only when bleed is on, so the generator's draws, and every build's crops, stay as they were without it.
     if bleed and rng.random() < bleed.share:
         image = bleed.apply(rng, image, interline)
     if rng.random() < 0.3:
@@ -133,9 +138,10 @@ def label_of(sample: Sample, form: LabelForm, meter_context: bool, rng: np.rando
 
 class SystemDataset(torch.utils.data.Dataset):
     def __init__(self, items: list[Sample], vocab: Vocab, train: bool, max_tokens: int, height: int = HEIGHT,
-                 meter_context: bool = False, form: LabelForm = LabelForm(), bleed: Bleed | None = None):
+                 meter_context: bool = False, form: LabelForm = LabelForm(), bleed: Bleed | None = None,
+                 beam_ink: UnevenBeamInk | None = None):
         self.height = height
-        self.bleed = bleed
+        self.bleed, self.beam_ink = bleed, beam_ink
         self.meter_context, self.form = meter_context, form
         self.items = items
         self.vocab = vocab
@@ -150,7 +156,7 @@ class SystemDataset(torch.utils.data.Dataset):
         sample = self.items[i]
         image = load_scaled(sample.image, self.height)
         if self.train:
-            image = augment(self.augmentation_rng(), image, self.bleed)
+            image = augment(self.augmentation_rng(), image, self.bleed, self.beam_ink)
         lmx = label_of(sample, self.form, self.meter_context, self.augmentation_rng() if self.train else None)
         tokens = self.vocab.encode(lmx)[: self.max_tokens]
         return to_tensor(image), torch.tensor(tokens)
