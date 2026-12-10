@@ -8912,3 +8912,19 @@ the 5.5-interline white floor (crop follow-ups' floor.py), compared with the sam
   out/compare.txt): Polish -0.045, Spec 5 +0.091 [-0.031, +0.225], pooled +0.023 [-0.095, +0.158]. Spec 5 is worse
   for all eight models (+0.015 to +0.259). The uneven-beam arm vs control under the floored read, four seeds:
   pooled -0.135 [-0.234, -0.047].
+
+### 2026-12-10 13:45: the meter carried from the previous page, measured on dev
+
+TODO.md "the meter carried across pages" (decided 2026-12-08). Whole-piece reading (`seq_pages.py ... score`) already
+carries the bar across page breaks: it reads all pages' systems in one pass, so nothing was built. Dev pages are read
+alone, so the gain was measured by carrying into each Spec 5 dev page the bar in force at the end of the default
+reader's reading of its previous page, where that page is also a dev page (33 pages, chained along runs; Polish dev
+pages are named by dataset id, so they have no known predecessor). Work in scratch/2026-12-10_meter_carry/
+(carried_bars.py, read_carried.py).
+- **GPU, reader's choice live** (the 33 pages read twice, without and with the carried bar; every other page from
+  start0_nc; 11 GPU min, peak 5.1 GB scoring): Spec 5 3.281 -> 3.222, -0.059 [-0.123, -0.010]; pooled -0.029
+  [-0.064, -0.005]; 4 pages better, none worse: Heller Op. 47 p037 -1.85 and p038 -1.14, Op. 85 p002 -1.41,
+  Op. 38 p006 -0.90. The other 29 carried bars matched the page's own guess or a printed time signature.
+- **CPU rerun** (counting replayed on the stored readings): -0.051 [-0.105, -0.010], pooled -0.025; two Heller pages
+  needed choices the stored pages never made (filled by the replay's fallback, logged), hence the GPU check.
+- With gold's meter standing in (2026-12-08) the estimate was -0.012 pooled: the readings' own bars do better than gold's.

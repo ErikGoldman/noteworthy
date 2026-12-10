@@ -155,6 +155,11 @@ from saved readings). Built by `scripts/build_seq_data.sh` with the rest (always
   without also reading each page's predecessor. Evidence: Solution Review "hidden tuplets counting leaves out"
   (https://claude.ai/artifact/YVJVssVBYhJp5dU5c3AUN5), section 3; with gold's meter standing in, pooled -0.012
   [-0.033, +0.001] on 12 of 78 unsigned pages. No per-piece meter given by hand.
+- **Status 2026-12-10:** already true of whole-piece reading. `seq_pages.py ... score` reads every page's systems in one
+  pass (page_readings, then ruled_systems), so the bar in force carries from system to system across page breaks with
+  no page-level code. Measured on dev by carrying each Spec 5 page's bar from its previous dev page (33 pages; Polish has
+  no page order): Spec 5 -0.059 [-0.123, -0.010], pooled -0.029 [-0.064, -0.005], 4 pages better, none worse
+  (EXPERIMENTS.md 2026-12-10 13:45). Nothing left to build.
 
 ## Rules that are easy to forget
 

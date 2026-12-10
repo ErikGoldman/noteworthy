@@ -25,6 +25,7 @@ import argparse
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -43,9 +44,9 @@ BUCKET = "omr-data"
 SHARD_BYTES = 512 << 20
 # Part of every shard's key: a change to how shards are packed must not find the old ones "already up".
 SHARD_FORMAT = "tar 1, symlinks dereferenced"
-# Shards pulled at once, each in parallel ranged parts: enough to fill a datacenter link
-# without a pile of half-downloaded shards on disk.
-PULL_WORKERS = 3
+# Shards pulled at once, each in parallel ranged parts. Unpacking, not the link, limited a pull: 3 at a time took
+# about an hour for 98 GB (28 MB/s) on 3-14 Gbps machines with 24-48 cores. 12 shards staged is about 6 GB of disk.
+PULL_WORKERS = 12
 # Multipart parts of 64 MB, four at a time: on a slow link a failed part costs little to resend.
 TRANSFER = TransferConfig(multipart_chunksize=64 << 20, max_concurrency=4)
 
@@ -199,10 +200,16 @@ def pull_shard(client, shard: dict, into: Path, staging: Path) -> None:
         client.download_file(BUCKET, shard["key"], str(tar_path), Config=TRANSFER)
         if file_sha256(tar_path) != shard["sha256"]:
             raise CorruptShard(f"{shard['key']}: SHA-256 mismatch; nothing unpacked, pull again")
-        with tarfile.open(tar_path) as tar:
-            tar.extractall(into, filter="data")
+        unpack(tar_path, into)
     finally:
         tar_path.unlink(missing_ok=True)
+
+
+def unpack(tar_path: Path, into: Path) -> None:
+    """System tar, several times faster than tarfile at the tens of thousands of small files in a shard. GNU tar
+    already drops leading slashes and refuses members with '..'; owners and modes are not taken from the archive,
+    as tarfile's "data" filter did."""
+    subprocess.run(["tar", "-xf", str(tar_path), "-C", str(into), "--no-same-owner", "--no-same-permissions"], check=True)
 
 
 def pull(client, top: Path, into: Path) -> None:
