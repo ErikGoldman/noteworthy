@@ -34,8 +34,9 @@ grandstaff="$data/grandstaff_written_v2"
 # about 0.5%, each seen often; more would teach those pages rather than handwriting).
 SMASHCIMA_WEIGHT=2
 MUSICORPUS_WEIGHT=30
-# PDMX holds copies of some OLiMPiC songs: monitor on the dev songs without one.
-(cd "$ROOT/eval" && "$PY" olimpic_benchmark.py list --split dev > "$clean_dev")
+# PDMX holds copies of some OLiMPiC songs: monitor on the dev songs without one. The list is fixed by the OLiMPiC split
+# and the training sources, so it is made once; a cloud machine gets it from R2, without the sources it is made from.
+[ -s "$clean_dev" ] || (cd "$ROOT/eval" && "$PY" olimpic_benchmark.py list --split dev > "$clean_dev")
 (cd "$ROOT/train" && "$PY" train_seq.py --data "$OLIMPIC_WRITTEN:train:2" "$grandstaff:train" \
   "$crops/pdmx_xs_rests:train" "$crops/beams_xs_rests:train" "$crops/round_xs_rests:train" "$crops/marks_xs_rests:train" \
   "$crops/musescore:train" \
