@@ -1,4 +1,5 @@
-"""Tests for the training augmentation: omr.augment's smooth fields, bleed and beam ink, and seq.data.binarize.
+"""Tests for the training augmentation: omr.augment's smooth fields, bleed, beam ink and fingering, and
+seq.data.binarize.
 Run from train/: python -m unittest test_augment"""
 from __future__ import annotations
 
@@ -7,7 +8,8 @@ import unittest
 import cv2
 import numpy as np
 
-from omr.augment import HEAVY_BLEED, InkPooling, UnevenBeamInk, _smooth_field, capture_degradation
+from omr.augment import (HEAVY_BLEED, FingeringBesideHeads, InkPooling, UnevenBeamInk, _smooth_field,
+                         capture_degradation, notehead_boxes, staff_interline)
 from seq.data import binarize
 
 AMPLITUDE = 25.0
@@ -153,3 +155,73 @@ class UnevenBeamInkTest(unittest.TestCase):
         cv2.fillPoly(crop, [np.concatenate([top, top[::-1] + [0, 9]])], 0)
         out = self.EVEN_PALE.apply(np.random.default_rng(4), crop, self.INTERLINE)
         self.assertGreater(np.mean(out[crop == 0] > 0), 0.3)
+
+
+class FingeringBesideHeadsTest(unittest.TestCase):
+    INTERLINE = 17
+    EVERY_HEAD = FingeringBesideHeads(share=1.0, density=(1.0, 1.0), stacked=0.0)
+    STACKED = FingeringBesideHeads(share=1.0, density=(1.0, 1.0), stacked=1.0)
+    TOP_LINE = 40
+
+    def staff(self, width: int = 400) -> np.ndarray:
+        crop = np.full((160, width), 255, np.uint8)
+        for k in range(5):
+            row = self.TOP_LINE + k * self.INTERLINE
+            crop[row:row + 2] = 0
+        return crop
+
+    def head(self, crop: np.ndarray, x: int, y: int, filled: bool = True) -> None:
+        cv2.ellipse(crop, (x, y), (11, 8), -20, 0, 360, 0, -1 if filled else 2)
+        crop[y - 45:y, x + 9:x + 11] = 0
+
+    def test_a_digit_is_drawn_just_left_of_a_head_at_its_height(self):
+        crop = self.staff()
+        self.head(crop, 200, 74)
+        rng = np.random.default_rng(0)
+        for _ in range(10):
+            out = self.EVERY_HEAD.apply(rng, crop, 10.0)
+            changed_rows, changed_columns = np.nonzero(out != crop)
+            self.assertGreater(len(changed_rows), 20)
+            self.assertLess(changed_columns.max(), 200 - 11)
+            self.assertGreater(changed_columns.min(), 200 - 11 - 2.2 * self.INTERLINE)
+            self.assertLess(abs(changed_rows.mean() - 74), 0.5 * self.INTERLINE)
+
+    def test_ink_is_only_ever_darkened(self):
+        crop = self.staff()
+        for x in (100, 200, 300):
+            self.head(crop, x, 74 + x // 100 * 8, filled=x != 200)
+        out = self.EVERY_HEAD.apply(np.random.default_rng(1), crop, 10.0)
+        self.assertTrue((out <= crop).all())
+        self.assertTrue((out != crop).any())
+
+    def test_no_digit_covers_what_sits_left_of_a_head(self):
+        """A sharp's place: ink left of the head leaves no room, so nothing is drawn."""
+        crop = self.staff()
+        self.head(crop, 200, 74)
+        crop[50:100, 150:188] = 0
+        out = self.EVERY_HEAD.apply(np.random.default_rng(2), crop, 10.0)
+        self.assertTrue((out == crop).all())
+
+    def test_a_chord_gets_a_digit_beside_each_head(self):
+        crop = self.staff()
+        for y in (57, 74, 91):
+            cv2.ellipse(crop, (200, y), (11, 8), -20, 0, 360, 0, -1)
+        out = self.STACKED.apply(np.random.default_rng(3), crop, 10.0)
+        rows = np.flatnonzero((out != crop).any(axis=1))
+        self.assertGreater(rows.max() - rows.min(), 2 * self.INTERLINE)
+
+    def test_a_crop_without_staff_lines_is_left_alone(self):
+        crop = np.full((160, 400), 255, np.uint8)
+        cv2.ellipse(crop, (200, 74), (11, 8), -20, 0, 360, 0, -1)
+        self.assertTrue((self.EVERY_HEAD.apply(np.random.default_rng(4), crop, 10.0) == crop).all())
+
+    def test_the_interline_is_measured_from_the_staff_lines(self):
+        self.assertAlmostEqual(staff_interline(self.staff(), 10.0), self.INTERLINE, delta=1)
+
+    def test_heads_are_found_and_stems_beams_and_lines_are_not(self):
+        crop = self.staff()
+        self.head(crop, 100, 74)
+        self.head(crop, 300, 91, filled=False)
+        crop[120:128, 150:260] = 0
+        boxes = notehead_boxes(crop < 128, self.INTERLINE)
+        self.assertEqual(sorted(round(x + w / 2) for x, _, w, _ in boxes), [100, 300])

@@ -13,9 +13,11 @@
 # either voice (*_slurred_graces) at 0.15 each, about 1.5%, and lone notes whose voice only the stems name, the other
 # voice's rests hidden (pdmx_lone_rests, lone-notes option 2.1) at 0.3, about 0.7%. The fix sets' grace slashes follow the
 # drawing (seq.grace_slash, rebuilt 2026-12-07). Its sets keep that run's order, the new sets after the other
-# fix sets: the order decides which sample each seeded draw takes. Added for the next run (the user's calls of
+# fix sets: the order decides which sample each seeded draw takes. Added for l_system_mix1210_100k (the user's calls of
 # 2026-12-10): one-stem chords across the staves (pdmx_cross_staff_chords_v2, A1, MULTI_VOICE.md 2026-12-10) at 0.4,
 # and uneven beam ink (two tones) on 0.25 of crops (--uneven-beam-ink, EXPERIMENTS.md 2026-12-10 07:00).
+# Added for the run after it (the user, 2026-12-11): fingering digits beside
+# noteheads on 0.25 of crops (--fingering-beside-heads, MARKS.md 2026-12-11).
 # Options given are passed on to train_seq.py: --print-args prints the run's options and stops.
 # usage: train_seq.sh [TRAIN_SEQ_OPTIONS...]
 set -euo pipefail
@@ -52,4 +54,4 @@ MUSICORPUS_WEIGHT=30
   --staff-samples-only "$data/staff_positions_v2" \
   --dev "$olimpic/olimpic-1.0-scanned:dev" --dev-samples "$clean_dev" --dev-count 615 \
   --out "$NW_RUNS/$NW_SEQ_RUN" --height 512 --batch 10 --lr 3e-4 --warmup 4800 --steps "$NW_SEQ_STEPS" \
-  --uneven-beam-ink 0.25 --eval-every 5000 --workers "$NW_TRAIN_WORKERS" --seed 0 "$@") 2>&1 | tee -a "$NW_RUNS/$NW_SEQ_RUN.log"
+  --uneven-beam-ink 0.25 --fingering-beside-heads 0.25 --eval-every 5000 --workers "$NW_TRAIN_WORKERS" --seed 0 "$@") 2>&1 | tee -a "$NW_RUNS/$NW_SEQ_RUN.log"

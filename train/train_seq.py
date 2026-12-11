@@ -32,7 +32,7 @@ import Levenshtein
 import torch
 from torch.nn import functional as F
 
-from omr.augment import UnevenBeamInk
+from omr.augment import FingeringBesideHeads, UnevenBeamInk
 from seq.data import SystemDataset, collate, samples, split_names
 from seq.bar_voices import has_two_voices_on_a_staff
 from seq.label_form import CLOCK_TOKENS, LabelForm, bars_of
@@ -299,6 +299,9 @@ def main() -> None:
                          "of the batch (scheduled sampling), rising from 0 over the first half of training")
     ap.add_argument("--uneven-beam-ink", type=float, default=0.0,
                     help="share of crops whose beams are printed in two tones (omr.augment.UnevenBeamInk)")
+    ap.add_argument("--fingering-beside-heads", type=float, default=0.0,
+                    help="share of crops with fingering digits drawn just left of heads, labels unchanged "
+                         "(omr.augment.FingeringBesideHeads)")
     ap.add_argument("--staves", type=Path, help="train StaffSeq2Seq on staff crops, positions from this directory")
     ap.add_argument("--staff-samples-only", type=Path, help="train Seq2Seq on the samples with staff positions here")
     ap.add_argument("--relative-rows", action="store_true",
@@ -334,8 +337,8 @@ def main() -> None:
                             or args.staff_cut_between):
         ap.error("--blocks, --across-columns, --staff-outward, --staff-jitter and --staff-cut-between "
                  "are StaffSeq2Seq's (--staves)")
-    if args.uneven_beam_ink and (args.staves or args.interline_scale):
-        ap.error("--uneven-beam-ink is Seq2Seq's on whole systems (seq.data.SystemDataset)")
+    if (args.uneven_beam_ink or args.fingering_beside_heads) and (args.staves or args.interline_scale):
+        ap.error("--uneven-beam-ink and --fingering-beside-heads are Seq2Seq's on whole systems (seq.data.SystemDataset)")
     if args.staff_anchored and not args.interline_scale:
         ap.error("--staff-anchored needs --interline-scale")
     if args.staff_anchored and args.relative_rows:
@@ -398,8 +401,9 @@ def main() -> None:
                         staff_bands=args.staff_bands, staff_windows=args.staff_windows, label_form=form)
     else:
         beam_ink = UnevenBeamInk(args.uneven_beam_ink) if args.uneven_beam_ink else None
+        fingering = FingeringBesideHeads(args.fingering_beside_heads) if args.fingering_beside_heads else None
         dataset = lambda items, train: SystemDataset(items, vocab, train, args.max_tokens, args.height, args.meter_context,
-                                                     form, beam_ink=beam_ink)
+                                                     form, beam_ink=beam_ink, fingering=fingering)
         batched = collate
         model = Seq2Seq(len(vocab), max_tokens=args.max_tokens, height=args.height, row_stride=args.row_stride,
                         meter_context=args.meter_context, relative_rows=args.relative_rows, row_windows=args.row_windows,

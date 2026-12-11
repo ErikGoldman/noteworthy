@@ -30,6 +30,11 @@ a slur's span, a beam's type, a grace note's pitch or slash).
 - **Beams on Spec 5 are mostly "changed"** (774 of 1,041): grouping differences, part of them the gold's own limit
   (kern cannot beam across spines; print fixes cover six pages, several more remain).
 
+- **Accidentals (pilot, 2026-12-11): fingering digits drawn left of heads in training cut invented signs.**
+  Accidental cost 0.1174 -> 0.0992 pooled (-0.0182, CI [-0.0297, -0.0079]), nearly all on Spec 5; the headline is
+  unresolved (-0.027, CI [-0.129, +0.073]). `--fingering-beside-heads 0.25`, in scripts/train_seq.sh for the next full run. Log:
+  2026-12-11.
+
 ## Ties and slurs by deep root cause (2026-11-24)
 
 About 1,460 tie and slur errors on the two dev sets together (best recipe, arcs matched by `arcs.py`; each about one
@@ -1970,3 +1975,54 @@ where gold has none) failed in mix1202 (14 -> 28) and still fails on mix1207. Ac
 dumps (scratch/2026-12-08_full_run_eval/out/{base,new}.E/*.edits.jsonl), mix1202 -> mix1207: Spec 5 missed 53 -> 43,
 added 28 -> 35; Polish missed 38 -> 35, added 10 -> 6. Net gain against the pre-set reader, about 0.02 pooled at stake.
 DECIDED 2026-12-08 (the user): keep, guardrail breach accepted; no review of the extra accents now.
+
+### 2026-12-11 00:05: accidentals pilot: fingering digits beside heads (option 2.1)
+
+Solution Review "accidentals added or lost" (https://claude.ai/artifact/2yRLpQs8YkGJJmGwT854Tu), approved 2026-12-10.
+Work: scratch/2026-12-10_accidentals_solution/. Times US Eastern.
+
+**Deciding tests (the default reader, l_system_mix1207_100k):**
+
+| test | result | decision |
+|---|---|---|
+| G1b, 200 renders, digits left of heads / above the staff / none | signs invented per 100 unsigned heads: 14.2 / 0.01 / 0.00 | 2.1 in, left placement |
+| Q3, fingering in PDMX training parts | 0.31 per 100 notes, in 2% of parts, none placed left | new digits needed |
+| G2, white out a grace's flag / its head, 3 dev heads | sign goes on 3 of 3 / 0 of 3: the flag is the cause | see G2b |
+| G2b, 150 renders, flagged graces set tight before the note | 0 of 246 notes get a sign, as in plain renders | no repro: 2.2 out |
+| G5, 321 naturals in flat keys, ink-spread and blurred | read as sharps 0% (mild), 4-6% (near-solid); Polish 087 24% | 2.3 out |
+
+**Added:** `omr.augment.FingeringBesideHeads`, train_seq.py `--fingering-beside-heads SHARE`, passed through seq/data.py;
+7 tests in test_augment.py. Hershey digits 1-5 drawn at training time, only over paper and staff lines; labels unchanged.
+By eye about 1 digit in 8 lands beside something that is not a notehead (a clef, a tempo mark's note, a filled flat).
+
+**Pilot:** 4,000 steps from l_system_mix1207_100k at lr 3e-5, seed 0, scripts/train_seq.sh's recipe, the flag at 0.25
+(arm) against 0 (control). Dev: 49 Polish and 90 Spec 5 pages, none failed or charged 100.
+
+| OMR-NED | base | control | arm | arm - control [95% page bootstrap] |
+|---|---|---|---|---|
+| accidentals, pooled | 0.1118 | 0.1174 | 0.0992 | -0.0182 [-0.0297, -0.0079] |
+| accidentals, Polish | 0.1313 | 0.1466 | 0.1379 | -0.0087 [-0.0250, +0.0067] |
+| accidentals, Spec 5 | 0.0923 | 0.0882 | 0.0605 | -0.0277 [-0.0450, -0.0139] |
+| extra signs, pooled | 0.0418 | 0.0398 | 0.0246 | -0.0152 [-0.0241, -0.0079] |
+| wrong kind, pooled | 0.0447 | 0.0538 | 0.0485 | -0.0053 [-0.0132, +0.0024] |
+| missed signs, pooled | 0.0253 | 0.0238 | 0.0262 | +0.0023 [-0.0003, +0.0055] |
+| headline, pooled | 3.056 | 3.011 | 2.985 | -0.027 [-0.129, +0.073] |
+| headline, Polish / Spec 5 | 2.83 / 3.28 | 2.88 / 3.14 | 2.77 / 3.20 | -0.109 / +0.055, both CIs span 0 |
+
+- **Extra signs** on Spec 5: 121 (control) -> 64 edits; Polish 34 -> 29.
+- **The 10 G1 heads** (dev heads picked because the base reader invents a sign beside a digit): control still does on 9,
+  the arm on none.
+- **G1b renders** (100 systems): control 14.7 clean / 14.6 degraded per 100 heads, arm 0.02 / 0.11, no real sign dropped.
+  These digits come from the code the arm trained on, so this shows it learned them, not that it generalizes.
+- **Guardrails.** Missed signs +0.0023 pooled is inside the 0.003 limit, but the CI reaches +0.0055 and Polish alone is
+  +0.0045 (27 -> 31 edits): watch it in a full run. Signs per 100 heads: Spec 5 8.61 (gold 8.71); Polish 13.56 (gold
+  14.61), 1.05 short of gold against a limit of 1, control 0.98 short: a narrow breach that control nearly shares.
+  Tuplet cost +0.001, extra tuplets -0.011 [-0.024, +0.000].
+- **Limits:** one seed (seed noise about 0.15 on the pooled headline), so the headline says nothing either way. By the
+  adoption rule (pooled headline CI excludes 0) it does not pass on its own; the case for it is the accidental cost.
+- **Not run on the pilot models:** G5, left out to hold the GPU budget.
+- **Cost:** 150 GPU minutes logged, plus about 15 lost to the crash of 2026-12-10 19:50. Peak memory: training
+  9.1 GB, scoring dumps 6.3 GB, probes 2.7 GB.
+- The crash left 4 pages of control's Spec 5 read empty and 24 unread; those 28 were read again with the same
+  checkpoint and options (pages are read independently).
+- **Decided (the user, 2026-12-11):** the next full run takes `--fingering-beside-heads 0.25`.

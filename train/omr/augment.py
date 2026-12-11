@@ -13,6 +13,7 @@ photometric degradations touch the image only. Two regimes:
 """
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass
 
 import cv2
@@ -181,6 +182,180 @@ def _fine_noise(rng: np.random.Generator, shape: tuple[int, int], sd: float) -> 
     """Pixel noise blurred over a pixel or so, as a print's mottled ink; `sd` after the blur."""
     noise = cv2.GaussianBlur(rng.standard_normal(shape).astype(np.float32), (0, 0), 1.0)
     return noise * (sd / (noise.std() + 1e-6))
+
+
+@dataclass(frozen=True)
+class FingeringBesideHeads:
+    """Fingering digits printed just left of noteheads, at the head's height, drawn on `share` of crops: a `density`
+    share of the heads found (notehead_boxes) get a digit 1-5 `height` interlines tall with `gap` interlines of paper
+    before the head, a chord's heads on `stacked` of them a digit each, one over the other (ranges drawn per crop).
+    Digits are OpenCV's Hershey glyphs, one font and stroke weight per crop, so no font file is needed. A digit goes
+    only where it covers nothing but paper and staff lines (not an accidental, a stem or another digit), and the label
+    is unchanged: LMX has no fingering, and the reader is to learn that a digit there is not a sign.
+    Dev prints put fingering there (Sibley p009 bar 11: a 2 left of F3 and of B2, read F##3 and B2-natural); with the
+    digit whited out the reader drops the invented sign on 8 of 10 such heads (accidentals Solution Review, G1,
+    2026-12-10). Verovio draws fingering above or below the staff, and the training scores have little: 0.3 per 100
+    notes in 2% of the PDMX scores, none placed left of a head (Q3)."""
+    share: float
+    density: tuple[float, float] = (0.2, 0.6)
+    height: tuple[float, float] = (0.8, 1.15)
+    gap: tuple[float, float] = (0.05, 0.35)
+    stacked: float = 0.3
+
+    def apply(self, rng: np.random.Generator, image: np.ndarray, interline: float) -> np.ndarray:
+        measured = staff_interline(image, interline)
+        if measured is None:
+            return image
+        marked = darker_than(image, FAINT_INK)
+        covered = marked & ~thin_staff_lines(marked, measured)
+        font = HERSHEY_DIGIT_FONTS[rng.integers(len(HERSHEY_DIGIT_FONTS))]
+        weight = DIGIT_WEIGHTS[rng.integers(len(DIGIT_WEIGHTS))]
+        density, height = rng.uniform(*self.density), rng.uniform(*self.height) * measured
+        out = image.copy()
+        for x, y, w, h in notehead_boxes(darker_than(image, SOLID_INK), measured):
+            if rng.random() >= density:
+                continue
+            for centre, rows in self.digit_rows(rng, y, h, height, measured):
+                coverage = scaled_to_rows(digit_glyph(int(rng.integers(1, 6)), font, weight), rows)
+                right = x - int(round(rng.uniform(*self.gap) * measured))
+                draw_on_paper(out, covered, coverage, int(round(centre - rows / 2)), right)
+        return out
+
+    def digit_rows(self, rng: np.random.Generator, top: int, rows: int, height: float,
+                   interline: float) -> list[tuple[float, int]]:
+        """(centre row, rows tall) of each digit beside a head, or a chord of heads, `rows` tall from `top`."""
+        heads = int(np.clip(round(rows / interline), 1, MAX_STACKED_DIGITS))
+        if heads > 1 and rng.random() < self.stacked:
+            pitch = rows / heads
+            return [(top + (k + 0.5) * pitch, max(1, round(min(height, 0.95 * pitch)))) for k in range(heads)]
+        head = rng.integers(heads)
+        centre = top + (head + 0.5) * rows / heads + rng.uniform(-0.2, 0.2) * interline
+        return [(centre, max(1, round(height)))]
+
+
+HERSHEY_DIGIT_FONTS = tuple(font | italic for font in (cv2.FONT_HERSHEY_SIMPLEX, cv2.FONT_HERSHEY_DUPLEX,
+                                                       cv2.FONT_HERSHEY_COMPLEX, cv2.FONT_HERSHEY_TRIPLEX)
+                            for italic in (0, cv2.FONT_ITALIC))
+DIGIT_GLYPH_ROWS = 64
+DIGIT_WEIGHTS = (5, 7, 9)  # stroke widths at DIGIT_GLYPH_ROWS: 0.08-0.14 of the digit's height
+MAX_STACKED_DIGITS = 3
+
+
+def draw_on_paper(image: np.ndarray, covered: np.ndarray, coverage: np.ndarray, top: int, right: int) -> None:
+    """Draws coverage (0-1) in the crop's ink tone with its top right corner at (top, right), if it fits in the crop
+    and nothing there is covered; what it draws is covered from then on."""
+    rows, columns = coverage.shape
+    box = np.s_[top:top + rows, right - columns:right]
+    if top < 0 or right - columns < 0 or top + rows > image.shape[0] or covered[box].any():
+        return
+    ink, paper = np.percentile(image, 1), np.median(image)
+    image[box] = np.minimum(image[box], paper - coverage * (paper - ink)).astype(np.uint8)
+    covered[box] = True
+
+
+@functools.cache
+def digit_glyph(digit: int, font: int, weight: int) -> np.ndarray:
+    """The digit's ink coverage (0-1), cropped to its ink, DIGIT_GLYPH_ROWS tall."""
+    canvas = np.zeros((4 * DIGIT_GLYPH_ROWS, 4 * DIGIT_GLYPH_ROWS), np.uint8)
+    (_, rows), _ = cv2.getTextSize(str(digit), font, 1.0, weight)
+    cv2.putText(canvas, str(digit), (DIGIT_GLYPH_ROWS, 3 * DIGIT_GLYPH_ROWS), font, DIGIT_GLYPH_ROWS / rows, 255,
+                weight, cv2.LINE_AA)
+    ys, xs = np.nonzero(canvas)
+    return scaled_to_rows(canvas[ys.min():ys.max() + 1, xs.min():xs.max() + 1] / 255.0, DIGIT_GLYPH_ROWS)
+
+
+def scaled_to_rows(coverage: np.ndarray, rows: int) -> np.ndarray:
+    columns = max(1, round(coverage.shape[1] * rows / coverage.shape[0]))
+    return cv2.resize(coverage.astype(np.float32), (columns, rows), interpolation=cv2.INTER_AREA)
+
+
+# Noteheads found as ink holding an ellipse NOTEHEAD_CORE interlines across (stems, lines, beams, flags, dots and
+# accidentals are thinner), white heads' hollows filled first, in pieces NOTEHEAD_WIDTH wide (a chord's seconds
+# side by side) and up to MAX_STACKED_DIGITS heads tall. Hollows are paper pieces of at most HOLLOW_AREA square
+# interlines: a half or whole note's is about 0.2, a treble clef's loops larger. An ellipse fills NOTEHEAD_FILL of
+# its box (about 0.75; a beam's end about 1), and a lone head, at least LONE_HEAD_HEIGHT interlines high, is
+# LONE_HEAD_ASPECT times as wide as it is high (most time signature digits are narrower, beam ends and clef loops
+# flatter).
+# Some pieces of clefs, tempo marks' notes and filled flats still pass, by eye about one digit in eight; a digit
+# there covers nothing either.
+NOTEHEAD_CORE = (0.9, 0.6)
+NOTEHEAD_WIDTH = (0.9, 2.6)
+HOLLOW_AREA = 0.5
+NOTEHEAD_FILL = (0.65, 0.88)
+LONE_HEAD_HEIGHT = (0.7, 1.5)
+LONE_HEAD_ASPECT = (1.1, 1.6)
+
+
+def notehead_boxes(inked: np.ndarray, interline: float) -> list[tuple[int, int, int, int]]:
+    """(x, y, width, height) of each notehead, or column of touching heads, in the boolean ink mask."""
+    filled = filled_hollows(inked.astype(np.uint8), HOLLOW_AREA * interline * interline)
+    core = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, tuple(odd_pixels(s * interline) for s in NOTEHEAD_CORE))
+    _, _, stats, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(filled, cv2.MORPH_OPEN, core))
+    return [(int(x), int(y), int(w), int(h)) for x, y, w, h, area in stats[1:]
+            if notehead_shaped(w / interline, h / interline, area / (w * h))]
+
+
+def notehead_shaped(width: float, height: float, fill: float) -> bool:
+    """A piece of a head's size and shape: width and height in interlines, fill the share of its box it inks."""
+    if not (NOTEHEAD_WIDTH[0] <= width <= NOTEHEAD_WIDTH[1] and height <= MAX_STACKED_DIGITS + 0.5
+            and NOTEHEAD_FILL[0] <= fill <= NOTEHEAD_FILL[1]):
+        return False
+    lone = height <= LONE_HEAD_HEIGHT[1]
+    return not lone or height >= LONE_HEAD_HEIGHT[0] and LONE_HEAD_ASPECT[0] <= width / height <= LONE_HEAD_ASPECT[1]
+
+
+def filled_hollows(inked: np.ndarray, max_area: float) -> np.ndarray:
+    """The ink mask with every paper piece of at most max_area pixels filled."""
+    _, pieces, stats, _ = cv2.connectedComponentsWithStats(1 - inked, connectivity=4)
+    small = stats[:, cv2.CC_STAT_AREA] <= max_area
+    return inked | small[pieces].astype(np.uint8)
+
+
+def thin_staff_lines(inked: np.ndarray, interline: float) -> np.ndarray:
+    """Ink in horizontal runs at least STAFF_LINE_MIN_LENGTH interlines long and under BEAM_MIN_HEIGHT high: staff
+    lines, and the flattest stretches of long slurs; not beams, ledger lines or anything upright."""
+    long_rows = cv2.morphologyEx(inked.astype(np.uint8), cv2.MORPH_OPEN,
+                                 np.ones((1, odd_pixels(STAFF_LINE_MIN_LENGTH * interline)), np.uint8))
+    thick = cv2.morphologyEx(long_rows, cv2.MORPH_OPEN, np.ones((odd_pixels(BEAM_MIN_HEIGHT * interline), 1), np.uint8))
+    return (long_rows & ~thick).astype(bool)
+
+
+STAFF_LINE_MIN_LENGTH = 3
+# Faint ink, as GrandStaff's grey staff lines (about 150 on paper 250, ink 10), is found FAINT_INK of the way from the
+# crop's paper tone to its ink.
+FAINT_INK = 0.3
+SOLID_INK = 0.5
+# Staff lines are found in strips STAFF_STRIP_INTERLINES wide, where a crop's slight rotation moves a line by about a
+# pixel, as rows mostly inked across the strip.
+STAFF_STRIP_INTERLINES = 4
+STAFF_ROW_INKED = 0.6
+
+
+def staff_interline(image: np.ndarray, rough: float) -> float | None:
+    """The distance between the crop's staff lines, from rough (seq.data.CROP_INTERLINES' estimate, up to half the
+    true one); None where no staff's worth of evenly spaced lines is found (handwriting, a warped scan)."""
+    marked = darker_than(image, FAINT_INK)
+    width = max(8, round(STAFF_STRIP_INTERLINES * rough))
+    gaps = np.concatenate([np.diff(run_centres(marked[:, x:x + width].mean(axis=1) > STAFF_ROW_INKED))
+                           for x in range(0, image.shape[1] - width + 1, width)] + [np.zeros(0)])
+    plausible = gaps[(gaps >= 0.5 * rough) & (gaps <= 2.5 * rough)]
+    if len(plausible) < 4:
+        return None
+    interline = float(np.median(plausible))
+    return interline if np.sum(np.abs(plausible - interline) <= 0.1 * interline) >= 4 else None
+
+
+def darker_than(image: np.ndarray, share: float) -> np.ndarray:
+    """Pixels more than `share` of the way from the crop's paper tone to its ink tone."""
+    ink, paper = np.percentile(image, 1), np.median(image)
+    return image < paper - share * (paper - ink)
+
+
+def run_centres(flags: np.ndarray) -> np.ndarray:
+    """The middle index of each run of True."""
+    edges = np.diff(np.concatenate([[0], flags.astype(np.int8), [0]]))
+    starts, ends = np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)
+    return (starts + ends - 1) / 2
 
 
 def fade_staff_lines(rng: np.random.Generator, image: np.ndarray, packed_masks: np.ndarray) -> np.ndarray:
