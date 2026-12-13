@@ -16,7 +16,8 @@ from collections import Counter, defaultdict
 MAX_SLUR_NUMBER = 16  # MusicXML's number-level
 
 
-SlurMark = tuple[str, str, ET.Element, ET.Element]  # staff, voice, the <slur>, its <notations>
+Place = tuple[int, int]  # a note's measure in the part and its onset there, in <duration> units
+SlurMark = tuple[str, str, ET.Element, ET.Element, Place]  # staff, voice, the <slur>, its <notations>, its note's place
 
 
 def pair_slurs(part: ET.Element) -> None:
@@ -24,7 +25,9 @@ def pair_slurs(part: ET.Element) -> None:
     Within a system, a stop closes the latest slur open in its own voice, or failing that the latest
     open on its staff (a slur from one voice to another). By voice first because a bar's notes come
     voice by voice, not in time: by staff alone, two voices' slurs open at once took each other's
-    stops (Spec 5 p195: a tied pedal chord under a slurred inner voice). Over a system break, only
+    stops (Spec 5 p195: a tied pedal chord under a slurred inner voice). Nor does a stop close a start
+    that sounds after it, read earlier only because its voice came first (10 such pairs on dev,
+    2026-12-12). Over a system break, only
     what each system left unpaired is matched: a start still open at a system's end closes with a
     stop the next system could not pair, by staff alone, since the reader numbers voices afresh in
     each system (Polish 062: phrase slurs from voice 2 into voice 1). A start with no such stop stays
@@ -32,9 +35,10 @@ def pair_slurs(part: ET.Element) -> None:
     a stop further on, as it did by running on into later systems. A stray stop goes."""
     partner_of: dict[ET.Element, ET.Element] = {}  # stop -> start
     carried: list[SlurMark] = []
+    place_of = places(part)
     for notes in notes_by_system(part):
-        left_open, unpaired_stops = paired_within(notes, partner_of)
-        for staff, _, stop, notations in unpaired_stops:
+        left_open, unpaired_stops = paired_within(notes, partner_of, place_of)
+        for staff, _, stop, notations, _ in unpaired_stops:
             start = take_latest(carried, staff)
             if start is None:
                 notations.remove(stop)
@@ -53,31 +57,43 @@ def notes_by_system(part: ET.Element) -> list[list[ET.Element]]:
     return systems
 
 
-def paired_within(notes: list[ET.Element], partner_of: dict) -> tuple[list[SlurMark], list[SlurMark]]:
+def places(part: ET.Element) -> dict[ET.Element, Place]:
+    return {note: (index, onset) for index, measure in enumerate(part.findall("measure"))
+            for note, onset in onsets(measure).items()}
+
+
+def paired_within(notes: list[ET.Element], partner_of: dict,
+                  place_of: dict[ET.Element, Place]) -> tuple[list[SlurMark], list[SlurMark]]:
     """One system's slurs paired (into partner_of); the starts left open and the stops left unpaired."""
     open_marks: list[SlurMark] = []
     unpaired: list[SlurMark] = []
     for note in notes:
-        staff, voice = note.findtext("staff", "1"), note.findtext("voice", "1")
+        staff, voice, place = note.findtext("staff", "1"), note.findtext("voice", "1"), place_of[note]
         for notations in note.findall("notations"):
             for slur in sorted(notations.findall("slur"), key=lambda s: s.get("type") != "stop"):
                 if slur.get("type") == "start":
-                    open_marks.append((staff, voice, slur, notations))
+                    open_marks.append((staff, voice, slur, notations, place))
                     continue
-                start = take_latest(open_marks, staff, voice)
+                start = take_latest(open_marks, staff, voice, sounding_by=place)
                 if start is None:
-                    unpaired.append((staff, voice, slur, notations))
+                    unpaired.append((staff, voice, slur, notations, place))
                 else:
                     partner_of[slur] = start[2]
     return open_marks, unpaired
 
 
-def take_latest(marks: list[SlurMark], staff: str, voice: str | None = None) -> SlurMark | None:
-    """Removes and returns the latest mark on the staff in that voice, or failing that on the staff."""
-    on_staff = [k for k, mark in enumerate(marks) if mark[0] == staff]
+def take_latest(marks: list[SlurMark], staff: str, voice: str | None = None,
+                sounding_by: Place | None = None) -> SlurMark | None:
+    """Removes and returns the latest mark on the staff in that voice, or failing that on the staff; with sounding_by,
+    only among the marks whose notes sound no later than that place."""
+    on_staff = [k for k, mark in enumerate(marks) if mark[0] == staff and sounds_by(mark, sounding_by)]
     same_voice = [k for k in on_staff if marks[k][1] == voice]
     chosen = (same_voice or on_staff or [None])[-1]
     return None if chosen is None else marks.pop(chosen)
+
+
+def sounds_by(mark: SlurMark, place: Place | None) -> bool:
+    return place is None or mark[4] <= place
 
 
 def number_slurs(part: ET.Element, partner_of: dict[ET.Element, ET.Element]) -> None:

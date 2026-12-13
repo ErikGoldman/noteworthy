@@ -91,6 +91,25 @@ class PairSlurs(unittest.TestCase):
         pair_slurs(p)
         self.assertEqual([n for _, _, n in slur_numbers(p)], ["1", "1"])
 
+    def test_a_stop_does_not_close_a_start_that_sounds_after_it(self):
+        # the bar's voice 1 comes first, so its second note's start is read before voice 2's stop on the downbeat
+        p = part(note("C5", voice=1) + note("D5", voice=1, slur="start") + "<backup><duration>4</duration></backup>"
+                 + note("E4", voice=2, slur="stop") + note("F4", voice=2),
+                 note("E5", voice=1, slur="stop"))
+        pair_slurs(p)
+        self.assertEqual(slur_numbers(p), [("D5", "start", "1"), ("E5", "stop", "1")])
+
+    def test_a_stop_in_another_voice_after_its_start_still_closes_it(self):
+        p = part(note("C5", voice=1, slur="start") + note("D5", voice=1) + "<backup><duration>4</duration></backup>"
+                 + note("E4", voice=2) + note("F4", voice=2, slur="stop"))
+        pair_slurs(p)
+        self.assertEqual(slur_numbers(p), [("C5", "start", "1"), ("F4", "stop", "1")])
+
+    def test_a_stop_closes_a_start_on_the_same_beat(self):
+        p = part(note("C5", voice=1, slur="start") + "<backup><duration>2</duration></backup>" + note("E4", voice=2, slur="stop"))
+        pair_slurs(p)
+        self.assertEqual([n for _, _, n in slur_numbers(p)], ["1", "1"])
+
     def test_the_pedal_slur_becomes_a_tie(self):
         p = finished(part(note("D3", voice=5, staff=2, slur="start") + "<backup/>" + note("E2", voice=6, staff=2, slur="start"),
                           note("F3", voice=5, staff=2, slur="stop") + "<backup/>" + note("E2", voice=6, staff=2, slur="stop")))
