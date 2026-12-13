@@ -197,6 +197,9 @@ def load_model(checkpoint: Path, device) -> Seq2Seq | StaffSeq2Seq:
     if args.get("beat_clock"):
         model.enable_beat_clock(Vocab.load(VOCABULARY).tokens)
         model.to(device)
+    if args.get("bookmark"):
+        model.enable_bookmark()
+        model.to(device)
     model.load_state_dict(state["model"])
     return model.eval()
 

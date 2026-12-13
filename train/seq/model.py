@@ -4,6 +4,7 @@ its 2D feature grid. StaffSeq2Seq reads each staff as its own image at a fixed h
 the number of staves, then lets the staves attend to each other column by column."""
 from __future__ import annotations
 
+import logging
 import math
 from dataclasses import dataclass
 
@@ -12,6 +13,7 @@ from torch import nn
 
 from .bar_checks import ReadingChecks
 from .beat_clock import FEATURES as CLOCK_FEATURES, BeatClock
+from .bookmark import HINTED_LAYERS, PLACED_AFTER, WAVES, Bookmark, attended_with_hint, next_words_bookmarks
 from .label_form import LabelForm
 from .staves import STAFF_INTERLINES
 from .vocab import BOS, EOS, PAD
@@ -20,6 +22,11 @@ from .vocab import BOS, EOS, PAD
 COL_STRIDE = 16
 # Strides of the last three stages, by row stride; the stem halves twice before them.
 STAGE_STRIDES = {32: ((2, 2), (2, 2), (2, 1)), 16: ((2, 2), (2, 2), (1, 1)), 8: ((2, 2), (1, 2), (1, 1))}
+# Bookmarks of a given sequence are settled when a pass moves none by more than this (seq.bookmark's marks are waves in
+# [-1, 1]); a pass that has not settled them by MOST_SETTLING_PASSES stops there, counted and logged.
+SETTLED = 0.02
+MOST_SETTLING_PASSES = 32
+LOG = logging.getLogger(__name__)
 
 
 class BasicBlock(nn.Module):
@@ -109,6 +116,10 @@ class _TokenDecoder(nn.Module):
     calls _init_decoder (so Seq2Seq creates its parameters in the order its checkpoints and seeded
     runs were made with), and defines encode(images, widths) -> (memory, memory_padding)."""
 
+    def __init__(self):
+        super().__init__()
+        self.bookmark: Bookmark | None = None   # seq.bookmark, given by _enable_bookmark
+
     def _init_decoder(self, vocab_size: int, dim: int, decoder_layers: int, heads: int, max_tokens: int,
                       dropout: float, rotary: bool = False) -> None:
         """rotary: tokens placed relative to one another (RotaryDecoderLayer), with no embedding of their number."""
@@ -131,22 +142,81 @@ class _TokenDecoder(nn.Module):
         nn.init.zeros_(self.clock_proj.weight)
         nn.init.zeros_(self.clock_proj.bias)
 
-    def embed(self, tokens: torch.Tensor) -> torch.Tensor:
-        """Each token's embedding and, unless the decoder is rotary, its number's."""
+    def _enable_bookmark(self, rows: int) -> None:
+        """Give the decoder the bookmark (seq.bookmark) over a memory of `rows` rows. Its hints start at zero: a model
+        fine-tuned with it starts out reading as the run it came from."""
+        layer = self.decoder.layers[0]
+        self.bookmark = Bookmark(layer.linear1.in_features, layer.multihead_attn.num_heads, rows)
+
+    def embed(self, tokens: torch.Tensor, numbers: torch.Tensor | None = None) -> torch.Tensor:
+        """Each token's embedding and its number's: 0, 1, 2, ... or numbers (B, T) where given (seq.teach_bookmark's
+        moved numbers)."""
         x = self.token_embedding(tokens)
         if self.position_embedding is None:
+            if numbers is not None:
+                raise ValueError("a rotary decoder numbers no words, so there are none to move")
             return x
-        return x + self.position_embedding(torch.arange(tokens.shape[1], device=tokens.device))[None]
+        if numbers is None:
+            return x + self.position_embedding(torch.arange(tokens.shape[1], device=tokens.device))[None]
+        return x + self.position_embedding(numbers)
+
+    def decoder_input(self, tokens: torch.Tensor, numbers: torch.Tensor | None = None) -> torch.Tensor:
+        x = self.embed(tokens, numbers)
+        return x if self.beat_clock is None else x + self.clock_proj(self.beat_clock(tokens))
 
     def decode(self, tokens: torch.Tensor, memory: torch.Tensor, memory_padding: torch.Tensor) -> torch.Tensor:
+        """Logits after each token. With the bookmark, each token's bookmark is the one reading would have given it
+        (settled_bookmarks)."""
+        if self.bookmark is not None:
+            bookmarks = self.settled_bookmarks(tokens, memory, memory_padding)
+            return self.decode_bookmarked(tokens, memory, memory_padding, bookmarks)[0]
         n = tokens.shape[1]
-        x = self.embed(tokens)
-        if self.beat_clock is not None:
-            x = x + self.clock_proj(self.beat_clock(tokens))
+        x = self.decoder_input(tokens)
         causal = torch.triu(torch.ones(n, n, dtype=torch.bool, device=tokens.device), 1)
         x = self.decoder(x, memory, tgt_mask=causal, tgt_key_padding_mask=tokens == PAD,
                          memory_key_padding_mask=memory_padding, tgt_is_causal=True)
         return self.out(self.norm(x))
+
+    def decode_bookmarked(self, tokens: torch.Tensor, memory: torch.Tensor, memory_padding: torch.Tensor,
+                          bookmarks: torch.Tensor, numbers: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor]:
+        """Logits after each token, and each token's place (B, T, cols: seq.bookmark.PlaceHead), given each token's
+        bookmark (B, T, WAVES) and, where given, its number (B, T)."""
+        x, places = self.placed(tokens, memory, memory_padding, bookmarks, numbers)
+        attend = lambda layer, query: layer._mha_block(query, memory, None, memory_padding)
+        for layer in self.decoder.layers[PLACED_AFTER + 1:]:
+            x = decoder_layer(layer, x, tokens, attend)
+        return self.out(self.norm(x)), places
+
+    def placed(self, tokens: torch.Tensor, memory: torch.Tensor, memory_padding: torch.Tensor, bookmarks: torch.Tensor,
+               numbers: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor]:
+        """The decoder's state after the hinted layers, and the place head's (B, T, cols) there."""
+        x = self.decoder_input(tokens, numbers)
+        waves = self.bookmark.memory_waves(memory)
+        for k, hint in zip(HINTED_LAYERS, self.bookmark.hints):
+            hinted = lambda layer, query, hint=hint: layer.dropout2(attended_with_hint(
+                layer.multihead_attn, query, memory, memory_padding, hint(query, bookmarks), waves))
+            x = decoder_layer(self.decoder.layers[k], x, tokens, hinted)
+        return x, self.bookmark.place_head(x, memory, memory_padding)
+
+    @torch.no_grad()
+    def settled_bookmarks(self, tokens: torch.Tensor, memory: torch.Tensor, memory_padding: torch.Tensor) -> torch.Tensor:
+        """(B, T, WAVES) the bookmarks reading would have given these tokens, had it written them: the fixed point of
+        "decode with these bookmarks, take the places it looked at". The k-th pass makes the first k words' right, so
+        T - 1 passes are exact; most sequences settle in far fewer. One stopped at MOST_SETTLING_PASSES unsettled is
+        counted (Bookmark.unsettled) and logged."""
+        marks = memory.new_zeros((*tokens.shape, WAVES), dtype=torch.float32)
+        passes = min(MOST_SETTLING_PASSES, tokens.shape[1] - 1)
+        for _ in range(passes):
+            before = marks
+            marks = self.bookmark.marks(self.placed(tokens, memory, memory_padding, next_words_bookmarks(before))[1])
+            moved = ((marks - before).abs().amax(-1) * (tokens != PAD)).max()
+            if moved < SETTLED:
+                return next_words_bookmarks(marks)
+        if passes < tokens.shape[1] - 1:
+            self.bookmark.unsettled += 1
+            LOG.warning("bookmarks of a %d-word sequence still moved by %.3f after %d passes; used as they stood",
+                        tokens.shape[1], float(moved), passes)
+        return next_words_bookmarks(marks)
 
     def forward(self, images, widths, tokens):
         """Logits predicting tokens[:, 1:] from tokens[:, :-1]."""
@@ -194,6 +264,9 @@ class _TokenDecoder(nn.Module):
         breaks one (seq.bar_checks), among the best 2 * `width` continuations, before `width` are kept.
         With branch_on (a mask over the vocabulary), a branch continues with its likeliest token or a token
         the mask marks, never another."""
+        if self.bookmark is not None:
+            raise NotImplementedError("beam search does not carry each branch's bookmarks: read a bookmarked model "
+                                      "greedily (beam 1, so no reading checks or retries either)")
         prefix = [BOS] + start
         live, ended = [(prefix, 0.0)], []
         while live and len(live[0][0]) < (max_tokens or self.max_tokens) and len(ended) < 2 * width:
@@ -216,6 +289,8 @@ class _TokenDecoder(nn.Module):
         return [seq[1:] for seq, _ in ranked]
 
     def _generate_from(self, memory, padding, max_tokens, starts) -> list[list[int]]:
+        if self.bookmark is not None:
+            return self._generate_bookmarked(memory, padding, max_tokens, starts)
         b, device = memory.shape[0], memory.device
         tokens = torch.tensor([[BOS] + s for s in starts] if starts else [[BOS]] * b, device=device)
         done = torch.zeros(b, dtype=torch.bool, device=device)
@@ -227,6 +302,33 @@ class _TokenDecoder(nn.Module):
             if done.all():
                 break
         return [t[1:].tolist() for t in tokens]
+
+    def _generate_bookmarked(self, memory, padding, max_tokens, starts) -> list[list[int]]:
+        """_generate_from's greedy reading, each new word's bookmark the place the word before it left."""
+        b, device = memory.shape[0], memory.device
+        tokens = torch.tensor([[BOS] + s for s in starts] if starts else [[BOS]] * b, device=device)
+        bookmarks = self.settled_bookmarks(tokens, memory, padding)
+        done = torch.zeros(b, dtype=torch.bool, device=device)
+        for _ in range((max_tokens or self.max_tokens) - tokens.shape[1]):
+            logits, places = self.decode_bookmarked(tokens, memory, padding, bookmarks)
+            nxt = torch.where(done, PAD, logits[:, -1].argmax(-1))
+            tokens = torch.cat([tokens, nxt[:, None]], 1)
+            bookmarks = torch.cat([bookmarks, self.bookmark.marks(places[:, -1:])], 1)
+            done |= nxt == EOS
+            if done.all():
+                break
+        return [t[1:].tolist() for t in tokens]
+
+
+def decoder_layer(layer: nn.TransformerDecoderLayer, x: torch.Tensor, tokens: torch.Tensor, look) -> torch.Tensor:
+    """layer as nn.TransformerDecoderLayer runs it, norm first, with its look at the picture look(layer, query) given.
+    Built on the layer's own blocks (_sa_block, _ff_block), which a RotaryDecoderLayer replaces; the tests hold it to
+    nn.TransformerDecoder's output, so a PyTorch that changes those blocks fails them rather than reading wrong."""
+    n = tokens.shape[1]
+    causal = torch.triu(torch.ones(n, n, dtype=torch.bool, device=tokens.device), 1)
+    x = x + layer._sa_block(layer.norm1(x), causal, tokens == PAD, is_causal=True)
+    x = x + look(layer, layer.norm2(x))
+    return x + layer._ff_block(layer.norm3(x))
 
 
 def only_likeliest_or_marked(scores: torch.Tensor, marked: torch.Tensor) -> torch.Tensor:
@@ -362,6 +464,13 @@ class Seq2Seq(_TokenDecoder):
             self.encoder = nn.TransformerEncoder(_encoder_layer(dim, heads, dropout), encoder_layers,
                                                  enable_nested_tensor=False)
         self._init_decoder(vocab_size, dim, decoder_layers, heads, max_tokens, dropout, rotary=rotary_decoder)
+
+    def enable_bookmark(self) -> None:
+        """The bookmark (seq.bookmark) over this model's memory: rows by columns of a crop of fixed height."""
+        if self.interline_scaled:
+            raise ValueError("the bookmark's place head needs a fixed number of feature rows; an interline-scaled "
+                             "model's vary with the system")
+        self._enable_bookmark(self.height // self.row_stride)
 
     def encode(self, images: torch.Tensor | SystemImages, widths: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Memory (B, rows * cols, dim) and its padding mask (True = padding). An interline_scaled

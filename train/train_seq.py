@@ -16,6 +16,7 @@ positions find_staff_positions.py wrote there (one file per --data and --dev roo
 without positions are left out. Its staves are seq.staff_data.STAFF_HEIGHT tall (--height is
 Seq2Seq's). --staff-samples-only POSITIONS_DIR trains Seq2Seq on the samples such a run keeps, to
 compare the two on the same data.
+--bookmark gives the decoder the bookmark (seq.bookmark), taught on the crops with x files (seq.places, seq.teach_bookmark).
 """
 from __future__ import annotations
 
@@ -39,9 +40,11 @@ from seq.label_form import CLOCK_TOKENS, LabelForm, bars_of
 from seq.meter import METER, PREFIX_LENGTH, without_meter
 from seq.model import Seq2Seq, StaffSeq2Seq
 from seq.ottava import sounding
+from seq.places import PlacedSystems, collate_placed, x_file
 from seq.staff_data import (MAX_SYSTEM_HEIGHT, InterlineSystemDataset, StaffDataset, collate_staves,
                              collate_systems, load_positions)
 from seq.barlines import without_barlines
+from seq.teach_bookmark import BOOKMARK_LR_FACTOR, BookmarkTeaching, without_grad_uncached
 from seq.time_symbols import without_time_symbols
 from seq.tuplet_numbers import without_hidden_numbers
 from seq.vocab import PAD, Vocab
@@ -142,12 +145,7 @@ def with_own_readings(model, memory, padding, tokens: torch.Tensor, vocab: Vocab
     one wrong token does not lead it astray (scheduled sampling, two passes). <bos> and a meter
     prefix, which the model is given, are kept, and so is padding."""
     inputs = tokens[:, :-1]
-    # Uncached: autocast keeps each weight's cast for the rest of the step, and before torch 2.11 one
-    # first made under no_grad carries no gradient, so the second pass would leave the decoder's
-    # weights untrained (the first run of this on torch 2.8, 2026-11-15).
-    device = inputs.device.type
-    with torch.no_grad(), torch.autocast(device, dtype=torch.get_autocast_dtype(device),
-                                         enabled=torch.is_autocast_enabled(device), cache_enabled=False):
+    with without_grad_uncached(inputs.device):
         logits = model.decode(inputs, memory, padding)
         sampled = torch.distributions.Categorical(logits=logits.float()).sample()
     swap = torch.rand(inputs.shape, device=inputs.device) < share
@@ -179,9 +177,10 @@ def weights_for_model(weights: dict, model: Seq2Seq) -> dict:
 
 
 def new_modules_as_built(weights: dict, model: Seq2Seq) -> dict:
-    """The model's inputs the run lacks (the beat clock's projection), as the model built them: they start at
-    zero, so the model starts reading as the run did."""
-    return {name: value for name, value in model.state_dict().items() if name.startswith("clock_proj.") and name not in weights}
+    """The model's inputs the run lacks (the beat clock's projection, the bookmark), as the model built them: they start
+    at zero, so the model starts reading as the run did."""
+    return {name: value for name, value in model.state_dict().items()
+            if name.startswith(("clock_proj.", "bookmark.")) and name not in weights}
 
 
 def new_layers_as_identity(weights: dict, model: Seq2Seq) -> dict:
@@ -250,6 +249,31 @@ def ser(model: Seq2Seq, loader, vocab: Vocab, device) -> float:
             total += len(gold)
     model.train()
     return errors / max(1, total)
+
+
+# --bookmark's options, the pilots' values (scratch/2026-12-11_bookmark_long) but for the offset, which is asked for.
+BOOKMARK_DEFAULTS = {"place_weight": 0.2, "withheld_bookmarks": 0.15, "offset_numbers": 0.0}
+
+
+def taught_crops(items: list) -> str:
+    """How many of the training crops have x files (seq.places), set by set, for the log."""
+    counts: dict[str, list[int]] = {}
+    for sample in items:
+        count = counts.setdefault(sample.lmx.parents[2].name, [0, 0])
+        count[0] += x_file(sample.lmx).exists()
+        count[1] += 1
+    taught = sum(c for c, _ in counts.values())
+    return f"{taught} of {len(items)} crops taught the place: " + ", ".join(f"{name} {c}/{n}" for name, (c, n) in counts.items() if c)
+
+
+def optimizer(model: Seq2Seq, lr: float) -> torch.optim.Optimizer:
+    """AdamW, the bookmark's own weights at BOOKMARK_LR_FACTOR times lr."""
+    if model.bookmark is None:
+        return torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
+    new = {id(p) for p in model.bookmark.parameters()}
+    return torch.optim.AdamW([{"params": [p for p in model.parameters() if id(p) not in new]},
+                              {"params": list(model.bookmark.parameters()), "lr": lr * BOOKMARK_LR_FACTOR}],
+                             lr=lr, weight_decay=0.01)
 
 
 def main() -> None:
@@ -332,6 +356,17 @@ def main() -> None:
                     help="StaffSeq2Seq: columns the attention across staves takes together; 0: none")
     ap.add_argument("--staff-outward", type=float, default=0.0,
                     help="StaffSeq2Seq: interlines the top and bottom staves' crops slide away from the system")
+    ap.add_argument("--bookmark", action="store_true",
+                    help="Seq2Seq: the decoder told where it stood one word earlier (seq.bookmark), its place taught on "
+                         "the crops with x files (<sample>.x.json, build_seq_dataset.py --note-x)")
+    ap.add_argument("--place-weight", type=float,
+                    help=f"with --bookmark: the place loss's weight beside the words' (default {BOOKMARK_DEFAULTS['place_weight']})")
+    ap.add_argument("--withheld-bookmarks", type=float,
+                    help="with --bookmark: share of crops given no bookmark, so that the model reads without one too "
+                         f"(default {BOOKMARK_DEFAULTS['withheld_bookmarks']})")
+    ap.add_argument("--offset-numbers", type=float,
+                    help="with --bookmark: share of the taught crops given a bookmark whose words' numbers are all moved "
+                         f"up by one amount, 0-100 (seq.teach_bookmark; default {BOOKMARK_DEFAULTS['offset_numbers']})")
     ap.add_argument("--print-args", action="store_true",
                     help="print the options as a checkpoint records them (its 'args') and stop, to diff a recipe")
     args = ap.parse_args()
@@ -368,6 +403,20 @@ def main() -> None:
         ap.error("--rotary-decoder is Seq2Seq's")
     if args.staves and args.staff_samples_only:
         ap.error("--staff-samples-only is for Seq2Seq; --staves already keeps only those samples")
+    bookmark_options = {name: getattr(args, name) for name in BOOKMARK_DEFAULTS}
+    if not args.bookmark and any(value is not None for value in bookmark_options.values()):
+        ap.error("--place-weight, --withheld-bookmarks and --offset-numbers are --bookmark's")
+    if args.bookmark:
+        vars(args).update({name: BOOKMARK_DEFAULTS[name] if value is None else value for name, value in bookmark_options.items()})
+    if args.bookmark and (args.staves or args.interline_scale):
+        ap.error("--bookmark is Seq2Seq's on crops of a fixed height (seq.data.SystemDataset)")
+    if args.bookmark and (args.canonical_gaps or args.interleaved):
+        ap.error("--bookmark's places follow the label's notes and rests as written; --canonical-gaps and "
+                 "--interleaved rewrite them")
+    if args.bookmark and args.own_readings:
+        ap.error("--own-readings with --bookmark is not built: the sampled words would need their own bookmarks")
+    if args.offset_numbers and args.rotary_decoder:
+        ap.error("--offset-numbers moves the words' numbers, which a --rotary-decoder does not have")
     if print_only:
         print(json.dumps(plain(vars(args)), indent=1))
         return
@@ -424,12 +473,20 @@ def main() -> None:
                         decoder_layers=args.decoder_layers, label_form=form, rotary_decoder=args.rotary_decoder)
     if args.beat_clock:
         model.enable_beat_clock(vocab.tokens)
-    train = torch.utils.data.DataLoader(dataset(train_items, True), batch_size=args.batch,
-                                        shuffle=True, num_workers=args.workers, collate_fn=batched, drop_last=True,
+    teaching = None
+    if args.bookmark:
+        model.enable_bookmark()
+        teaching = BookmarkTeaching(args.withheld_bookmarks, args.offset_numbers,
+                                    torch.Generator(device).manual_seed(args.seed))
+        print(taught_crops(train_items))
+    train_data = PlacedSystems(dataset(train_items, True), vocab) if args.bookmark else dataset(train_items, True)
+    train = torch.utils.data.DataLoader(train_data, batch_size=args.batch,
+                                        shuffle=True, num_workers=args.workers,
+                                        collate_fn=collate_placed if args.bookmark else batched, drop_last=True,
                                         persistent_workers=True)
     dev = torch.utils.data.DataLoader(dataset(dev_items, False), batch_size=32, num_workers=4, collate_fn=batched)
     model = model.to(device)
-    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
+    opt = optimizer(model, args.lr)
     schedule = lambda s: min(1.0, s / args.warmup) * 0.5 * (1 + math.cos(math.pi * min(1.0, s / args.steps)))
     sched = torch.optim.lr_scheduler.LambdaLR(opt, schedule)
     args.out.mkdir(parents=True, exist_ok=True)
@@ -454,15 +511,21 @@ def main() -> None:
     weights = token_weights(vocab, args.clock_weight).to(device)
     started, seen = time.time(), 0
     while step < args.steps:
-        for images, widths, tokens in train:
+        for images, widths, tokens, *places in train:
             images, tokens = images.to(device, non_blocking=True), tokens.to(device, non_blocking=True)
             with torch.autocast("cuda", dtype=torch.bfloat16):
                 memory, padding = model.encode(images, widths)
-                inputs = (with_own_readings(model, memory, padding, tokens, vocab,
-                                            own_readings_share(step, args.steps, args.own_readings))
-                          if args.own_readings else tokens[:, :-1])
-                logits = model.decode(inputs, memory, padding)
+                if teaching is None:
+                    inputs = (with_own_readings(model, memory, padding, tokens, vocab,
+                                                own_readings_share(step, args.steps, args.own_readings))
+                              if args.own_readings else tokens[:, :-1])
+                    logits, place = model.decode(inputs, memory, padding), None
+                else:
+                    logits, place = teaching.decode(model, tokens, memory, padding,
+                                                    places[0].to(device, non_blocking=True), widths.to(device))
             loss = weighted_loss(logits, targets_of(tokens, vocab), weights)
+            if place is not None:
+                loss = loss + args.place_weight * place
             opt.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -472,7 +535,8 @@ def main() -> None:
             step += 1
             seen += tokens.shape[0]
             if step % 100 == 0:
-                print(f"step {step} loss {loss.item():.4f} lr {sched.get_last_lr()[0]:.2e} "
+                placing = f" place {place.item():.4f}" if place is not None else ""
+                print(f"step {step} loss {loss.item():.4f}{placing} lr {sched.get_last_lr()[0]:.2e} "
                       f"{seen / (time.time() - started):.0f} samples/s", flush=True)
             if step % args.eval_every == 0 or step == args.steps:
                 dev_ser = ser(average, dev, vocab, device)

@@ -49,6 +49,8 @@ def decode_layers(model, tokens: torch.Tensor, memory: torch.Tensor, memory_padd
                   memory_mask: torch.Tensor | None = None, want_attention: bool = False):
     """model.decode's logits (and, if wanted, the cross-attention (B, T, S) of LOCATING_LAYERS, heads
     averaged and summed), with memory_mask (B * heads, T, S), True = hidden, on every layer's."""
+    if model.bookmark is not None:
+        raise NotImplementedError("decode_layers runs the plain decoder; a bookmarked model's hinted layers are not built here")
     n = tokens.shape[1]
     x = model.embed(tokens)
     causal = torch.triu(torch.ones(n, n, dtype=torch.bool, device=tokens.device), 1)

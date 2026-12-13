@@ -459,7 +459,8 @@ def transcribe_pages(args, model, vocab, device, cropping) -> None:
         (args.out / f"{image.stem}.musicxml").write_text(musicxml)
         (args.out / f"{image.stem}.counting.json").write_text(json.dumps(tally))
         spent = f", reader's choice {choice.seconds - seconds:.1f} s" if choice else ""
-        print(image.stem, f"{len(systems)} systems, {retried(read)}, {mended} beams mended, {tally.line()}{spent}",
+        unsettled = f", {model.bookmark.unsettled} unsettled bookmarks so far" if model.bookmark else ""
+        print(image.stem, f"{len(systems)} systems, {retried(read)}, {mended} beams mended, {tally.line()}{spent}{unsettled}",
               flush=True)
 
 
