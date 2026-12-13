@@ -92,7 +92,7 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import cairosvg
@@ -123,6 +123,7 @@ from seq.tuplet_numbers import HIDDEN, START, starts_hidden_tuplet
 from seq.tuplet_svg import restyle_tuplets
 from seq.v_accents import V_ACCENT_DRAWINGS
 from seq import cross_staff_rests, staccatissimo
+from seq.drawn_arcs import tag_arc_notes, with_arcs_as_drawn
 from seq.grace_slash import SlashCounts, tag_slashed_graces, with_slashes_as_drawn
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -142,6 +143,7 @@ UNREAD_ACCENTS_LOG = "unread_accents.txt"  # in a score's directory: each system
 KEPT_OUT_LOG = "kept_out.json"  # in a score's directory: systems drawn but dropped by --fewest-bars or --widest, by reason
 CROSS_STAFF_RESTS_LOG = "cross_staff_rests.json"  # in a score's directory: moved_rests_sample's counts
 GRACE_SLASHES_LOG = "grace_slashes.json"  # in a score's directory: its written samples' seq.grace_slash counts
+ARCS_LOG = "arcs.json"  # in a score's directory: its written samples' seq.drawn_arcs counts
 PART_NAME_HIDDEN = 0.85    # only a score's first system shows the instrument name
 KEEP_FIRST_TUPLET_NUMBER = 0.5
 TUPLET_NUMBERS_HIDDEN = 0.2  # of systems with tuplets, as engravers do once a passage settles
@@ -899,6 +901,7 @@ class Sample:
     drawn: DrawnSystem
     lmx: str
     slashes: SlashCounts = SlashCounts()
+    arcs: Counter = field(default_factory=Counter)
 
 
 @dataclass(frozen=True)
@@ -945,7 +948,8 @@ class SystemDrawing:
                 or not ottavas_drawn_as_labelled(self.tk, label_part, neighbours or (0, 0))):
             return None
         labelled, slashes = with_slashes_as_drawn(label_part, rendered.svg)
-        return Sample(rendered, linearize(labelled, self.with_staccatissimo), slashes)
+        labelled, arcs = with_arcs_as_drawn(labelled, self.tk.getMEI(), rendered.svg)
+        return Sample(rendered, linearize(labelled, self.with_staccatissimo), slashes, arcs)
 
 
 def moved_rests_sample(drawing: SystemDrawing, name: str, rng: random.Random, counts: Counter) -> Sample | None:
@@ -1002,6 +1006,7 @@ def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool
             return 0
         without_octave_clefs(part)
         tag_slashed_graces(part)
+        tag_arc_notes(part)
         break_into_systems(part, rng, cut.bars)
         systems = [s for page in split_part_to_systems(part) for s in page.systems]
         in_order = list(systems)
@@ -1019,6 +1024,7 @@ def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool
     written = 0
     rest_counts = Counter()
     slash_counts = Counter()
+    arc_counts = Counter()
     kept_out = Counter()
     for system in systems:
         if written == k:
@@ -1063,6 +1069,7 @@ def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool
             continue
         write_sample(partial / f"s{written}", sample.drawn.image, sample.drawn.staves, sample.drawn.x, sample.lmx)
         slash_counts.update(sample.slashes.as_dict())
+        arc_counts.update(sample.arcs)
         written += 1
     if rest_counts:
         (partial / CROSS_STAFF_RESTS_LOG).write_text(json.dumps(rest_counts, sort_keys=True))
@@ -1070,6 +1077,8 @@ def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool
         (partial / KEPT_OUT_LOG).write_text(json.dumps(kept_out, sort_keys=True))
     if any(slash_counts.values()):
         (partial / GRACE_SLASHES_LOG).write_text(json.dumps(slash_counts, sort_keys=True))
+    if arc_counts:
+        (partial / ARCS_LOG).write_text(json.dumps(arc_counts, sort_keys=True))
     partial.rename(target)
     return written
 
@@ -1189,6 +1198,7 @@ def main() -> None:
     if cut.fewest_bars is not None or cut.widest is not None:
         print(f"systems drawn and dropped (samples/*/{KEPT_OUT_LOG}): {dict(logged_counts(args.out, kept, KEPT_OUT_LOG))}")
     print(f"grace slashes (samples/*/{GRACE_SLASHES_LOG}): {dict(logged_counts(args.out, kept, GRACE_SLASHES_LOG))}")
+    print(f"slur and tie marks (samples/*/{ARCS_LOG}): {dict(logged_counts(args.out, kept, ARCS_LOG))}")
 
 
 if __name__ == "__main__":

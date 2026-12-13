@@ -35,6 +35,17 @@ build_crops pdmx_xs_rests --cross-staff-rests
 build_crops beams_xs_rests --systems-per-score 2 --thick-beams --cross-staff-rests
 build_crops round_xs_rests --systems-per-score 2 --thick-beams --round-heads --cross-staff-rests
 build_crops marks_xs_rests --systems-per-score 2 --thick-beams --marks --cross-staff-rests
+# pdmx_xs_rests again with each label head's x across its crop beside it (<sample>.x.json, seq.note_x), the crops the
+# same to the byte: train_seq.py --bookmark teaches the reader its place on the crops that have them. "_arcs": built
+# after labels came to mark only the slurs and ties the crop draws (seq.drawn_arcs, 2026-12-12), as every set built
+# from then on does; pdmx_xs_rests_x is the set with x before it.
+build_crops pdmx_xs_rests_arcs --cross-staff-rests --note-x
+# Long systems, 7-12 bars, one a score, none shorter or wider than a 512-row model reads unsqueezed (a reader trained on
+# 2-6 bars loses bars on them: Solution Review "skipped and repeated bars", EXPERIMENTS.md 2026-12-11 and 12-12), with x.
+# "_arcs" as above. The sets before it: pdmx_long_systems kept a score's short last system (3,899 of 13,324 under 7
+# bars), pdmx_long_systems_v2 the marks of undrawn arcs.
+build_crops pdmx_long_systems_arcs --systems-per-score 1 --bars-per-system 7-12 --fewest-bars 7 --widest 8 --cross-staff-rests \
+  --note-x
 # Prints often number the first tuplets of a run and no more: systems with tuplets, numbers hidden.
 build_crops unmarked --systems-per-score 2 --unmarked-tuplets
 # Figures the prints have and the sources almost never do (MARKS.md, 2026-12-02), each set in the styles its pilot
@@ -129,6 +140,7 @@ done
   "$crops/beams_xs_rests:train" "$crops/round_xs_rests:train" "$crops/marks_xs_rests:train" \
   "$crops/pdmx_slurred_graces:train" "$crops/beams_slurred_graces:train" "$crops/pdmx_cross_staff_rests:train" \
   "$crops/beams_cross_staff_rests:train" "$crops/pdmx_cross_staff_chords_v2:train" \
-  "$crops/pdmx_lone_rests:train" "$olimpic/olimpic-1.0-scanned:dev")
+  "$crops/pdmx_lone_rests:train" "$crops/pdmx_xs_rests_arcs:train" "$crops/pdmx_long_systems_arcs:train" \
+  "$olimpic/olimpic-1.0-scanned:dev")
 (cd "$ROOT/train" && "$PY" find_staff_positions.py "$outer_dev/staff_positions" "$outer_dev/synthetic:dev" \
   "$outer_dev/scanned:dev")
