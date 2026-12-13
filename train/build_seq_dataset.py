@@ -123,6 +123,7 @@ from seq.tuplet_numbers import HIDDEN, START, starts_hidden_tuplet
 from seq.tuplet_svg import restyle_tuplets
 from seq.v_accents import V_ACCENT_DRAWINGS
 from seq import cross_staff_rests, staccatissimo
+from seq.break_slurs import slur_crosses_a_break, with_slurs_as_in_the_score
 from seq.drawn_arcs import tag_arc_notes, with_arcs_as_drawn
 from seq.grace_slash import SlashCounts, tag_slashed_graces, with_slashes_as_drawn
 
@@ -728,23 +729,39 @@ def notes_only_attributes(attributes: ET.Element) -> ET.Element:
 def with_neighbours(systems: list, i: int) -> tuple[ET.Element, tuple[int, int]]:
     """The system's part between the last measure of the system before and the first of the one
     after, each on a line of its own, so that Verovio splits the ties and slurs across the breaks
-    as on a page; and how many measures stand before and after it (the first is also the system's
-    line among those drawn)"""
+    as on a page (its slurs paired as in the whole score, those running further closed in those
+    measures: seq.break_slurs); and how many measures stand before and after it (the first is
+    also the system's line among those drawn)"""
     part = copy.deepcopy(systems[i].part)
     first = part.find("measure")
-    before_count = after_count = 0
+    before = after = None
     if i > 0:
         before = notes_only(systems[i - 1].part.findall("measure")[-1])
         before.insert(0, notes_only_attributes(first.find("attributes")))
         part.insert(list(part).index(first), before)
         first.insert(0, ET.Element("print", {"new-system": "yes"}))
-        before_count = 1
     if i + 1 < len(systems):
         after = notes_only(systems[i + 1].part.find("measure"))
         after.insert(0, ET.Element("print", {"new-system": "yes"}))
         part.append(after)
-        after_count = 1
-    return part, (before_count, after_count)
+    earlier = [m for system in systems[:i] for m in system.part.findall("measure")][:-1]
+    later = [m for system in systems[i + 1:] for m in system.part.findall("measure")][1:]
+    with_slurs_as_in_the_score(part, before, after, earlier, later)
+    return part, (int(before is not None), int(after is not None))
+
+
+def drawn_part_and_line(in_order: list, i: int, label_part: ET.Element, lmx: str
+                        ) -> tuple[ET.Element, tuple[int, int] | None]:
+    """What Verovio draws for system i of the score's systems (in_order) with label_part (linearized: lmx) as its
+    label part, and the measures drawn before and after it (with_neighbours) when a tie or slur runs on from or into
+    the systems beside it: a tie as the label shows (open_at_an_edge), a slur as the score pairs it, which the label's
+    count of slur marks misses where a continued slur's stop and an open one's start cancel out."""
+    systems = list(in_order)
+    systems[i] = copy.copy(systems[i])
+    systems[i].part = label_part
+    if not open_at_an_edge(lmx) and not slur_crosses_a_break([s.part for s in systems], i):
+        return label_part, None
+    return with_neighbours(systems, i)
 
 
 def only_line(svg: bytes, line: int) -> bytes:
@@ -916,14 +933,7 @@ class SystemDrawing:
     with_staccatissimo: bool
 
     def drawn_part_and_line(self, label_part: ET.Element, lmx: str) -> tuple[ET.Element, tuple[int, int] | None]:
-        """What Verovio draws for the system with label_part as its label part, and the measures drawn before and
-        after it (with_neighbours) when a tie or slur runs on from or into the systems beside it."""
-        if not open_at_an_edge(lmx):
-            return label_part, None
-        systems = list(self.in_order)
-        systems[self.i] = copy.copy(systems[self.i])
-        systems[self.i].part = label_part
-        return with_neighbours(systems, self.i)
+        return drawn_part_and_line(self.in_order, self.i, label_part, lmx)
 
     def sample(self, label_part: ET.Element, rng: random.Random) -> Sample | None:
         """The system drawn and labelled from label_part, or None where it is not drawn as labelled."""

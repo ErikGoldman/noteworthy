@@ -41,6 +41,7 @@ import verovio
 
 import build_seq_dataset as b
 from omr.pieces import pdmx_license_conflicts
+from seq.drawn_arcs import tag_arc_notes
 from seq.grace_slash import tag_slashed_graces
 from seq.slurred_graces import places, slurred_graces
 from seq.tuplet_display import ScoreTuplets, TupletDrawing
@@ -48,6 +49,7 @@ from seq.tuplet_display import ScoreTuplets, TupletDrawing
 HELD_OUT = range(6400, 7000)  # the rebuild's held-out render probe: the same scores as grace Q22's
 TUPLETS = TupletDrawing(None, False)
 ADDED_GRACE_TAG = "nw-slash-added-"  # seq.grace_slash ids of the graces slurred_graces puts in
+ADDED_ARC_TAG = "nw-arc-added-"  # seq.drawn_arcs ids of its slurred graces not slashed
 
 
 def has_a_place(system) -> bool:
@@ -72,6 +74,7 @@ def graced_sample(drawing: b.SystemDrawing, tuplets: ScoreTuplets, rng: random.R
         outcome["no grace"] += 1
         return None
     tag_slashed_graces(graced, ADDED_GRACE_TAG)
+    tag_arc_notes(graced, ADDED_ARC_TAG)
     if len(b.linearize(graced).split()) > b.MAX_TOKENS:
         outcome["graced too long"] += 1
         return None
@@ -85,6 +88,7 @@ def graced_sample(drawing: b.SystemDrawing, tuplets: ScoreTuplets, rng: random.R
     outcome["figures"] += counts.figures
     outcome.update(counts.by)
     outcome.update(sample.slashes.as_dict())
+    outcome.update(sample.arcs)
     return sample
 
 
@@ -96,6 +100,7 @@ def draw_systems(index: int, source: str, k: int, style: b.Style, rng: random.Ra
         return
     b.without_octave_clefs(part)
     tag_slashed_graces(part)
+    tag_arc_notes(part)
     b.break_into_systems(part, rng)
     in_order = [s for page in b.split_part_to_systems(part) for s in page.systems]
     tuplets = ScoreTuplets.drawn(TUPLETS, rng)

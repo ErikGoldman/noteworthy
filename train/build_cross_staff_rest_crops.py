@@ -37,6 +37,7 @@ import verovio
 import build_seq_dataset as b
 from omr.pieces import pdmx_license_conflicts
 from seq import cross_staff_rests
+from seq.drawn_arcs import tag_arc_notes
 from seq.grace_slash import tag_slashed_graces
 from seq.tuplet_display import ScoreTuplets, TupletDrawing
 
@@ -76,6 +77,7 @@ def draw_systems(index: int, source: str, k: int, renders: int, style: b.Style, 
         return
     b.without_octave_clefs(part)
     tag_slashed_graces(part)
+    tag_arc_notes(part)
     b.break_into_systems(part, rng)
     in_order = [s for page in b.split_part_to_systems(part) for s in page.systems]
     tuplets = ScoreTuplets.drawn(TUPLETS, rng)
@@ -104,6 +106,7 @@ def draw_systems(index: int, source: str, k: int, renders: int, style: b.Style, 
             if sample is not None:
                 b.write_sample(target / f"s{written}", sample.drawn.image, sample.drawn.staves, None, sample.lmx)
                 outcome.update(sample.slashes.as_dict())
+                outcome.update(sample.arcs)
                 outcome["crops"] += 1
                 written += 1
 

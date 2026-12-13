@@ -3,8 +3,10 @@ MARKS.md 2026-12-12).
 
 A system whose slur or tie runs on from the system before or into the one after is drawn between one neighbouring bar
 on each side (build_seq_dataset.with_neighbours), so that Verovio splits the arc at the break as a page does; the crop
-keeps the system's own line. A slur whose other end lies further away than that bar has no arc in the drawing at all,
+keeps the system's own line. A slur whose other end lies further away than that bar had no arc in the drawing at all,
 yet the label kept its mark: 25% of the marks of slurs crossing a break, 1.8% of all slur marks on 400 PDMX scores.
+Since 2026-12-13 such a slur is closed in the bar beside and drawn as its half arc (seq.break_slurs); a mark is still
+dropped where no arc is drawn for it, as for a slur with no other end in the score.
 
 The drawing decides, as it does for grace slashes (seq.grace_slash): every note with a slur or tie mark carries an id
 into the MusicXML Verovio draws (tag_arc_notes); Verovio's MEI names each arc's two notes (or chords), and its SVG draws
@@ -35,13 +37,13 @@ def arc_marks(note: ET.Element) -> list[ET.Element]:
     return [mark for kind in ARCS for mark in note.findall(f"notations/{kind}") if mark.get("type") in ("start", "stop")]
 
 
-def tag_arc_notes(part: ET.Element) -> int:
-    """Gives each note with a slur or tie mark and no id yet the id `TAG<k>`, which Verovio keeps; returns how many.
+def tag_arc_notes(part: ET.Element, prefix: str = TAG) -> int:
+    """Gives each note with a slur or tie mark and no id yet the id `prefix<k>`, which Verovio keeps; returns how many.
     Called once on a score's whole part, so that the ids are unique across its systems (a slashed grace keeps its own:
-    seq.grace_slash)."""
+    seq.grace_slash), and again with a prefix of its own for notes added later (seq.slurred_graces)."""
     untagged = [note for note in part.iter("note") if arc_marks(note) and not note.get("id")]
     for k, note in enumerate(untagged):
-        note.set("id", f"{TAG}{k}")
+        note.set("id", f"{prefix}{k}")
     return len(untagged)
 
 

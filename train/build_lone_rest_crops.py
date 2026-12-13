@@ -39,6 +39,7 @@ import verovio
 
 import build_seq_dataset as b
 from omr.pieces import pdmx_license_conflicts
+from seq.drawn_arcs import tag_arc_notes
 from seq.grace_slash import tag_slashed_graces
 from seq.lone_rests import candidates, drawn_as_intended, hide_rests_beside_lone_notes
 from seq.tuplet_display import ScoreTuplets, TupletDrawing
@@ -73,6 +74,7 @@ def hidden_sample(drawing: b.SystemDrawing, tuplets: ScoreTuplets, rng: random.R
     outcome["rests hidden"] += sum(len(c.rests) for c in found)
     outcome.update(f"stretches {c.form} {c.position} staff {c.staff}" for c in found)
     outcome.update(sample.slashes.as_dict())
+    outcome.update(sample.arcs)
     return sample
 
 
@@ -84,6 +86,7 @@ def draw_systems(index: int, source: str, k: int, style: b.Style, rng: random.Ra
         return
     b.without_octave_clefs(part)
     tag_slashed_graces(part)
+    tag_arc_notes(part)
     b.break_into_systems(part, rng)
     in_order = [s for page in b.split_part_to_systems(part) for s in page.systems]
     tuplets = ScoreTuplets.drawn(TUPLETS, rng)

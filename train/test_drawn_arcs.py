@@ -2,10 +2,10 @@
 python -m unittest test_drawn_arcs
 
 The score: 12 bars of quarters on two staves, systems of 4 bars (breaks before bars 5 and 9). Upper staff slurs:
-A bar 4 beat 3 -> bar 5 beat 2 (its start in the bar drawn before system 2), B bar 3 beat 1 -> bar 6 beat 1 (its start
-further back than that bar: no arc in system 2's drawing), C bar 8 beat 4 -> bar 9 beat 1 (its stop in the bar drawn
-after), D bar 5 beat 1 -> bar 5 beat 4 (within). Ties over both breaks: lower staff bar 4 beat 4 -> bar 5 beat 1, upper
-bar 8 beat 4 -> bar 9 beat 1."""
+A bar 4 beat 3 -> bar 5 beat 2 (its start in the bar drawn before system 2), B bar 3 beat 1 -> bar 6 beat 1 (its ends
+further away than the bars drawn beside systems 1 and 2: closed in them, seq.break_slurs), C bar 8 beat 4 -> bar 9 beat 1
+(its stop in the bar drawn after), D bar 5 beat 1 -> bar 5 beat 4 (within), E bar 10 beat 2 with no stop in the score (no
+arc). Ties over both breaks: lower staff bar 4 beat 4 -> bar 5 beat 1, upper bar 8 beat 4 -> bar 9 beat 1."""
 from __future__ import annotations
 
 import random
@@ -19,7 +19,8 @@ from seq.drawn_arcs import tag_arc_notes
 from seq.tuplet_display import PLAIN_LOOK
 
 SLURS = {(4, 2): ("start", "1"), (5, 1): ("stop", "1"), (3, 0): ("start", "2"), (6, 0): ("stop", "2"),
-         (8, 3): ("start", "1"), (9, 0): ("stop", "1"), (5, 0): ("start", "3"), (5, 3): ("stop", "3")}
+         (8, 3): ("start", "1"), (9, 0): ("stop", "1"), (5, 0): ("start", "3"), (5, 3): ("stop", "3"),
+         (10, 1): ("start", "4")}
 UPPER_TIES = {(8, 3): "start", (9, 0): "stop"}
 LOWER_TIES = {(4, 3): "start", (5, 0): "stop"}
 
@@ -81,23 +82,26 @@ class DrawnArcsTest(unittest.TestCase):
         self.assertEqual([len(s.part.findall("measure")) for s in self.systems], [4, 4, 4])
 
     def test_a_mark_whose_arc_is_not_drawn_is_dropped(self):
-        """System 1 holds B's start (bar 3), whose stop lies past bar 5, the one bar drawn after; system 2 holds B's stop
-        (its bar 2), whose start lies before bar 4. Neither half of B is drawn, so neither label marks it."""
-        self.assertEqual(arcs_of(self.samples[0].lmx), ["4:slur:start", "4:tied:start"])
-        self.assertEqual(self.samples[0].arcs["slur marks not drawn, dropped"], 1)
-        self.assertEqual(self.samples[1].arcs["slur marks not drawn, dropped"], 1)
+        """System 3 holds E's start (its bar 2), which no stop in the score closes: nothing is drawn for it, so its label
+        does not mark it."""
+        self.assertEqual(arcs_of(self.samples[2].lmx), ["1:tied:stop", "1:slur:stop"])
+        self.assertEqual(self.samples[2].arcs["slur marks not drawn, dropped"], 1)
 
     def test_half_arcs_at_the_edges_keep_their_one_mark(self):
-        """System 2: D's start, A's stop (a half arc from the left edge), D's stop, the lower tie's stop; the upper tie's
-        start and C's start (half arcs to the right edge). System 3: C's and the tie's stops (from the left edge)."""
-        self.assertEqual(arcs_of(self.samples[1].lmx),
-                         ["1:slur:start", "1:slur:stop", "1:slur:stop", "1:tied:stop", "4:tied:start", "4:slur:start"])
-        self.assertEqual(arcs_of(self.samples[2].lmx), ["1:tied:stop", "1:slur:stop"])
+        """System 1: B's start (a half arc to the right edge, closed in the bar drawn after), A's start and the lower
+        tie's start. System 2: D's start, A's stop (a half arc from the left edge), D's stop, the lower tie's stop, B's
+        stop (from the left edge, closed in the bar drawn before); the upper tie's start and C's start (half arcs to the
+        right edge)."""
+        self.assertEqual(arcs_of(self.samples[0].lmx), ["3:slur:start", "4:slur:start", "4:tied:start"])
+        self.assertEqual(arcs_of(self.samples[1].lmx), ["1:slur:start", "1:slur:stop", "1:slur:stop", "1:tied:stop",
+                                                        "2:slur:stop", "4:tied:start", "4:slur:start"])
+        for sample in self.samples[:2]:
+            self.assertEqual(sample.arcs["slur marks not drawn, dropped"], 0)
 
     def test_nothing_else_changes(self):
-        """Each label is its source's, B's marks out."""
-        b_marks = [["3:slur:start"], ["2:slur:stop"], []]
-        for system, sample, out in zip(self.systems, self.samples, b_marks):
+        """Each label is its source's, E's mark out."""
+        e_marks = [[], [], ["2:slur:start"]]
+        for system, sample, out in zip(self.systems, self.samples, e_marks):
             self.assertEqual([m for m in arcs_of(B.linearize(system.part)) if m not in out], arcs_of(sample.lmx))
 
     def test_untagged_notes_keep_their_marks_counted(self):

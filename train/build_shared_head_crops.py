@@ -48,6 +48,7 @@ import verovio
 
 import build_seq_dataset as b
 from omr.pieces import pdmx_license_conflicts
+from seq.drawn_arcs import tag_arc_notes, with_arcs_as_drawn
 from seq.grace_slash import SlashCounts, tag_slashed_graces, with_slashes_as_drawn
 from seq.shared_heads import (headless_groups, mark_headless, short_notes_headless, short_voice_crosses_staves,
                               stems_turned)
@@ -60,12 +61,13 @@ HEADLESS_SHOWN = b.Style(headless_stems_shown=True)
 
 @dataclass(frozen=True)
 class Drawing:
-    lmx: str  # grace slashes as drawn (seq.grace_slash)
+    lmx: str  # grace slashes, slurs and ties as drawn (seq.grace_slash, seq.drawn_arcs)
     source_lmx: str  # as the edited part writes it
     image: np.ndarray
     staves: Staves
     hidden: int  # short-note groups Verovio hid, shown again
     slashes: SlashCounts
+    arcs: Counter
 
 
 def turned_one_head(part: ET.Element) -> bool:
@@ -89,7 +91,8 @@ def drawing(tk: verovio.toolkit, system_part: ET.Element, edit: Callable[[ET.Ele
     if groups != marked:
         raise ValueError(f"{groups} headless note groups in the SVG, {marked} marked")
     labelled, slashes = with_slashes_as_drawn(part, rendered.svg)
-    return Drawing(b.linearize(labelled), source_lmx, rendered.image, rendered.staves, hidden, slashes)
+    labelled, arcs = with_arcs_as_drawn(labelled, tk.getMEI(), rendered.svg)
+    return Drawing(b.linearize(labelled), source_lmx, rendered.image, rendered.staves, hidden, slashes, arcs)
 
 
 def systems_of(index: int, source: str) -> list:
@@ -99,6 +102,7 @@ def systems_of(index: int, source: str) -> list:
         return []
     b.without_octave_clefs(part)
     tag_slashed_graces(part)
+    tag_arc_notes(part)
     b.break_into_systems(part, random.Random(index))
     return [s for page in b.split_part_to_systems(part) for s in page.systems]
 
@@ -109,6 +113,7 @@ def write(target: Path, k: int, name: str, drawn: Drawing, outcome: Counter) -> 
     outcome[name] += 1
     outcome["hidden groups shown"] += drawn.hidden > 0
     outcome.update(drawn.slashes.as_dict())
+    outcome.update(drawn.arcs)
 
 
 def draw_system(tk: verovio.toolkit, system_part: ET.Element, seed: int, target: Path, k: int,

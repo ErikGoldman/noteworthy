@@ -45,6 +45,7 @@ import build_seq_dataset as b
 from omr.pieces import pdmx_license_conflicts
 from seq.beamed_graces import graces_in_beamed_groups
 from seq.broken_beams import broken_second_beams
+from seq.drawn_arcs import tag_arc_notes, with_arcs_as_drawn
 from seq.grace_slash import SlashCounts, tag_slashed_graces, with_slashes_as_drawn
 from seq.staff_positions import Staves, staff_count
 from seq.tuplet_display import ScoreTuplets, TupletDrawing
@@ -56,10 +57,11 @@ ADDED_GRACE_TAG = "nw-slash-added-"  # seq.grace_slash ids of the graces graces_
 
 @dataclass(frozen=True)
 class Drawing:
-    lmx: str  # grace slashes as drawn (seq.grace_slash)
+    lmx: str  # grace slashes, slurs and ties as drawn (seq.grace_slash, seq.drawn_arcs)
     image: np.ndarray
     staves: Staves
     slashes: SlashCounts
+    arcs: Counter
 
 
 @dataclass(frozen=True)
@@ -87,17 +89,13 @@ def taken_by_broken_beams_builder(part: ET.Element, rng: random.Random) -> bool:
 def drawn_part_and_line(score: Score, i: int, part: ET.Element, lmx: str) -> tuple[ET.Element, tuple[int, int] | None]:
     """What Verovio draws for system i with `part` as its label part, and its neighbours (b.with_neighbours) when a
     tie or slur runs on from or into the systems beside it."""
-    if not b.open_at_an_edge(lmx):
-        return part, None
-    systems = list(score.in_order)
-    systems[i] = copy.copy(systems[i])
-    systems[i].part = part
-    return b.with_neighbours(systems, i)
+    return b.drawn_part_and_line(score.in_order, i, part, lmx)
 
 
 def drawing(score: Score, i: int, part: ET.Element, lmx: str, hide_name: bool, rng: random.Random) -> Drawing | None:
     """b.build_score's drawing of system i with `part` as its label part (linearized: lmx), or None where that builder
-    drops it (staves not as labelled, ottavas not drawn as labelled); its label's grace slashes are the drawing's."""
+    drops it (staves not as labelled, ottavas not drawn as labelled); its label's grace slashes, slurs and ties are the
+    drawing's."""
     drawn, neighbours = drawn_part_and_line(score, i, part, lmx)
     musicxml_score = b.part_to_score(drawn).getroot()
     if hide_name:
@@ -110,7 +108,8 @@ def drawing(score: Score, i: int, part: ET.Element, lmx: str, hide_name: bool, r
     if not b.ottavas_drawn_as_labelled(score.tk, part, neighbours or (0, 0)):
         return None
     labelled, slashes = with_slashes_as_drawn(part, rendered.svg)
-    return Drawing(b.linearize(labelled), rendered.image, rendered.staves, slashes)
+    labelled, arcs = with_arcs_as_drawn(labelled, score.tk.getMEI(), rendered.svg)
+    return Drawing(b.linearize(labelled), rendered.image, rendered.staves, slashes, arcs)
 
 
 def graced_drawing(score: Score, i: int, rng: random.Random, figure_seed: int, outcome: Counter) -> Drawing | None:
@@ -144,6 +143,7 @@ def graced_drawing(score: Score, i: int, rng: random.Random, figure_seed: int, o
         return None
     outcome["figures"] += figures
     outcome.update(drawn.slashes.as_dict())
+    outcome.update(drawn.arcs)
     return drawn
 
 
@@ -155,6 +155,7 @@ def score_of(index: int, source: str, style: b.Style, rng: random.Random) -> Sco
         return None
     b.without_octave_clefs(part)
     tag_slashed_graces(part)
+    tag_arc_notes(part)
     b.break_into_systems(part, rng)
     systems = [s for page in b.split_part_to_systems(part) for s in page.systems]
     tk = verovio.toolkit()
