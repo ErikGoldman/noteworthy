@@ -22,6 +22,14 @@ build_crops() {
   (cd "$ROOT/train" && "$PY" build_seq_dataset.py --scores "$NW_DATA/render_scores.txt" --out "$crops/$name" \
     --workers "$NW_RENDER_WORKERS" "$@" 2>&1 | grep -v '^\[Warning\]')
 }
+# "_arcs": a set built again after labels came to mark only the slurs and ties the crop draws (seq.drawn_arcs,
+# MARKS.md 2026-12-12 16:00), the crops the same. The builder now labels both copies so; the plain name stays for
+# train_seq.sh until its mix moves to the _arcs sets.
+build_crops_and_arcs() {
+  build_crops "$@"
+  local name=$1; shift
+  build_crops "${name}_arcs" "$@"
+}
 make_score_list
 build_crops pdmx
 build_crops beams --systems-per-score 2 --thick-beams
@@ -32,9 +40,9 @@ build_crops marks --systems-per-score 2 --thick-beams --marks
 # MULTI_VOICE.md 2026-12-07). Every other system is drawn exactly as in the sets above, which build_onestaff_data.sh
 # reads; train_seq.sh trains these.
 build_crops pdmx_xs_rests --cross-staff-rests
-build_crops beams_xs_rests --systems-per-score 2 --thick-beams --cross-staff-rests
-build_crops round_xs_rests --systems-per-score 2 --thick-beams --round-heads --cross-staff-rests
-build_crops marks_xs_rests --systems-per-score 2 --thick-beams --marks --cross-staff-rests
+build_crops_and_arcs beams_xs_rests --systems-per-score 2 --thick-beams --cross-staff-rests
+build_crops_and_arcs round_xs_rests --systems-per-score 2 --thick-beams --round-heads --cross-staff-rests
+build_crops_and_arcs marks_xs_rests --systems-per-score 2 --thick-beams --marks --cross-staff-rests
 # pdmx_xs_rests again with each label head's x across its crop beside it (<sample>.x.json, seq.note_x), the crops the
 # same to the byte: train_seq.py --bookmark teaches the reader its place on the crops that have them. "_arcs": built
 # after labels came to mark only the slurs and ties the crop draws (seq.drawn_arcs, 2026-12-12), as every set built
@@ -47,23 +55,23 @@ build_crops pdmx_xs_rests_arcs --cross-staff-rests --note-x
 build_crops pdmx_long_systems_arcs --systems-per-score 1 --bars-per-system 7-12 --fewest-bars 7 --widest 8 --cross-staff-rests \
   --note-x
 # Prints often number the first tuplets of a run and no more: systems with tuplets, numbers hidden.
-build_crops unmarked --systems-per-score 2 --unmarked-tuplets
+build_crops_and_arcs unmarked --systems-per-score 2 --unmarked-tuplets
 # Figures the prints have and the sources almost never do (MARKS.md, 2026-12-02), each set in the styles its pilot
 # used, tuplet numbers hidden "often" as there: second beams broken inside groups (seq.broken_beams), accents 2 to 5
 # interlines wide (seq.long_accents), stem-up strong accents drawn as a V below with each V note's beamed group
 # dotted (seq.v_accents' dotted-rows, option 2.1b, MARKS.md 2026-12-03; up to 10 systems a score, as few scores have
 # one). 2.1b replaced plain 2.1 (pdmx_v_accents, l_system_mix1202_100k's set) on the same systems, as its pilot did.
-build_crops pdmx_broken_beams --broken-beams --tuplet-hiding often
-build_crops beams_broken_beams --systems-per-score 2 --thick-beams --broken-beams --tuplet-hiding often
-build_crops pdmx_long_accents --long-accents --tuplet-hiding often
-build_crops beams_long_accents --systems-per-score 2 --thick-beams --long-accents --tuplet-hiding often
-build_crops pdmx_v_accents_dotted_rows --systems-per-score 10 --v-accents dotted-rows --tuplet-hiding often
+build_crops_and_arcs pdmx_broken_beams --broken-beams --tuplet-hiding often
+build_crops_and_arcs beams_broken_beams --systems-per-score 2 --thick-beams --broken-beams --tuplet-hiding often
+build_crops_and_arcs pdmx_long_accents --long-accents --tuplet-hiding often
+build_crops_and_arcs beams_long_accents --systems-per-score 2 --thick-beams --long-accents --tuplet-hiding often
+build_crops_and_arcs pdmx_v_accents_dotted_rows --systems-per-score 10 --v-accents dotted-rows --tuplet-hiding often
 # Sixteenth runs shared across the hands or between two voices of a staff (seq.shared_beams; MULTI_VOICE.md, 2026-12-02),
 # in Q13's pilot styles. "_full": the pilot's sets, on scores 1-16,000, hold the plain names.
-build_crops pdmx_shared_beams_full --shared-beams
-build_crops beams_shared_beams_full --systems-per-score 2 --thick-beams --shared-beams
-build_crops round_shared_beams_full --systems-per-score 2 --thick-beams --round-heads --shared-beams
-build_crops marks_shared_beams_full --systems-per-score 2 --thick-beams --marks --shared-beams
+build_crops_and_arcs pdmx_shared_beams_full --shared-beams
+build_crops_and_arcs beams_shared_beams_full --systems-per-score 2 --thick-beams --shared-beams
+build_crops_and_arcs round_shared_beams_full --systems-per-score 2 --thick-beams --round-heads --shared-beams
+build_crops_and_arcs marks_shared_beams_full --systems-per-score 2 --thick-beams --marks --shared-beams
 # One printed notehead serving two voices of different lengths, drawn as one open head in both stem layouts
 # (seq.shared_heads; option 2.8, MULTI_VOICE.md 2026-12-04 13:45 and 2026-12-05). Its own builder: Q14's pilot drew
 # every system that holds such a head, twice, and the set reproduces it.
@@ -141,6 +149,11 @@ done
   "$crops/pdmx_slurred_graces:train" "$crops/beams_slurred_graces:train" "$crops/pdmx_cross_staff_rests:train" \
   "$crops/beams_cross_staff_rests:train" "$crops/pdmx_cross_staff_chords_v2:train" \
   "$crops/pdmx_lone_rests:train" "$crops/pdmx_xs_rests_arcs:train" "$crops/pdmx_long_systems_arcs:train" \
+  "$crops/beams_xs_rests_arcs:train" "$crops/round_xs_rests_arcs:train" "$crops/marks_xs_rests_arcs:train" \
+  "$crops/unmarked_arcs:train" "$crops/pdmx_broken_beams_arcs:train" "$crops/beams_broken_beams_arcs:train" \
+  "$crops/pdmx_long_accents_arcs:train" "$crops/beams_long_accents_arcs:train" "$crops/pdmx_v_accents_dotted_rows_arcs:train" \
+  "$crops/pdmx_shared_beams_full_arcs:train" "$crops/beams_shared_beams_full_arcs:train" "$crops/round_shared_beams_full_arcs:train" \
+  "$crops/marks_shared_beams_full_arcs:train" \
   "$olimpic/olimpic-1.0-scanned:dev")
 (cd "$ROOT/train" && "$PY" find_staff_positions.py "$outer_dev/staff_positions" "$outer_dev/synthetic:dev" \
   "$outer_dev/scanned:dev")
