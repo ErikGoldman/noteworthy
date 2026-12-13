@@ -275,6 +275,9 @@ def main() -> None:
                     help="labels say how many voices each staff holds after each measure (seq.label_form)")
     ap.add_argument("--clock", action="store_true",
                     help="labels mark each whole quarter a voice reaches in its bar (seq.label_form, clock)")
+    ap.add_argument("--dim", type=int, default=384, help="Seq2Seq: the width of the encoder's features and the decoder")
+    ap.add_argument("--heads", type=int, default=8, help="Seq2Seq: attention heads; --dim must divide by them")
+    ap.add_argument("--decoder-layers", type=int, default=6, help="Seq2Seq: the decoder's depth")
     ap.add_argument("--encoder-layers", type=int, default=2,
                     help="the encoder's depth; from a shallower --init run the layers added start as identities")
     ap.add_argument("--interleaved", action="store_true",
@@ -308,6 +311,8 @@ def main() -> None:
                     help="Seq2Seq: attention biased by vertical distance in place of each row's own embedding")
     ap.add_argument("--row-windows", type=int, default=0,
                     help="Seq2Seq, with --relative-rows: encoder attention in bands of this many feature rows")
+    ap.add_argument("--rotary-decoder", action="store_true",
+                    help="Seq2Seq: the decoder's tokens placed relative to one another in place of each number's embedding")
     ap.add_argument("--interline-scale", action="store_true",
                     help="Seq2Seq: each system at staff scale, its height following its staves "
                          "(needs --staff-samples-only for the positions; --height is then the tallest crop)")
@@ -355,6 +360,12 @@ def main() -> None:
         ap.error("--interline-scale needs staff positions: --staff-samples-only DIR")
     if args.staves and args.relative_rows:
         ap.error("--relative-rows is Seq2Seq's: a staff crop's rows already stand at fixed heights")
+    if args.dim % args.heads:
+        ap.error("--dim must divide by --heads")
+    if args.staves and (args.dim, args.heads, args.decoder_layers) != (384, 8, 6):
+        ap.error("--dim, --heads and --decoder-layers are Seq2Seq's")
+    if args.staves and args.rotary_decoder:
+        ap.error("--rotary-decoder is Seq2Seq's")
     if args.staves and args.staff_samples_only:
         ap.error("--staff-samples-only is for Seq2Seq; --staves already keeps only those samples")
     if print_only:
@@ -397,8 +408,10 @@ def main() -> None:
         model = Seq2Seq(len(vocab), max_tokens=args.max_tokens, height=args.height, row_stride=args.row_stride,
                         meter_context=args.meter_context, relative_rows=args.relative_rows,
                         row_windows=args.row_windows, interline_scaled=True, staff_anchored=args.staff_anchored,
-                        encoder_layers=args.encoder_layers,
-                        staff_bands=args.staff_bands, staff_windows=args.staff_windows, label_form=form)
+                        encoder_layers=args.encoder_layers, dim=args.dim, heads=args.heads,
+                        decoder_layers=args.decoder_layers,
+                        staff_bands=args.staff_bands, staff_windows=args.staff_windows, label_form=form,
+                        rotary_decoder=args.rotary_decoder)
     else:
         beam_ink = UnevenBeamInk(args.uneven_beam_ink) if args.uneven_beam_ink else None
         fingering = FingeringBesideHeads(args.fingering_beside_heads) if args.fingering_beside_heads else None
@@ -407,7 +420,8 @@ def main() -> None:
         batched = collate
         model = Seq2Seq(len(vocab), max_tokens=args.max_tokens, height=args.height, row_stride=args.row_stride,
                         meter_context=args.meter_context, relative_rows=args.relative_rows, row_windows=args.row_windows,
-                        encoder_layers=args.encoder_layers, label_form=form)
+                        encoder_layers=args.encoder_layers, dim=args.dim, heads=args.heads,
+                        decoder_layers=args.decoder_layers, label_form=form, rotary_decoder=args.rotary_decoder)
     if args.beat_clock:
         model.enable_beat_clock(vocab.tokens)
     train = torch.utils.data.DataLoader(dataset(train_items, True), batch_size=args.batch,

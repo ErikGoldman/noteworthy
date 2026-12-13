@@ -1,4 +1,4 @@
-"""Tests for seq.model.Seq2Seq's relative rows: no embedding of where a row is, a bias by the
+"""Tests for seq.model.Seq2Seq: the rotary decoder, and relative rows: no embedding of where a row is, a bias by the
 distance between rows in its place, and padding still kept out. Run from train/: python -m
 unittest test_seq_model"""
 from __future__ import annotations
@@ -7,7 +7,8 @@ import unittest
 
 import torch
 
-from seq.model import COL_STRIDE, Seq2Seq, SystemImages, _down_columns
+from seq.model import COL_STRIDE, Seq2Seq, SystemImages, _down_columns, rotated
+from seq.vocab import PAD
 
 VOCAB, HEIGHT = 50, 128
 
@@ -29,6 +30,49 @@ def systems(height: int, centres: list[list[float]], interline: float = 17.0, wi
                         if pixels is None else pixels,
                         torch.tensor([c + [0.0] * (most - len(c)) for c in centres]),
                         torch.tensor([len(c) for c in centres]), torch.full((len(centres),), interline))
+
+
+class RotaryDecoder(unittest.TestCase):
+    def setUp(self):
+        self.model = model(rotary_decoder=True)
+        self.memory, self.padding = self.model.encode(images(), torch.tensor([8 * COL_STRIDE] * 2))
+        self.tokens = torch.randint(4, VOCAB, (2, 12), generator=torch.Generator().manual_seed(2))
+
+    def decoded(self, tokens: torch.Tensor) -> torch.Tensor:
+        return self.model.decode(tokens, self.memory, self.padding)
+
+    def test_the_numbers_embedding_is_all_that_goes(self):
+        plain, rotary = ({n: p.shape for n, p in m.state_dict().items()} for m in (model(), self.model))
+        self.assertEqual({"position_embedding.weight"}, plain.keys() - rotary.keys())
+        self.assertEqual(rotary, {n: s for n, s in plain.items() if n in rotary})
+
+    def test_self_attention_sees_tokens_apart_not_their_numbers(self):
+        """The same tokens further along score alike when they can see only one another."""
+        layer = self.model.decoder.layers[0]
+        g = torch.Generator().manual_seed(3)
+        q, k = torch.randn(1, 4, 1, 8, generator=g), torch.randn(1, 4, 1, 8, generator=g)
+        score = lambda a, b: (rotated(q, torch.tensor([a]), layer.frequencies) * rotated(k, torch.tensor([b]), layer.frequencies)).sum()
+        torch.testing.assert_close(score(7, 2), score(605, 600), rtol=1e-3, atol=1e-3)
+        self.assertFalse(torch.allclose(score(7, 2), score(7, 3)))
+
+    def test_order_matters(self):
+        swapped = self.tokens.clone()
+        swapped[:, [1, 4]] = swapped[:, [4, 1]]
+        self.assertGreater((self.decoded(self.tokens)[:, -1] - self.decoded(swapped)[:, -1]).abs().max().item(), 1e-4)
+
+    def test_later_tokens_and_padding_change_nothing_before_them(self):
+        padded = self.tokens.clone()
+        padded[:, 7:] = PAD
+        torch.testing.assert_close(self.decoded(self.tokens)[:, :7], self.decoded(padded)[:, :7])
+        torch.testing.assert_close(self.decoded(self.tokens)[:, :7], self.decoded(self.tokens[:, :7]))
+
+    def test_unrotated_it_is_pytorchs_layer(self):
+        """With every frequency zero the layer is nn.TransformerDecoderLayer on the same weights."""
+        plain = model()
+        plain.load_state_dict(self.model.state_dict() | {"position_embedding.weight": torch.zeros(32, 32)})
+        for layer in self.model.decoder.layers:
+            layer.frequencies.zero_()
+        torch.testing.assert_close(self.decoded(self.tokens), plain.decode(self.tokens, self.memory, self.padding))
 
 
 class RelativeRows(unittest.TestCase):

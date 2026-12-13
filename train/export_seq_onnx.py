@@ -111,8 +111,13 @@ def main() -> None:
     # Tokens are only ever added at the end (staccatissimo after arc:start), so a model's vocabulary is the start
     # of today's, as long as the model's output has rows.
     rows = len(state["model"]["out.weight"])
+    unexported = [option for option in ("rotary_decoder",) if state["args"].get(option)]
+    if unexported:
+        sys.exit(f"--{', --'.join(o.replace('_', '-') for o in unexported)}: not built in the ONNX graphs or the C++ decoder")
     model = Seq2Seq(rows, max_tokens=state["args"]["max_tokens"], height=state["args"].get("height", 256),
-                    row_stride=state["args"].get("row_stride", 32))
+                    row_stride=state["args"].get("row_stride", 32), dim=state["args"].get("dim", 384),
+                    heads=state["args"].get("heads", 8), decoder_layers=state["args"].get("decoder_layers", 6),
+                    encoder_layers=state["args"].get("encoder_layers", 2))
     model.load_state_dict(state["model"])
     model.eval()
     out.mkdir(parents=True, exist_ok=True)

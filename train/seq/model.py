@@ -66,17 +66,57 @@ def _column_padding(widths: torch.Tensor, cols: int, device) -> torch.Tensor:
     return torch.arange(cols, device=device)[None, :] >= valid_cols[:, None]
 
 
+def rotary_frequencies(head_dim: int) -> torch.Tensor:
+    half = head_dim // 2
+    return 1.0 / 10000 ** (torch.arange(half, dtype=torch.float32) / half)
+
+
+def rotated(x: torch.Tensor, places: torch.Tensor, frequencies: torch.Tensor) -> torch.Tensor:
+    """x (B, heads, L, head_dim) rotated pairwise by each position's place (L,) (rotary position embedding): the score
+    of a rotated query against a rotated key depends on how far apart their places are, not on where they are."""
+    angle = places[:, None].float() * frequencies[None, :]       # (L, head_dim / 2)
+    cos, sin = angle.cos().to(x.dtype), angle.sin().to(x.dtype)
+    even, odd = x[..., 0::2], x[..., 1::2]
+    return torch.stack((even * cos - odd * sin, even * sin + odd * cos), dim=-1).flatten(-2)
+
+
+class RotaryDecoderLayer(nn.TransformerDecoderLayer):
+    """PyTorch's decoder layer, its weights and their initial values unchanged, whose self-attention sees how many tokens
+    apart two tokens are and never a token's own number."""
+
+    def __init__(self, dim: int, heads: int, *args, **kwargs):
+        super().__init__(dim, heads, *args, **kwargs)
+        self.register_buffer("frequencies", rotary_frequencies(dim // heads), persistent=False)
+
+    def _sa_block(self, x: torch.Tensor, attn_mask: torch.Tensor | None, key_padding_mask: torch.Tensor | None,
+                  is_causal: bool = False) -> torch.Tensor:
+        """Always causal, so the masks go unused: padding only ever follows a sequence's tokens, which cannot see it."""
+        if not is_causal:
+            raise ValueError("RotaryDecoderLayer's self-attention is causal only")
+        attention = self.self_attn
+        b, length, d = x.shape
+        q, k, v = (part.view(b, length, attention.num_heads, -1).transpose(1, 2) for part in
+                   nn.functional.linear(x, attention.in_proj_weight, attention.in_proj_bias).chunk(3, dim=-1))
+        places = torch.arange(length, device=x.device)
+        attended = nn.functional.scaled_dot_product_attention(
+            rotated(q, places, self.frequencies), rotated(k, places, self.frequencies), v, is_causal=True,
+            dropout_p=attention.dropout if self.training else 0.0)
+        return self.dropout1(attention.out_proj(attended.transpose(1, 2).reshape(b, length, d)))
+
+
 class _TokenDecoder(nn.Module):
     """The decoder and greedy generation both models share. A subclass builds its encoder, then
     calls _init_decoder (so Seq2Seq creates its parameters in the order its checkpoints and seeded
     runs were made with), and defines encode(images, widths) -> (memory, memory_padding)."""
 
     def _init_decoder(self, vocab_size: int, dim: int, decoder_layers: int, heads: int, max_tokens: int,
-                      dropout: float) -> None:
+                      dropout: float, rotary: bool = False) -> None:
+        """rotary: tokens placed relative to one another (RotaryDecoderLayer), with no embedding of their number."""
         self.token_embedding = nn.Embedding(vocab_size, dim, padding_idx=PAD)
-        self.position_embedding = nn.Embedding(max_tokens, dim)
+        self.position_embedding = None if rotary else nn.Embedding(max_tokens, dim)
+        layer = RotaryDecoderLayer if rotary else nn.TransformerDecoderLayer
         self.decoder = nn.TransformerDecoder(
-            nn.TransformerDecoderLayer(dim, heads, 4 * dim, dropout, batch_first=True, norm_first=True), decoder_layers)
+            layer(dim, heads, 4 * dim, dropout, batch_first=True, norm_first=True), decoder_layers)
         self.norm = nn.LayerNorm(dim)
         self.out = nn.Linear(dim, vocab_size, bias=False)
         self.out.weight = self.token_embedding.weight
@@ -91,9 +131,16 @@ class _TokenDecoder(nn.Module):
         nn.init.zeros_(self.clock_proj.weight)
         nn.init.zeros_(self.clock_proj.bias)
 
+    def embed(self, tokens: torch.Tensor) -> torch.Tensor:
+        """Each token's embedding and, unless the decoder is rotary, its number's."""
+        x = self.token_embedding(tokens)
+        if self.position_embedding is None:
+            return x
+        return x + self.position_embedding(torch.arange(tokens.shape[1], device=tokens.device))[None]
+
     def decode(self, tokens: torch.Tensor, memory: torch.Tensor, memory_padding: torch.Tensor) -> torch.Tensor:
         n = tokens.shape[1]
-        x = self.token_embedding(tokens) + self.position_embedding(torch.arange(n, device=tokens.device))[None]
+        x = self.embed(tokens)
         if self.beat_clock is not None:
             x = x + self.clock_proj(self.beat_clock(tokens))
         causal = torch.triu(torch.ones(n, n, dtype=torch.bool, device=tokens.device), 1)
@@ -204,15 +251,10 @@ class RowRotaryEncoderLayer(nn.Module):
         self.qkv, self.out = nn.Linear(dim, 3 * dim), nn.Linear(dim, dim)
         self.ff = nn.Sequential(nn.Linear(dim, 4 * dim), nn.ReLU(), nn.Dropout(dropout), nn.Linear(4 * dim, dim))
         self.drop1, self.drop2 = nn.Dropout(dropout), nn.Dropout(dropout)
-        half = dim // heads // 2
-        self.register_buffer("frequencies", 1.0 / 10000 ** (torch.arange(half, dtype=torch.float32) / half), persistent=False)
+        self.register_buffer("frequencies", rotary_frequencies(dim // heads), persistent=False)
 
     def rotate(self, x: torch.Tensor, rows: torch.Tensor) -> torch.Tensor:
-        """x (B, heads, L, head_dim) rotated pairwise by each position's row (L,)."""
-        angle = rows[:, None].float() * self.frequencies[None, :]       # (L, head_dim / 2)
-        cos, sin = angle.cos().to(x.dtype), angle.sin().to(x.dtype)
-        even, odd = x[..., 0::2], x[..., 1::2]
-        return torch.stack((even * cos - odd * sin, even * sin + odd * cos), dim=-1).flatten(-2)
+        return rotated(x, rows, self.frequencies)
 
     def forward(self, x: torch.Tensor, rows: torch.Tensor, padding: torch.Tensor) -> torch.Tensor:
         b, length, d = x.shape
@@ -278,13 +320,17 @@ class Seq2Seq(_TokenDecoder):
     (STAFF_INTERLINES), so neighbours' windows overlap as their crops do, each row embedded by its
     offset from the window's own staff; one layer within each window, then one down each column
     across all windows. What is left of StaffSeq2Seq's difference is that the convolutions see the
-    whole system, not each staff alone."""
+    whole system, not each staff alone.
+
+    rotary_decoder: the decoder's tokens placed relative to one another, not by number (RotaryDecoderLayer). With
+    numbers, the reader finds the next bar partly by how many tokens it has written (EXPERIMENTS.md, 2026-12-11)."""
 
     def __init__(self, vocab_size: int, dim: int = 384, encoder_layers: int = 2, decoder_layers: int = 6,
                  heads: int = 8, max_tokens: int = 1024, height: int = 256, row_stride: int = 32, dropout: float = 0.1,
                  meter_context: bool = False, relative_rows: bool = False, row_windows: int = 0,
                  interline_scaled: bool = False, staff_anchored: bool = False, staff_bands: bool = False,
-                 staff_windows: bool = False, max_staves: int = 8, label_form: LabelForm = LabelForm()):
+                 staff_windows: bool = False, max_staves: int = 8, label_form: LabelForm = LabelForm(),
+                 rotary_decoder: bool = False):
         super().__init__()
         if row_windows and not relative_rows:
             raise ValueError("row_windows needs relative_rows: a band's rows have no fixed place in the crop")
@@ -315,7 +361,7 @@ class Seq2Seq(_TokenDecoder):
             self.row_embedding = nn.Parameter(torch.zeros(height // row_stride, dim))
             self.encoder = nn.TransformerEncoder(_encoder_layer(dim, heads, dropout), encoder_layers,
                                                  enable_nested_tensor=False)
-        self._init_decoder(vocab_size, dim, decoder_layers, heads, max_tokens, dropout)
+        self._init_decoder(vocab_size, dim, decoder_layers, heads, max_tokens, dropout, rotary=rotary_decoder)
 
     def encode(self, images: torch.Tensor | SystemImages, widths: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Memory (B, rows * cols, dim) and its padding mask (True = padding). An interline_scaled

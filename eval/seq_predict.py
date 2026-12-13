@@ -190,7 +190,10 @@ def load_model(checkpoint: Path, device) -> Seq2Seq | StaffSeq2Seq:
                         staff_anchored=args.get("staff_anchored", False),
                         staff_bands=args.get("staff_bands", False),
                         staff_windows=args.get("staff_windows", False), encoder_layers=args.get("encoder_layers", 2),
-                        label_form=LabelForm.from_options(args)).to(device)
+                        dim=args.get("dim", 384), heads=args.get("heads", 8),
+                        decoder_layers=args.get("decoder_layers", 6),
+                        label_form=LabelForm.from_options(args),
+                        rotary_decoder=args.get("rotary_decoder", False)).to(device)
     if args.get("beat_clock"):
         model.enable_beat_clock(Vocab.load(VOCABULARY).tokens)
         model.to(device)

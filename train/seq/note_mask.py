@@ -50,7 +50,7 @@ def decode_layers(model, tokens: torch.Tensor, memory: torch.Tensor, memory_padd
     """model.decode's logits (and, if wanted, the cross-attention (B, T, S) of LOCATING_LAYERS, heads
     averaged and summed), with memory_mask (B * heads, T, S), True = hidden, on every layer's."""
     n = tokens.shape[1]
-    x = model.token_embedding(tokens) + model.position_embedding(torch.arange(n, device=tokens.device))[None]
+    x = model.embed(tokens)
     causal = torch.triu(torch.ones(n, n, dtype=torch.bool, device=tokens.device), 1)
     padding = tokens == PAD
     attention = None
