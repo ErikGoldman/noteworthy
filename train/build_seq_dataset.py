@@ -4,6 +4,7 @@ sequence model (train_seq.py).
 usage: build_seq_dataset.py --scores LIST.txt --out DIR [--systems-per-score K] [--workers W]
                             [--unmarked-tuplets] [--thick-beams] [--round-heads] [--marks]
                             [--tuplet-hiding {engravers,often}] [--varied-tuplet-looks] [--cross-staff-rests]
+                            [--bars-per-system LOW-HIGH] [--fewest-bars N] [--widest RATIO]
 
 Held-out scores (omr.held_out) and PDMX scores with a license conflict are left out. Each two-staff (piano) part is cut into systems of a few measures, which OLiMPiC's code
 turns into self-contained parts: clefs and key repeated at each system start, the time
@@ -62,6 +63,12 @@ them, in 2 of 3 systems holding such a rest (chosen by a hash, no random draw), 
 on its staff; otherwise, and in the other systems, the system is drawn as written, exactly as without the option
 (seq.cross_staff_rests; rests Solution Review option 2.1, MULTI_VOICE.md 2026-12-07). Each score's outcomes are counted
 in its directory (CROSS_STAFF_RESTS_LOG) and summed at the end.
+
+--bars-per-system puts another number of bars on a system (2-6 by default; 7-12 for long systems, on which a reader
+trained on 2-6 loses bars: EXPERIMENTS.md 2026-12-11). A score's last system holds what is left, so a set of long
+systems also needs --fewest-bars, which drops a system with fewer bars and draws the score's next one instead. --widest does the same for a crop wider than that many times its height: a 512-row
+model squeezes a crop wider than 8 heights (seq.data.max_width), as 40% of 7-12-bar systems are. Each score's drops
+are counted in its directory (KEPT_OUT_LOG) and summed at the end.
 
 Labels give pitches as printed, ottavas as tokens (seq.ottava).
 
@@ -126,12 +133,13 @@ from app.linearization.vocabulary import PITCH_TOKENS  # noqa: E402
 from app.symbolic.part_to_score import part_to_score  # noqa: E402
 from app.symbolic.split_part_to_systems import split_part_to_systems  # noqa: E402
 
-MEASURES_PER_SYSTEM = (2, 6)
+MEASURES_PER_SYSTEM = (2, 6)  # a system's bars, at random in this range (--bars-per-system)
 MAX_TOKENS = 1000          # the model's sequence limit, with room for <bos>/<eos>
 INTERLINE_PX = (14.0, 26.0)
 MARGIN_INTERLINES = (0.5, 3.0)
 HUNG_SCORE_S = 300         # a score not done by then is hung inside Verovio
 UNREAD_ACCENTS_LOG = "unread_accents.txt"  # in a score's directory: each system dropped for an accent it could not read
+KEPT_OUT_LOG = "kept_out.json"  # in a score's directory: systems drawn but dropped by --fewest-bars or --widest, by reason
 CROSS_STAFF_RESTS_LOG = "cross_staff_rests.json"  # in a score's directory: moved_rests_sample's counts
 GRACE_SLASHES_LOG = "grace_slashes.json"  # in a score's directory: its written samples' seq.grace_slash counts
 PART_NAME_HIDDEN = 0.85    # only a score's first system shows the instrument name
@@ -205,6 +213,29 @@ class Style:
     cross_staff_rests: bool = False  # cross-staff voices' rests drawn on their neighbour's staff (seq.cross_staff_rests)
 
 
+@dataclass(frozen=True)
+class Systems:
+    """How a score is cut into systems, and which drawn systems are kept."""
+    bars: tuple[int, int] = MEASURES_PER_SYSTEM
+    fewest_bars: int | None = None  # a drawn system with fewer bars is dropped, the score's next one drawn
+    widest: float | None = None  # likewise a crop wider than this many times its height
+
+    def kept_out(self, image: np.ndarray, lmx: str) -> str | None:
+        """Why a drawn system is dropped, or None."""
+        if self.fewest_bars is not None and lmx.split().count("measure") < self.fewest_bars:
+            return "too few bars"
+        if self.widest is not None and image.shape[1] > self.widest * image.shape[0]:
+            return "too wide"
+        return None
+
+
+def bar_range(text: str) -> tuple[int, int]:
+    low, high = (int(n) for n in text.split("-"))
+    if not 1 <= low <= high:
+        raise argparse.ArgumentTypeError(f"bars per system are LOW-HIGH with 1 <= LOW <= HIGH, not {text!r}")
+    return low, high
+
+
 def is_training_score(source: str, conflicts: set[str]) -> bool:
     """Not held out, and not a PDMX score with a license conflict (pdmx_license_conflicts)."""
     return bool(source.strip()) and not is_held_out(Path(source)) and Path(source).name not in conflicts
@@ -237,8 +268,8 @@ def without_octave_clefs(part: ET.Element) -> None:
             clef.remove(change)
 
 
-def break_into_systems(part: ET.Element, rng: random.Random) -> None:
-    """Replaces the part's layout with system breaks every few measures."""
+def break_into_systems(part: ET.Element, rng: random.Random, bars: tuple[int, int] = MEASURES_PER_SYSTEM) -> None:
+    """Replaces the part's layout with system breaks every few measures, at random in bars (low, high)."""
     measures = part.findall("measure")
     for m in measures:
         for p in m.findall("print"):
@@ -247,7 +278,7 @@ def break_into_systems(part: ET.Element, rng: random.Random) -> None:
     while k < len(measures):
         if k:
             measures[k].insert(0, ET.Element("print", {"new-system": "yes"}))
-        k += rng.randint(*MEASURES_PER_SYSTEM)
+        k += rng.randint(*bars)
 
 
 def hide_part_name(score: ET.Element) -> None:
@@ -958,9 +989,9 @@ def moved_rests_outcome(drawing: SystemDrawing, moved: ET.Element, rests: list[c
     return sample
 
 
-def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool, bool]) -> int:
+def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool, bool, Systems]) -> int:
     """Renders up to K systems of one score; returns how many."""
-    index, source, out, k, unmarked_tuplets, style, drawing, note_x, with_staccatissimo = job
+    index, source, out, k, unmarked_tuplets, style, drawing, note_x, with_staccatissimo, cut = job
     target = out / "samples" / f"{index:06d}"
     if target.exists():
         return len(list(target.glob("*.lmx")))
@@ -971,7 +1002,7 @@ def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool
             return 0
         without_octave_clefs(part)
         tag_slashed_graces(part)
-        break_into_systems(part, rng)
+        break_into_systems(part, rng, cut.bars)
         systems = [s for page in split_part_to_systems(part) for s in page.systems]
         in_order = list(systems)
         if unmarked_tuplets:
@@ -988,6 +1019,7 @@ def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool
     written = 0
     rest_counts = Counter()
     slash_counts = Counter()
+    kept_out = Counter()
     for system in systems:
         if written == k:
             break
@@ -1025,11 +1057,17 @@ def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool
             continue
         if sample is None:
             continue
+        reason = cut.kept_out(sample.drawn.image, sample.lmx)
+        if reason:
+            kept_out[reason] += 1
+            continue
         write_sample(partial / f"s{written}", sample.drawn.image, sample.drawn.staves, sample.drawn.x, sample.lmx)
         slash_counts.update(sample.slashes.as_dict())
         written += 1
     if rest_counts:
         (partial / CROSS_STAFF_RESTS_LOG).write_text(json.dumps(rest_counts, sort_keys=True))
+    if kept_out:
+        (partial / KEPT_OUT_LOG).write_text(json.dumps(kept_out, sort_keys=True))
     if any(slash_counts.values()):
         (partial / GRACE_SLASHES_LOG).write_text(json.dumps(slash_counts, sort_keys=True))
     partial.rename(target)
@@ -1096,6 +1134,13 @@ def main() -> None:
     ap.add_argument("--staccatissimo", action="store_true",
                     help="label staccatissimo marks with their token (seq.staccatissimo); without it the stroke Verovio "
                          "draws is labelled as nothing")
+    ap.add_argument("--bars-per-system", type=bar_range, default=MEASURES_PER_SYSTEM, metavar="LOW-HIGH",
+                    help=f"bars on a system, at random in this range (default {MEASURES_PER_SYSTEM[0]}-{MEASURES_PER_SYSTEM[1]})")
+    ap.add_argument("--fewest-bars", type=int,
+                    help="drop systems with fewer bars than this, drawing the score's next system instead")
+    ap.add_argument("--widest", type=float,
+                    help="drop crops wider than this many times their height, drawing the score's next system instead "
+                         "(8: what a 512-row model reads unsqueezed, seq.data.max_width)")
     args = ap.parse_args()
     sources = args.scores.read_text().split("\n")
     hung_log = args.out / "hung.txt"
@@ -1108,8 +1153,9 @@ def main() -> None:
                   long_accents=args.long_accents, v_accents=args.v_accents, print_strokes=args.print_strokes,
                   cross_staff_rests=args.cross_staff_rests)
     drawing = TupletDrawing(args.tuplet_hiding, args.varied_tuplet_looks)
+    cut = Systems(args.bars_per_system, args.fewest_bars, args.widest)
     jobs = [(i, s, args.out, args.systems_per_score, args.unmarked_tuplets, style, drawing, args.note_x,
-             args.staccatissimo)
+             args.staccatissimo, cut)
             for i, s in enumerate(sources)
             if s not in hung and is_training_score(s, conflicts)]
     total = 0
@@ -1140,6 +1186,8 @@ def main() -> None:
               f"(samples/*/{UNREAD_ACCENTS_LOG})")
     if style.cross_staff_rests:
         print(f"cross-staff rests (samples/*/{CROSS_STAFF_RESTS_LOG}): {dict(logged_counts(args.out, kept, CROSS_STAFF_RESTS_LOG))}")
+    if cut.fewest_bars is not None or cut.widest is not None:
+        print(f"systems drawn and dropped (samples/*/{KEPT_OUT_LOG}): {dict(logged_counts(args.out, kept, KEPT_OUT_LOG))}")
     print(f"grace slashes (samples/*/{GRACE_SLASHES_LOG}): {dict(logged_counts(args.out, kept, GRACE_SLASHES_LOG))}")
 
 

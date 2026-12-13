@@ -97,7 +97,7 @@ class UnreadAccentDropsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             source, out = Path(tmp) / "score.musicxml", Path(tmp) / "out"
             source.write_text(score())
-            job = (0, str(source), out, 2, False, B.Style(long_accents=True), TupletDrawing(), False, False)
+            job = (0, str(source), out, 2, False, B.Style(long_accents=True), TupletDrawing(), False, False, B.Systems())
             with mock.patch.object(B, "with_long_accents", unreadable):
                 self.assertEqual(B.build_score(job), 0)
             log = out / "samples" / "000000" / B.UNREAD_ACCENTS_LOG
