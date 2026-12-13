@@ -8928,3 +8928,1453 @@ pages are named by dataset id, so they have no known predecessor). Work in scrat
 - **CPU rerun** (counting replayed on the stored readings): -0.051 [-0.105, -0.010], pooled -0.025; two Heller pages
   needed choices the stored pages never made (filled by the replay's fallback, logged), hence the GPU check.
 - With gold's meter standing in (2026-12-08) the estimate was -0.012 pooled: the readings' own bars do better than gold's.
+
+### 2026-12-11 01:05: full run l_system_mix1210_100k on dev; the white floor again; what the bars say about the meter
+
+Times US Eastern. Work: scratch/2026-12-11_full_run_eval/. Run: commit aba3443's recipe (the 1207 recipe plus uneven beam ink 0.25 and
+one-stem cross-staff chords 0.4), 100k steps, seed 0, Vast RTX 5090, finished about 21:30 on 2026-12-10. Gold as before the
+2026-12-10 rulings were landed.
+
+| | default (1207) | new (1210) | change [95% page bootstrap] |
+|---|---|---|---|
+| Polish, 49 pages | 2.830 | 2.735 | -0.094 [-0.355, +0.168] |
+| Spec 5, 90 pages | 3.283 | 3.197 | -0.086 [-0.493, +0.339] |
+| pooled | | | -0.090 [-0.331, +0.165] |
+
+- **Not adopted** (the CI spans 0): the default reader stays l_system_mix1207_100k.
+- **Heller Op. 45 p047 (Lemoine)** 0.60 -> 12.51, 0.067 pooled: its 3/4 read as 2/2, so counting fills no voice. With the meter
+  corrected and recounted: 0.41.
+- **Sources** (pooled, default -> new with p047 corrected): voice 0.421 -> 0.322, beam 0.159 -> 0.119, note missed/extra 0.535 -> 0.494,
+  pitch 0.269 -> 0.239; the rest within 0.03. 63% of what is left is the same kind of edit in the same bar as the default's, 30%
+  another kind in a bar the default also gets wrong, 7% in bars the default has right.
+- **White floor (option B) on this model**, 0.0 crops floored to 5.5 interlines inside the two-height read: pooled +0.043
+  [-0.062, +0.150]. With the default's -0.029 [-0.138, +0.076]: no gain on either model.
+- **The meter from the bars alone** (meter/evidence.py, hand-set likelihoods, dev only): where no time signature is read, pooling every
+  bar of the page names the gold's bar length on 61 of 61 pages (both models); today's per-system guess is wrong on some system of 5 (default)
+  / 6 (new) pages. Worth about -0.02 pooled on the default; a further -0.04 rests on Polish 096, where the replay took the first
+  filling without asking the reader. Whole-piece reading already carries the meter over the same Spec 5 pages.
+  Against a signature that was read, the bars disagree on 4 of the new model's 71 one-signature pages: p047 (the bars right), two
+  pages whose meter seems to change partway, Czerny p041 (the signature right, narrowly).
+- **Bars that do not add up** (meter/ceiling.py): on single-meter pages whose bar count matches the gold, 12% of the default's bars, holding
+  1.04 of the 2.62 pooled cost placed there. An upper bound for any repair of such bars.
+
+### 2026-12-11 01:40: the gold rulings of 2026-12-10 landed; both stored readings rescored
+
+Times US Eastern, bars from 0. Landed 01:16. Work: scratch/2026-12-11_gold_landing/ (land.py made the edits; golddiff.txt is every parsed
+note, sign and slur that changed). No scorer change, no GPU.
+
+- **Gold.** Polish rebuilt into runs/analysis_2026-12-11/gold_rulings/gold_polish_print (15 pages differ; scripts/score_dev.sh's new
+  default); Spec 5 edited on 11 pages of eval/spec5_dev_gold; 20 print fixes added.
+  - Review cards: 30 of the 35 ruled "correct". Not landed, back to the user: 6, 11, 30, 32, 35 (the card showed another note or bar than the
+    disputed one, and there the print agrees with gold). Cards 8, 9, 14, 20: gold stands.
+  - A7, a natural printed once for two voices shown in both: 13 spots. Left: Polish 022 b14 and 083 b10 (one stem printed), 110 b13
+    (gold's A-flat beside A natural: a gold candidate).
+  - A14/A15, signs not drawn on the main note after a signed grace or on a tie's end: 11 print fixes on 4 pages.
+- **Scores** (same readings; page bootstrap):
+
+| | gold before | gold now | change [95%] | pages better / worse |
+|---|---|---|---|---|
+| default (1207), Polish | 2.830 | 2.783 | -0.047 [-0.073, -0.023] | 16 / 0 |
+| default (1207), Spec 5 | 3.283 | 3.270 | -0.013 [-0.024, -0.004] | 12 / 0 |
+| new (1210), Polish | 2.735 | 2.689 | -0.047 [-0.075, -0.022] | 16 / 0 |
+| new (1210), Spec 5 | 3.197 | 3.184 | -0.013 [-0.024, -0.004] | 12 / 0 |
+
+- **New against default** on the new gold: Polish -0.094 [-0.355, +0.169], Spec 5 -0.086 [-0.493, +0.339], pooled -0.090 [-0.331, +0.166]:
+  unchanged, the default reader stays. Each reader gains 0.030 pooled from the gold alone. The cards came from places where a reading
+  disagreed with gold, so a drop was to be expected; it is not a reader gain.
+- Compare later runs only with scores on this gold. Peak memory 4.8 GB (scoring, 8 GB cap, 4 jobs, about 10 min a reading).
+
+### 2026-12-11: first mistake in bars that do not add up (measurement; no pilot)
+
+Question: would a second read, told that a bar does not add up, have a near tie to tip at the bar's first mistake?
+Rule set beforehand: worth a pilot only if, on dev, at least 1/3 of the flagged wrong bars have the right token within 3 nats at the first mistake, AND forcing it makes at least half of those bars right.
+Result: **not worth a pilot.** The first half passes (129 of 285, 45% [39, 52]); the second fails (49 of 129, 38% [27, 50]; 65 needed).
+
+Reader l_system_mix1207_100k, its stored dev reads (P + V) after the page rules and counting; gold as of before the 2026-12-11 landing. Flagged = some voice does not fill the bar and no filling exists. 95% intervals from a page bootstrap (OLiMPiC: by piece).
+
+| | dev | OLiMPiC scanned dev |
+|---|---|---|
+| bars judged | 3480 | 2314 |
+| flagged and wrong / flagged and right | 285 / 92 | 215 / 82 |
+| of these, another voice fills the bar | 263 / 67 | 158 / 53 |
+| right token within 1 / 2 / 3 / 5 nats | 14 / 31 / 45 / 72% | 18 / 37 / 47 / 65% |
+| forced within 3 nats: bar right / adds up | 38 / 47% | 52 / 56% |
+| flagged wrong bars fixed within 1 / 2 / 3 / 5 nats | 5 / 13 / 17 / 24% | 11 / 21 / 25 / 33% |
+
+- Cost ceiling on dev: flagged wrong bars hold 1.12 of the 3.18 pooled points; the bars fixed within 1 / 2 / 3 / 5 nats hold 0.03 / 0.08 / 0.10 / 0.13.
+- First mistakes (dev): duration 25%, pitch 16%, where a voice enters 14%, tuplet 7%, dot 7%, backup 7%, grace 6%, rest 5%, chord note 4%, note missing 4%, note extra 3%, barline 1%. Timing first (duration, dot, tuplet, rest, entry) in 59%.
+- Usually confident: median P(written) 0.84, median log-odds 3.35; the right token is second in 72%.
+- Why forcing fails: the bar goes wrong again, median 12.5 tokens later, usually at a pitch. 22 of the 80 not repaired do add up.
+- A rule that knows only the mismatch (of the 3 closest decisions within 3 nats, the closest whose change makes the bar add up) repairs 30 of 285 and spoils 4 of 92 right bars.
+- Limits: 83 dev bars without a known meter left out. By eye, 5 of 34 dev cases and 3 of 9 OLiMPiC cases were gold, voicing or print artifacts; none of the 12 sampled from the 80 not repaired.
+- GPU 14 minutes, peak memory 5.1 GB. Files: scratch/2026-12-11_first_mistake/ (analysis.txt has every table).
+
+### 2026-12-11 12:35: why the reader skips bars on long systems: the picture's own place code slips back (diagnosis; no training)
+
+Times US Eastern. Work: scratch/2026-12-11_long_bars_cause/ (PLAN.md has the predictions, tables/ every table). Readers: the arms of
+scratch/2026-12-11_sr_skipped_bars: short (control), jitter, long. 96 renders of 12 bars (48 scores, clean and degraded), 100 joined dev scans of 10-14
+bars (24 pages). Right text is given; "skip" = at the first word where bars j and j+1 differ, bar j+1's word is the likeliest. Bars 7-9 asked,
+whatever the outcome. 95% intervals by score or page.
+
+**Two corrections first.**
+- mem_split's "later bars hidden after encoding: 0 of 41 lose a bar" is wrong: the reader still skips the bar and then repeats the last ones, and the
+  count pairs the skipped bar with a repeat. Judged bar by bar, 41 of 41 still lose a bar (recheck_mem_split.py).
+- joins.py cut labels at the letters "measure", so each whole-bar rest (rest:measure) counted as an extra bar. Recounted on joins of 10-14 bars: default 71 of
+  102 lose a bar, short 74, jitter 58, long 49 (was 79, 80, 66, 61 of 105). 25 of the 102 also have labels over 1,023 words, more than the
+  decoder can write.
+
+**Cause.** The decoder goes to the place in the picture whose code matches its word number. That code is made in the encoder and is
+not fixed: the more staff and barlines follow a bar, the lower its code. By bars 8-10 of a long system the code has slipped by about half a bar, and the next bar
+fits the word number better.
+
+| Later bars (j+2 on) | Renders, short | Scans, short | Renders, long | Scans, long |
+|---|---|---|---|---|
+| as drawn | 41% [34, 48] | 44% [34, 55] | 9% [4, 15] | 22% [12, 33] |
+| hidden from the decoder after encoding | 38% [31, 46] | 42% [31, 54] | 8% [4, 14] | 23% [13, 36] |
+| whole picture, early bars' encoding not allowed to see them | 22% [16, 28] | 10% [6, 14] | 11% [6, 16] | 5% [3, 9] |
+| cut off | 6% [2, 10] | 11% [5, 17] | 1% [0, 4] | 2% [0, 4] |
+| bare staff, same length | 32% [24, 41] | 21% [13, 30] | 8% [3, 14] | 6% [3, 9] |
+| bare staff, barlines kept | 38% [30, 47] | 34% [23, 46] | 9% [4, 14] | 15% [8, 24] |
+| bare staff, twice the length | 64% [55, 72] | 40% [30, 50] | 31% [23, 41] | 17% [9, 28] |
+| shuffled (scans: 185 questions, whole 46%) | 40% [33, 48] | 45% [33, 56] | 9% [4, 14] | 27% [15, 40] |
+
+n = 280 (renders) and 243 (scans) bars. Bare staff twice as long as the system, added after 6-bar systems that read right, makes them skip: bars 3-5 of renders 0% ->
+24% [16, 32], scans 1% -> 8% [4, 11]; hiding it from the decoder changes nothing (22%, 6%).
+
+- **Where it looks:** one or two neighbouring bars, never a blur over the system. On skips the locating heads give bar j 0.37-0.39 and bar j+1 0.48-0.49; on right reads
+  0.58-0.63 and 0.27-0.30; in 6-bar systems bar j gets 0.94. Eight heads in decoder layers 1-2 (chosen on half the sources) carry it: their outputs from the
+  right read (numbers one bar lower) cure 92% [84, 100] of skips in the other half (n=38), and the reverse breaks 79% [64, 92]; the other 40 heads cure 21%.
+- **Windows (known barlines):** with bars j-1..j+1 in sight it still skips (greedy first error a skip: renders 83% against 81%; scans 61% against 68%).
+  With bar j+1 hidden as well, 98% and 97% of systems have every bar in place: the notes are intact, only the place is wrong.
+- **Scan look is not it:** the same music drawn clean or drawn and augmented skips as often as the scan (long arm, bars 6+: 23%, 22%, 22%).
+- **Arms:** long keeps the same mechanism but starts with more slack (bar 9 of 12: +0.5 bar, short -0.45). jitter doubles the slack in early bars, and
+  it is gone by bar 8 all the same. What long still loses on scans goes with words: bars 7-9 skip 4% [0, 10] under word 500, 28% [17, 42] over 600.
+  23% of its long crops have over 600 words, 1-2% of the other sets.
+- **Polish 060:** the two bars share their first six words, so the place has to be told six words into the bar. Numbers 15 too high are enough for short and long, 20-30 for
+  jitter. In jitter only the numbers of the bar already written matter; in the others mainly those of the words being written.
+
+Theories: too many candidates in the decoder is refuted. "Share of the system" holds in a weaker form (length and barlines that follow both count; stretching the whole
+picture does matter, so it is not a pure share). An address that fails at high bar numbers whatever follows explains only the 6-11% left after the cut.
+
+GPU 34 minutes, peak memory 2.9 GB.
+
+### 2026-12-11 12:50: skipped bars on long systems: longer training systems and moved word numbers (pilots); neither passes
+
+Times US Eastern. Solution Review: https://claude.ai/artifact/9fAHfEheFNxM3MWTX6cgoc. Work: scratch/2026-12-11_sr_skipped_bars/ (arm_table.py,
+joins_by_words.py, compare.py of 2026-12-07_lone_notes_q4). Arms: 3,000 steps from l_system_mix1207_100k on the l_system_mix1210_100k recipe, seed 0,
+lr 3e-5, 20% of crops from the set that differs. short: 2-6 bars (control). long: 7-12 bars (2,862 systems). jitter: short's crops; in training only, the
+decoder's word number jumps by up to 40 at each barline. Crops wider than the model's 4,096 columns were left out of both sets (40% of the long ones
+were squeezed, up to five times). Pass marks were fixed before any arm was read. Joined scans are counted against the barlines drawn.
+
+| Measure | default | short | jitter | long | Pass mark |
+|---|---|---|---|---|---|
+| A. renders of 10-12 bars that lose a bar, of 288 | 150 | 172 | 135 | **26** | 86 |
+| B. joined dev scans of 10-14 bars that lose a bar, of 102 | 71 | 74 | 58 | 49 | 37 |
+| C. numbers one bar too high: skips to bar 5, of 54 | 48 | 46 | **2** | 35 | 23 |
+| D. Polish 060, right text, numbers 30 too high: loses a bar, of 12 | 12 | 12 | 12 | 12 | 6 |
+| F. count wrong: renders of 5-7 bars, of 288; joins of <= 6 bars, of 125 | 0; 0 | 0; 0 | 0; 2 | 0; 0 | 2% |
+
+Dev (gold pinned after the 2026-12-11 landing; page bootstrap):
+
+| | Polish | Spec 5 | pooled |
+|---|---|---|---|
+| short against default | -0.010 [-0.187, +0.166] | -0.094 [-0.277, +0.090] | -0.052 [-0.175, +0.077] |
+| jitter against short | +0.254 [+0.012, +0.529] | +0.146 [-0.091, +0.408] | **+0.200 [+0.031, +0.388]** |
+| long against short | +0.072 [-0.097, +0.232] | +0.096 [-0.091, +0.294] | +0.084 [-0.039, +0.208] |
+| long against default | +0.062 [-0.126, +0.248] | +0.002 [-0.176, +0.190] | +0.032 [-0.099, +0.165] |
+
+- **Neither passes:** long passes A and F, not B; jitter passes C and F, not A, B or D. jitter is worse on dev: rejected. No combined arm was trained.
+- **Before training** (right text, numbers changed): the default reader still gets 91-93% of words right with jumps of 40, 49-52% with numbers restarted at each
+  bar, 40-44% with none.
+- **The joins are denser than print.** Of 768 dev systems (the default reader's readings), 111 have 7 bars or more; one of those has over 600 words (614),
+  and none of 9 bars or more has over 474. Of the 102 joins of 10-14 bars, 8 have 614 words or fewer, and 25 have over 1,023, more than the decoder can
+  write. The longest dev system has 875 words (4 bars). Split found after the results were in.
+- Listed pages, wrong counts of 84 jittered readings (Polish 051 bars 3-4 left out, 12 of 12 wrong in every arm): default 14, short 19, jitter 33, long 11.
+- One seed each; the dev effect of long is not resolved. This cause is worth 0.03-0.05 pooled.
+- Open: the rotary-decoder full run (l_system_rotary_100k) on the same measures.
+
+GPU 145 minutes logged, plus about 10 lost to the 02:29 restart. Peak memory 11.8 GB (training, 13 GB cap).
+
+Recommended, the user's call (Solution Review Section 5): a set of 7-12-bar systems at about 5% of the next full run (about 6,500 systems at weight 3, natural
+density), left out if the rotary model passes A, B and F.
+
+### 2026-12-11 15:50: Problem Review, notes missed or added: the conditions and their causes (diagnosis; no training)
+
+Times US Eastern. Work: scratch/2026-12-11_pr_notes_missed/. Doc: https://claude.ai/artifact/XSsH8bqz9ZeoEXUraiRo39. Reader l_system_mix1207_100k
+(ownership crop, greedy, counting), its stored dev reads (scratch/2026-12-11_gold_landing/out/base_new.E) on the gold landed 2026-12-11 01:16.
+notes_table.py re-runs the headline comparison page by page and keeps every note event with what the scorer did with it (all 139 page
+scores equal the headline to 0.01); conditions.py and adjusted.py give per-condition rates against the notes read right.
+
+- **Size.** Notes missed or extra (noteins/notedel, no graces or rests) 0.536 pooled (missed 0.331, extra 0.205): 358 of 40,683 gold note
+  events missed (0.88%), 235 of 40,516 read events extra (0.58%).
+- **60% is the scorer's accounting** (0.321): the note is read with its pitch but in another voice or chord at its onset (0.146), a bar
+  split at a system break (0.066, Czerny p038), another onset after an earlier length error (0.062), the neighbouring bar (0.039), other staff
+  or length (0.008). Real misses and extras with no same-pitch partner near: 0.215.
+- **Conditions** (rate per gold note event, page bootstrap; adjusted odds from one logistic regression with page fixed effects):
+  one-voice staff-bar 0.35% missed, two voices 1.47% (adj. odds 4.3 [2.3, 10.6]), 3+ voices 2.6% (11); inner voice 1.94% (real misses 5.3x
+  the rest); lower staff adj. odds 2.7; a third of the bar's other notes wrong 13.6% (21x). Not conditions once voices are held: ledger lines,
+  between the staves, chord size, 16ths, dense bars, ties/slurs/articulations, the place in the system (bar 8+ 0.63 adjusted).
+- **Real causes** (first match): a repeat written once too often or too few 0.080 first-matched (0.142 in all: real extras 0.06% of notes whose pitches appear once in the staff-bar vs 0.31-0.49% when they recur); white-out of the other staff's notes in the bar gives back gold's count in 21 of 62 tested wrong staff-bars (written twice 10/20, collapsed 7/30, real misses 12/43; placebo 1/62; controls broken 3/28), later bars whited 5/17 and 2/22 (placebo 1/20, 0/30); notes between the staves of a crossing figure or chord 0.044 (real miss 0.71% when the own staff
+  is silent at that onset vs 0.27%; confirmed on 3 bars on 2026-12-08); a head shared by two voices drops the other voice's notes 0.034
+  (Polish 056 b11-b15); pencil ink on Polish 051/093 0.023 (untested); unattributed 0.033.
+- **Training labels** (label_counts.py, 600 labels per source): 17-59% of note events in two-voice staff-bars per source (dev 45%), inner
+  voice 7-37% (dev 25%): two voices are not rare in training.
+- Follow-up: a Solution Review for the other-staff cause; one child Problem Review for two-voice staff-bars (real 0.155; 37 of 62 tested bars flip with no edit).
+- No new gold candidates; Polish 060 b28 / 110 b3 F octaves are confirmed gold ("Gold confirmed by you", 2026-11-23).
+- GPU 28 min, peak memory 1.8 GB on the GPU probes (CPU scoring 5.7 GB under an 8 GB cap). Files: notes_table.py, table_{P,V}.jsonl, conditions.py
+  (conditions.txt), adjusted.py (adjusted_*.txt), real_kinds.py, real_causes.py, tags.py, repeat_rates.py, label_counts.py, probe_rep.py
+  (rep_out/), rep_analyse.py (rep_results.txt), figs/examples.png.
+
+### 2026-12-11 16:20: Problem Review, the unexplained notes the reader misses or adds (diagnosis; no training, CPU only)
+
+Times US Eastern. Work: scratch/2026-12-11_pr_unexplained_notes/. Doc: https://claude.ai/artifact/GBpKQuynXkipbiQ7ppC7Bw. Follows the
+parent review (notes missed or added, https://claude.ai/artifact/XSsH8bqz9ZeoEXUraiRo39). Default reader l_system_mix1207_100k on today's gold.
+- **Scope.** 104 staff-bars, 0.146 pooled: the parent's unattributed real misses/extras (21 bars; its 0.033), the wrong bars no edit flipped
+  (37), and the cases with no barlines (59). By eye: all 21 + a seeded 39 of the other 83 (60), cost for 104 estimated (B/C x 83/39).
+- **Taxonomy** (bars seen; est. pooled): shared head, the parent's cause in untagged forms 11, 0.034; one-stem cross-staff chord 8, 0.023
+  (0.009 of the 0.033); identical run miscounted 7, 0.013; singletons 6, 0.013; between staves 5, 0.010; second voice cut short 5, 0.009;
+  three voices 5, 0.008; small forms (pencil, other staff, two-note tremolo, hidden triplets, bass under a cross beam) 8, 0.010; gold
+  candidates 2; scorer pairing / not viewed 2; sample gap 0.025.
+- **1210 as a check:** the 1210 full run fixes 28 of the 55 wrong sampled bars, so half these errors sit at the edge. Beam-below cross-staff
+  chords (P062 b12, b6; 138300 p009 b4) fixed 3/3 (also reproduced by A0 renders: 71/96 dropped): confirmed. Op. 53 FE p017's chords split
+  by a beam between the staves: 0/5 fixed, 4 worse: a form the A1 builder does not draw (consistent; no render yet).
+- **Identical runs:** dev-wide, runs of 5-6 miscounted 6.79% [1.23, 13.92] vs 0.44% for single events (7+: 1.45%, n=69); in every training
+  source runs of 5-6 are 0.10-0.30% of runs vs 0.60% in dev gold; 1210 still wrong on 6 of 7 (consistent).
+- **Second voice cut short: not supported.** Tails of later voices hold 39% of their real misses vs about 50% for random positions.
+- **Barlines** for all 105 untestable crops (barlines2.py: ink against local paper over the whole span between staves; double barlines merged;
+  count = bars + 1); by eye 2 of about 34 sampled boxes a bar off.
+- **GPU queued, not run** (GPU_QUEUE.md, about 20 min): renders of identical runs (264 crops, built and checked), teacher-forced margins of
+  the run count, the parent's edits on the 105 crops.
+- **Gold candidates:** Op. 38 p006 b4 and b6, staff 2: A#2 on beat 3 has its own down stem (a second voice), and gold writes it only in the
+  16ths. Not in "Gold confirmed by you"; gold not edited.
+- One child review proposed: Op. 53 FE's between-beam cross-staff chords. Peak memory 0.2 GB per CPU step (8 GB cap).
+
+### 2026-12-11 16:30: Problem Review, why the lower staff misses notes ~2.5x the upper (diagnosis; CPU only, no training)
+
+Times US Eastern. Work: scratch/2026-12-11_pr_lower_staff/. Doc: https://claude.ai/artifact/BDX3MTzwaapxKhVPtjazMA. Reader
+l_system_mix1207_100k (ownership crop, greedy, counting), stored dev reads on the gold landed 2026-12-11 (the parent review's rows.pkl).
+Predictions in PLAN.md before measuring.
+
+- **Stand-in, not a cause.** Lower staff in treble clef: 0 of 1,296 notes missed (59 pages; 7-8 expected at the bass rate of
+  the same pages and voices, 1-2 at the upper rate); upper staff in bass clef 4.1% (9/220). With a bass-clef term the
+  lower-staff odds ratio falls from 2.75 to 0.28. Content does not explain it: lower vs upper MH 2.2-4.5 within voices x chord
+  x length x density x tuplet, page x voices x figure 1.83, shared head x gap beams x voices 3.0; regression with clef-free
+  confounds (leaps, range, figures, register, recurring pitches, other staff's load, shared heads) keeps it at 2.4-2.9. Real
+  misses alike (MH 2.3-3.6). (stratify*.txt, expected_treble.txt)
+- **Ruled out on CPU:** label order (the treble lower staff is also written second; lower run 0 1.04% vs upper run 1 1.13%;
+  no rise with the upper staff's notes before it; teacher-forced first mistakes on staff 2 median odds 4.2 vs 3.8, same kinds,
+  first_mistake_by_staff.txt), crop edge (no rise toward the bottom: below-staff 1.02-1.40% vs on-staff 1.49%), training
+  rarity (per staff, training ~ dev: lower 89% bass, 35% two-voice, train_staff_counts.txt).
+- **The print does it.** The render_vs_scan review's clean renders of the same gold, scored the same way (run_clean_table.sh,
+  clean_vs_scan_scorer.txt): upper treble 0.53% scan / 0.55% render; lower bass 1.47% / 0.90% (real 0.51 / 0.21); lower treble
+  0.00 / 1.09%: the clef glyph does not protect on renders. Lower excess (bar splits out) 0.125 -> 0.054; real 0.046 -> 0.001.
+- **Causes** (lower excess over the upper rate by staff-bar tag, scan / render, tags_scan_clean.txt): shared heads on the bass
+  staff 0.044 / 0.006 (2.44% vs upper 0.29%); bass figures beamed into the gap 0.030 / 0.011; two-voice bass writing 0.029 /
+  0.030 (stays on renders: a model limit, mostly other-voice/onset accounting; belongs with the parent's two-voice child
+  review); plain one-voice bass staff 0.022 / 0.008. Extras ~0.016 not split. None confirmed by an edit yet.
+- **GPU queued, not run** (GPU_QUEUE.md, ~10-20 min): G1 on scans (clef swap both ways with placebos, staff swap, bottom/top
+  padding; 73 case + 73 control systems, edits checked by eye), G2 the same on the renders.
+- Follow-up: one child Problem Review (scan bass engraving vs look: shared heads and gap-beamed figures, 0.096). No gold candidates.
+- Peak memory 5.0 GB (clean per-note table V, 8 GB cap); CPU analyses under 1 GB. GPU 0 min.
+
+### 2026-12-11 17:40: how much of the default reader's dev error is scan look? Same gold drawn clean and augmented (diagnosis; no training)
+
+Times US Eastern. Work: scratch/2026-12-11_render_vs_scan/ (PLAN.md written before any render was read; tables.md has every table).
+Reader: l_system_mix1207_100k average_100000 with the ownership crop, seq_pages defaults. Gold, print fixes and scorer: the pins of
+scratch/2026-12-11_sr_skipped_bars (headline: whole-page alignment, Voicing, ambiguous marks, either ottava). 95% page bootstrap, paired.
+
+**Looks.** scan = the stored dev reads (base.E). clean = each page's pinned gold kern (music21 MusicXML) cut into the scan's systems
+(bars per system from the stored reading; 6 pages whose reading's bar total is off had the difference spread), each system drawn by
+build_seq_dataset's own drawing (engraving options, ties into neighbours) at the scan's interline and justified to the scan system's
+width (median drawn/scan width 1.00; 89% within 10%), stacked into a page with a written layout, and read by seq_pages exactly as the
+scans were. aug = the same pages, every crop the reader sees passed through training's augment() (mix1207's recipe). short (Spec 5
+only, added after clean was seen) = the same gold in systems of at most 4 bars. All 139 pages drawn (4 systems with a tuplet ratio
+outside the vocabulary drawn without ties into neighbours; one music21 tie-only trailing measure dropped). 12 pages checked by eye
+against the scan: notes, bars and systems match; renders lack fingering, dynamics, pedal and text.
+
+**Renders are not faithful where gold relies on a cross-staff beam print fix** (Polish 13, Spec 5 31 pages): kern cannot beam across
+the staves, the fix is set on the gold only at scoring, so the render draws those notes flagged and the reader is charged for beams,
+voices and notes the print does not ask of it (Spec 5 beam cost 0.14 scan -> 0.48 clean). The faithful comparison leaves those pages out.
+
+| Pages | Look | Polish | Spec 5 | pooled |
+|---|---|---|---|---|
+| all (49 + 90) | scan | 2.78 | 3.27 | 3.03 [2.49, 3.61] |
+| | clean | 2.03 | 3.06 | 2.54 [2.03, 3.08]; 84% of scan [71, 99] |
+| | aug | 2.08 | 3.20 | 2.64 [2.13, 3.17]; 87% [75, 102] |
+| no beam fix (36 + 59) | scan | 1.98 | 2.95 | 2.46 [1.83, 3.21] |
+| | clean | 1.42 | 1.78 | 1.60 [1.20, 2.05]; **65% of scan [54, 79]** |
+| | aug | 1.53 | 2.00 | 1.76 [1.32, 2.27]; 72% [59, 88] |
+| no print fix (24 + 34) | scan | 2.28 | 3.62 | 2.95 |
+| | clean | 1.44 | 1.89 | 1.67; 57% [45, 71] |
+
+- **aug - clean:** +0.09 [-0.05, +0.24] all pages, +0.17 [-0.01, +0.34] faithful: training's augmentation costs the reader little.
+- **short - clean (Spec 5):** -0.03 [-0.13, +0.07] all, +0.04 [-0.05, +0.14] faithful: cutting the same music into training-length
+  systems changes nothing.
+- **Page agreement:** scan and clean page scores correlate 0.56 (Polish) and 0.72 (Spec 5): the same pages are hard either way.
+- **Training distribution** (synthetic benchmark dev scores, held out and unseen, drawn by the pdmx builder, 200 crops of median 4 bars,
+  each read alone as training's dev SER reads): SER 2.17% clean, 2.41% augmented; 92.6% / 91.1% of bars exactly right; OMR-NED per crop
+  0.55 [0.23, 1.01] clean, 0.68 augmented (whole-page alignment, Voicing, label as gold).
+
+By error kind (faithful pages, pooled; scan -> clean): note missed/extra 0.38 -> 0.33, voice 0.31 -> 0.23, pitch 0.20 -> 0.14, duration
+0.09 -> 0.13, hidden tuplets 0.30 -> 0.22, rests and hidden rests 0.13 -> 0.14 stay; slur 0.27 -> 0.12, chord note 0.16 -> 0.04,
+articulation 0.12 -> 0.04, grace notes 0.16 -> 0.04, clef/key/time 0.09 -> 0.03, shown-vs-hidden numbers 0.04 -> 0.00 mostly go.
+
+**Reading.** About a third of the scan's error is the scan's look (plate glyphs, clutter, ink), concentrated in slurs, chord notes,
+articulations, graces and signatures. Two thirds stay on clean renders of the same music laid out as printed, and do not move with
+training's augmentation or with training-length systems; they are notes, voices, pitches, durations, rests and hidden tuplets. On its
+own training distribution the reader is far better (0.55 per crop): what remains is this music (dense multi-voice piano writing,
+Mendelssohn, Czerny, Heller, Polish plates) read through the page pipeline, not the scan look. The lever for the larger part is the
+model on such music (and training music like it), not more realistic scans; scan realism could buy at most the third.
+
+Caveats: renders draw gold through music21 and Verovio (beaming, stems, voices and spacing are Verovio's, not the plate's); the
+faithful subset drops pages hard on scans too (scan 2.46 against 3.03); per-crop OMR-NED on the reference is not a page score, and the reference skips the page pipeline (crop model, two crop heights, retry, counting), so the 0.55 -> 1.60 gap is this music plus that pipeline, not told apart here; capacity against training content is not told apart either.
+GPU 56 minutes; peak memory 5.3 GB (scoring), reads 2.0 GB, renders 2.5 GB.
+
+### 2026-12-11 18:40: Problem Review, engraving style: how much of the dev error is the printed page, not the music (diagnosis; CPU only, no training)
+
+Times US Eastern. Work: scratch/2026-12-11_pr_engraving/. Doc: https://claude.ai/artifact/P55F1Si9nWgP4mEzR4oHeS. Built on the render_vs_scan
+reads of the same day (scratch/2026-12-11_render_vs_scan; reader l_system_mix1207_100k, ownership crop, pinned gold and scorer). 95 faithful
+pages (no cross-staff beam print fix); pooled, paired page bootstrap.
+
+- **Split (headline scorer):** scan 2.46, aug 1.76, clean 1.60. Clean keeps 65% [54, 79] (the music and the page pipeline). Training's
+  look (aug - clean) +0.17 [-0.01, +0.34]. Beyond training's look (scan - aug) +0.70 [+0.26, +1.19]: plate engraving, scan look beyond
+  augmentation, crop input and marks the renders leave out (fingering, pedal, dynamics, text), not yet separable. Holds with the 4 faithful
+  pages whose bars were spread left out (68%, +0.53), without Czerny p038/p046 (68%, +0.50), without handwritten Polish 065 (66%).
+- **By kind** (ned_costs units, scan - clean; groups.txt): slurs +0.152 [+0.099, +0.208], chord notes +0.120 [+0.054, +0.202], grace notes
+  +0.114 [+0.043, +0.200], articulations +0.080 [+0.033, +0.134], clefs/keys/times/ottavas/expressions +0.076 [+0.048, +0.105]: 0.54 of
+  0.89. Tuplet number shown vs hidden +0.036 [+0.021, +0.055]. Voices +0.075, pitch +0.057, beams +0.050, notes/bars +0.081 (one page):
+  CIs span 0. Hidden tuplets +0.087 but scan = aug (training's look). Durations -0.035 (renders worse).
+- **Concentrated by edition** (editions.txt): Czerny Op. 821 (8 pages) 7.25 -> 3.81, Grieg Op. 43 Schirmer (2) 4.92 -> 0.37, Op. 53 FE
+  colour (3) 3.99 -> 1.15, Op. 38 (3) 7.93 -> 5.58 hold about 0.45 of 0.86; Polish 1.98 -> 1.42. Four editions read better on scans.
+- **Causes, status:** chord heads under the down stem (Grieg p008: 98 units scan, 8 render, clean bitonal scan; fingering/Ped. around;
+  consistent, no edit); plate grace style (Polish 042: the same grace pair left out in 4 bars, 48 of 68 units; consistent); bars split over a
+  system break (Czerny p038, ~0.14, render unfaithful there); articulations (fingering stacked on marks, long accents: confirmed earlier by
+  edits); fingering read as tuplet numbers (confirmed on Czerny p067) and as accidentals (confirmed by the fingering pilot); extra slurs on
+  Polish scans (which ink: open); signs/text read as ottavas, times, expressions (not looked at).
+- **Crop:** renders are read with the same crop model; what differs is its input (segmenter staff positions and neighbours' ink on scans).
+  The lower-staff review's G1/G2 (finished 17:57): 2 il of paper above or below the crop cut the lower staff's misses on scan case systems by
+  1.2-1.5 points, not on controls or renders; cases were picked for scan misses. Crop share unmeasured.
+- **Next tests (not run):** white-outs of fingering/Ped./text on the leading bars; renders with the left-out marks; renders with plate choices
+  one at a time (shared heads, gap beams, grace style, split bars); crop swap; binarised scans. One child review proposed (the 0.70 bundle).
+- No gold candidates raised. CPU only, peak memory under 0.1 GB (8 GB cap). Files: kinds.py, groups.py, pages.py, editions.py,
+  sensitivity.py (+ .txt outputs), fig_sibley.py, fig_p042.py, look/.
+
+### 2026-12-11 18:45: Problem Review, why the other staff misleads the reader (diagnosis; no training)
+
+Times US Eastern. Work: scratch/2026-12-11_pr_other_staff/ (PLAN.md has the predictions written before the runs). Doc:
+https://claude.ai/artifact/KFqykdojt9GinuvwTzDzNQ. Reader l_system_mix1207_100k, greedy, on the parent review's crops (scratch/2026-12-11_pr_notes_missed/
+{rep,other}_out: 71 charged staff-bars, 29 controls), dev gold landed 2026-12-11 01:16.
+
+- **Re-read:** 61 staff-bars still wrong; the other-staff white-out gives back gold's count in 26 (0.034 pooled real cost), breaks 1 of 29 controls.
+- **The reader does not look at the wrong staff.** At the error step (H = base words up to the target part's first note + the white reading's
+  words after; first word the base picture prefers otherwise) cross-attention in decoder layers 1-3 is on its own staff 0.18 (bar's other steps
+  0.08) and on the other staff 0.04 (0.06). Hiding the other staff's rows from the decoder wins the right word in 2 of 26; an encoder mask against
+  the other staff's rows in 0 of 26 (margin moved 15% and 0% of the white-out's move).
+- **Causes** (26 white-fixed bars, 0.034): (1) other-staff ink in the picture, 10 bars 0.0165: the white picture with the base words before the
+  step gives the right word in all 10, the far-bar placebo in 0; moving the other staff's notes 3.5 interlines away gives it in 6 of 10 (88% of the
+  margin move), another bar's music pasted 91%, one interline 53%, sideways 1.5 interlines 40%. Whiting the other staff changes CNN features of the
+  between-staves rows 25% and of this staff's rows 3% (memory 33%, 7.5%; far placebo 0% / 3%). (2) fragile readings, 6 bars 0.0077: the
+  far-bar placebo fixes them too (0 of the other 20); not the other staff. (3) other staff as written, 5 bars 0.0058 (+1 both, 0.0015): base
+  picture with the white reading's words before the step gives the right word; greedy, target staff written second: base picture + white prefix
+  gold's count 4 of 16, white picture + base prefix 9 of 16. Unattributed 4 bars 0.0024 (2 need both routes, 2 voice-number steps).
+- **Refuted:** attention leak to the other staff; encoder mixing; same pitch / rhythm as trigger (dev, page fixed effects: same pitch class at the
+  onset adj. odds 1.62 [0.92, 2.72], same staff position 0.82 [0.50, 1.38], any note at the onset 1.12 [0.78, 1.82]; shared onsets 0.60 [0.22, 1.12],
+  real 0.49 [0.20, 0.93]). Per-column place: weak (sideways 40%; the quarter the step looks at fixes in 6 of 9, chance 4.5).
+- **Synthetic renders** (synth.py): 3,200 bars of repeated-note eighths against rests, same rhythm, quarters, 16ths, octave doubling (clean and
+  augmented): 3 wrong; 2,880 bars with the target in the gap and the other staff's notes near, far or absent: 1 wrong. Not reproduced: the
+  trigger needs real density and voices (other staff 2+ voices in 17 of 26 fixed bars, 8 of 29 controls).
+- Follow-up: no child review; a Solution Review on the picture route (training pages with both staves' ink close in multi-voice bars, or features
+  one staff's ink cannot change); the written route belongs with the lower-staff review. No gold candidates.
+- GPU about 7 min, peak memory 2.0 GB. Files: probe_other.py (out/, tables.txt), probe_fork.py (fork_notes/, fork_notes_tables.txt; fork/ is the
+  first splice at the part's backup word, superseded), routes.py (routes_notes.txt), route_costs.py (route_costs.txt), dev_conditions.py,
+  dev_adjusted.py (dev_adjusted_{all,real}.txt), order_count.py, voices_of_cases.py, place_of_targets.py, synth.py (synth*_table.txt),
+  look.py (look/), figure.py (figs/examples.png).
+
+### 2026-12-11 21:00: full run with a rotary decoder (l_system_rotary_100k) on dev
+
+Times US Eastern. l_system_mix1210_100k's recipe, data, seed and 100k steps (commit aba3443 plus the opt-in `--rotary-decoder`:
+seq.model.RotaryDecoderLayer, the decoder's self-attention rotated by token place, no position embedding; packaged as git tree
+scratch/2026-12-11_rotary_decoder/pod_tree, not a commit), rented RTX 5090. Rehearsed locally first (5k steps, stop and resume,
+4 dev pages read; tests on torch 2.8 and 2.11). Stopped at step ~11,200 when the Vast credit ran out (12:45), resumed from step 10,000
+on the same machine at 13:50 (so its data order differs from the control's after step 10,000); finished 19:49.
+- OLiMPiC scanned dev SER (averaged weights): rotary below the control at every check, 0.740 vs 0.906 at 10k, 0.078 vs 0.080 at 50k,
+  0.0624 vs 0.0692 at 100k.
+- Dev OMR-NED (gold of 2026-12-11 01:16, headline scorer; scratch/2026-12-11_rotary_decoder/dev, dev_compare.txt):
+  against the control l_system_mix1210_100k: Polish 2.689 -> 2.787 +0.099 [-0.158, +0.349], Spec 5 3.184 -> 2.952 -0.232
+  [-0.602, +0.111], pooled -0.067 [-0.304, +0.144]. Heller Op. 45 p047 (the control's 2/2-for-3/4 misread) alone is -11.88 on Spec 5;
+  without it, against the control: Spec 5 -0.101, pooled -0.001.
+  Against the default l_system_mix1207_100k: Polish +0.004 [-0.246, +0.255], Spec 5 -0.318 [-0.667, +0.008], pooled -0.157
+  [-0.367, +0.044] (-0.159 without p047).
+- Not adopted (no interval excludes 0). One seed each; seed noise about 0.15 pooled. Long-system measures queued
+  (scratch/2026-12-11_rotary_decoder/long_bars).
+- **Long systems (21:10; scratch/2026-12-11_rotary_decoder/long_bars, table.py):** the rotary run loses MORE bars than its control.
+  Measures read with rotary_fast.py, a cached reader that rotates by place (checked: equals generate on 12 of 12 crops). Renders of
+  10-12 bars that lose a bar: control 126 of 288, rotary 236; 8-9 bars 13 vs 33 of 192; 5-7 bars 0 vs 2 of 288. Joined dev scans of 10-14
+  bars, counted against drawn barlines: 66 vs 94 of 102. Short systems (scans of 6 bars or fewer) 0 vs 0 of 125. Listed pages: Spec 5
+  p195 better (11 vs 1 of 12 lose a bar), Op. 30 p007 adds a bar in 11 of 12 readings (control 0). Why is not tested.
+
+### 2026-12-11 21:20: bookmark pilot results (scratch/2026-12-11_bookmark/; built and trained 12:50-18:45 ET)
+
+The decoder told where in the image it was just reading (a place head after decoder layer 2; its spread, as waves, biases layers
+0-2's cross-attention; zero-initialised; training with the model's own bookmarks). Three 3,000-step fine-tunes from the default reader
+against the matched control `short` (scratch/2026-12-11_sr_skipped_bars): mark (bookmark + place teaching + word numbers jumped at
+barlines), teachonly (place teaching alone), offset (bookmark, numbers moved by one amount per crop). judge.py; dev with the pinned scorer.
+| | short | mark | teachonly | offset |
+|---|---|---|---|---|
+| A renders 10-12 bars losing a bar (pass at 86) | 172/288 | 118 | 164 | 153 |
+| B joined scans 10-14 bars, drawn barlines (pass at 37) | 74/102 | 68 | 78 | 75 |
+| C renders, numbers one bar high, skip (pass at 23) | 46/54 | 3 | 15 | 0 |
+| D Polish 060, numbers +30 (pass at 6) | 12/12 | 12 | 12 | 0 |
+| F short systems wrong | 0; 0 | 0; 0 | 0; 1 | 0; 0 |
+| dev pooled against short | | -0.022 [-0.144, +0.103] | +0.055 [-0.070, +0.189] | -0.056 [-0.166, +0.045] |
+- The bookmark input breaks the word-number route (C, D) but helps long systems only partly (A) and scans hardly (B). No arm passes
+  A or B. Dev: none excludes 0. Not adopted.
+
+### 2026-12-11 23:40: finer image bands (row stride 16) as a fine-tune (scratch/2026-12-11_finer_bands/)
+
+The default reader fine-tuned 3,000 steps with --row-stride 16 (32 feature rows instead of 16; weights kept, row embedding stretched),
+against the matched control `short`. Step 0: OLiMPiC dev SER 0.0174 -> 0.0571. At step 3,000: OLiMPiC dev SER 0.0189 (control 0.0174)
+and training loss 0.906 (control 0.942 over steps 2,100-3,000): adapted by the plan's own test. Reading 1.75x and training 1.85x slower.
+- Dev (pinned gold): against short Polish +0.573 [+0.335, +0.831], Spec 5 +0.586 [+0.314, +0.899], pooled +0.579 [+0.399, +0.784];
+  against the default pooled +0.527 [+0.349, +0.723]. Clearly worse on real pages although the OLiMPiC monitor barely moved.
+- Other-staff bars: 17 of 61 right (short 18), 2 of 29 controls broken (short 0). Lower-staff case systems missed 7.99% (short 6.96%).
+- Rejected as a fine-tune. Whether a full run at row stride 16 behaves differently is not known; nothing here argues for trying it.
+
+### 2026-12-12 01:50: model size, S (16.2M) against M (l_system_mix1210_100k, 26.1M) (scratch/2026-12-11_scaling/)
+
+l_system_size_s_100k: the 1210 recipe, seed and 100k steps with --dim 288 --heads 6 (image CNN 5.8M, encoder 2.0M, decoder 8.0M),
+rented RTX 5090, 18:03-23:25 ET. OLiMPiC scanned dev SER at 100k 0.0702 (M 0.0692). Dev on the gold of 2026-12-11 01:16, against M:
+Polish 2.689 -> 3.000 +0.311 [+0.035, +0.617], Spec 5 3.184 -> 3.321 +0.137 [-0.285, +0.542], pooled +0.224 [-0.034, +0.481].
+L (58.0M, lr 2.5e-4) still training.
+
+### 2026-12-12 02:00: sampling branch pilot (scratch/2026-12-11_sampling_branch/; PLAN.md, sampling.py)
+
+The bookmark arm `mark` plus a zero-initialised branch in decoder layers 1-2 reading 4 points per head from the CNN's stride-8 stage
+around the bookmark's column (offsets and rows from the decoder state, a "nowhere" choice). 3,000 steps, the mark arm's recipe and
+data; control `short`. The branch is used (34 of 90 readings changed against its untrained self; branch/attention size 0.06-0.12).
+- Dev (pinned gold): against short pooled -0.010 [-0.149, +0.131]; against mark +0.012 [-0.069, +0.087]; against the default -0.062
+  [-0.202, +0.080]. Long systems: renders of 10-12 bars losing a bar 131 of 288 (mark 118, short 172); joined scans 79 of 102 (mark 68).
+- Dense bars (the other-staff review's 61 wrong staff-bars): wrong 33 (short 46, mark 32); against short 17 put right, 4 made wrong;
+  controls 0 broken. The lower-staff review's 73 case systems: lower staff missed 5.34% (short 6.96%, mark 5.77%), -1.53 points
+  [-2.93, -0.20] against short. So the BOOKMARK (mark) already fixes most of the dense bars (18 right, 4 wrong against short); the
+  sampling branch adds nothing measurable over it. Not adopted.
+
+### 2026-12-12 03:05: the bookmark trained on long systems (mark_long) passes A and B; dev unchanged
+
+Times US Eastern. Work: scratch/2026-12-11_bookmark_long/ (PLAN.md written before training; judge.py, diagnose_long.py, pics.py). Approved by the user
+2026-12-11 ~21:30. One arm, `mark_long`: the bookmark recipe of scratch/2026-12-11_bookmark (offset numbering, chosen before training: on a long
+system the number drifts with no jump to see, and offset passed D) on long_fit (7-12-bar renders) instead of short_fit. Same trainer, init
+l_system_mix1207_100k, seed 0, 3,000 steps, lr 3e-5, bookmark weights x10. It differs from `long` (scratch/2026-12-11_sr_skipped_bars) only by the
+bookmark: the loaders' first 20 batches are the same. Note x: long_fit redrawn with --note-x, all 2,862 crops and labels the same to the byte; 2,604 get
+x, 258 do not (all 258 have a tie or slur running over the system's edge, so they are drawn with neighbouring bars); 20 crops checked by eye (look/).
+
+| Measure | default | short | long | offset (short-trained) | **mark_long** | Pass mark |
+|---|---|---|---|---|---|---|
+| A. renders of 10-12 bars that lose a bar, of 288 | 150 | 172 | 26 | 153 | **3** | 86 |
+| B. joined dev scans of 10-14 bars, against drawn barlines, of 102 | 71 | 74 | 49 | 75 | **33** | 37 |
+|   (labels that can be written, of 77) | 49 | 53 | 32 | 53 | 14 | |
+|   reads more bars than drawn | 4 | 2 | 8 | 0 | 8 | |
+| Renders of 13-14 bars that lose a bar, of 192 | 189 | 190 | 127 | 192 | **23** | |
+| C. renders, numbers a bar high: skip to bar 5, of 54 | 48 | 46 | 35 | 0 | 0 | 23 |
+| D. Polish 060, numbers +30: lose a bar, of 12 | 12 | 12 | 12 | 0 | 0 | 6 |
+| E. listed pages, wrong counts, of 96 | 26 | 31 | 23 | 30 | 24 | |
+| F. renders 5-7 bars; joins <= 6 bars, wrong | 0; 0 | 0; 0 | 0; 0 | 0; 0 | 0; 0 | 2% |
+| Renders read word for word, 5-14 bars, of 960 | 554 | 560 | 703 | 569 | 813 | |
+
+- **Passes A, B, C, D and F**, the first arm to pass B. Endless readings 0 (long: 2 joins).
+- **Where the bookmark sits** (diagnose_long.py, 10-14-bar renders, own bookmarks with the right text, share on the notehead or one column off):
+  bars 1-6 99.3-99.7%, bars 7-9 98-98.4%, bars 10-12 96-97%, bar 13 93%. The short-trained offset arm: bars 7-9 58-76%, bars 10-13 47-63%.
+  Without a bookmark, mark_long's place falls to 86-89% in bars 7-10 and 75% in bar 13: it is used. Words right with the right text: 99.7% (98.8%
+  without it). Moved by a bar after bar 3 of 6, it changes no reading (as before: where numbers and picture agree, it is not needed).
+- **When it slips:** own readings of 10-12 bars: 260 of 288 word for word (offset 105); of the 28 that go wrong, the bookmark was wrong the word
+  before the first wrong word in 2 (offset: 81 of 183). 13-14 bars: 92 of 192 word for word; 24 of 100 wrong ones slipped first, most in bar 13.
+  The rest go wrong with the bookmark on the right note: their first errors are inside a bar (pitch, a staccato, a rest's length), not a lost place.
+- **Pictures** (pics/mark_long, pics/offset, same 10 crops; the bookmark's column word by word under the crop): the path walks bar by bar to the end of
+  13-bar scans. Lost bars left are mostly merged, not skipped: P_021_1+0|xlong writes drawn bars 12 and 13 as one bar with the bookmark on the
+  right notes; dose_chordq_b13_s10_degraded (barlines faded out) writes 13 bars as 8, path on the drawn notes throughout. A true skip: Heller Op. 47
+  p020_4+3|long, the bookmark slides over a bar of rests. On Heller Op. 45 p019_0+3|xlong the offset arm's path stalls and scatters from bar 7 (9 bars
+  written of 10); mark_long's walks every bar (10).
+- **Worse:** E's p051b21 (9 of 12 readings lose a bar; long 3); reads a bar too many on 8 of 102 joins (as long). OLiMPiC dev SER 0.0162 (long 0.0155).
+- **Dev** (pinned gold and scorer, page bootstrap): against long Polish -0.036 [-0.300, +0.236], Spec 5 -0.055 [-0.251, +0.140], pooled -0.046
+  [-0.211, +0.114]; against short pooled +0.038 [-0.123, +0.216]; against the default pooled -0.014 [-0.160, +0.143]; against offset pooled +0.095
+  [-0.027, +0.235]. None excludes 0; seed noise about 0.15. Long systems are rare on dev pages (A and B are what this changes).
+- One seed. GPU 76 minutes (training 20, measures 19, diagnostics 15, dev reads 20, pictures 2). Peak memory 7.6 GB (training, 13 GB cap).
+
+### 2026-12-12 04:55: why the finer-bands fine-tune failed on dev (diagnosis; no training)
+
+Times US Eastern. Work: scratch/2026-12-11_finer_bands_why/. PLAN.md has the predictions, which were written before any measure,
+and every table. Arms: finer = scratch/2026-12-11_finer_bands/runs/finer/average_003000.pt, short = its matched control. Dev
+scores: sr_skipped_bars' pinned gold and scorer. Intervals: 95% paired page bootstrap (OLiMPiC: bootstrap over pieces).
+
+**Main cause (confirmed): the averaged weights still hold the knocked-off start.** train_seq.py scores an EMA of the weights
+(EMA_DECAY 0.9995, about 2,000 steps) that starts as a copy of the --init weights. After 3,000 steps, 22% of the average is still
+step 0. For short, step 0 is the default reader, so its raw step-3000 weights read dev the same as its average (+0.005
+[-0.089, +0.101] on 40 pages). For finer, step 0 is the stretched start (OLiMPiC SER 3.3x). Its raw step-3000 weights (last.pt
+"model") read all 139 dev pages 0.350 [0.195, 0.521] better than the average that was reported:
+
+| finer arm, all 139 dev pages | Polish | Spec 5 | pooled vs short |
+|---|---|---|---|
+| averaged (as reported) | +0.573 | +0.586 | +0.579 [+0.405, +0.769] |
+| raw step-3000 weights | +0.103 | +0.356 | **+0.230 [+0.060, +0.397]** (vs default +0.177 [+0.013, +0.350]) |
+
+The swap is in the weights, not the BatchNorm buffers. With raw weights and averaged buffers, OLiMPiC 300 SER is 0.0563; with
+averaged weights and raw buffers, it is 0.0582. The average's extra pitch, bar and hidden-tuplet errors all come from the start.
+The raw arm's pitch-name edits are 489 (short 482). The averaged arm's extra one-step-low pitches, on notes in and below the
+lower half of the treble staff and below the bass staff, are back at short's counts.
+
+**What remains (+0.23, real) is voices and notes.** Raw - short by kind (pooled points): voice +0.084, notes missed/extra +0.066,
+grace notes +0.030, bar missed/extra +0.020, pitch -0.004, hidden tuplets -0.008.
+
+| Hypothesis | Test | Result | Status |
+|---|---|---|---|
+| Averaged weights hold the start (new) | raw step-3000 weights, all dev | -0.35 of the 0.58; pitch, bar and tuplet growth gone | confirmed |
+| Loading or implementation fault | checkpoint args and shapes; strict load; stored reads re-read | row_stride 16, 32-row embedding; 18/18 pages identical | ruled out |
+| A pipeline stage multiplies it | counting off / no reader's choice; single crop height | gap +0.567 / +0.568 vs +0.579; Spec 5 gap the same at either height (+2.31, +2.28, choice +2.28) | ruled out |
+| A kind of dev system | gap by staff gap, bars/system, density, interline | finer-short disagreement 1.7-2.2x long-short's in every bin | ruled out |
+| Scan look | same 18 pages drawn clean | 12 random: avg +0.55 scan vs +0.46 clean; raw +0.24 vs -0.06; 6 worst +4.8 vs +0.8 | consistent: the remainder is mostly on scans (small sample) |
+| Error kind | per-edit costs by kind | averaged: spread over all kinds; raw: voices and notes | see above |
+| Too little adaptation | raw vs averaged; OLiMPiC 300 | raw still +0.23 on dev and +0.0024 [0.0000, 0.0051] SER | consistent |
+
+**By eye (9 of the worst pages: scan, short's and finer's readings).**
+- Cross-staff 16th figures (Mendelssohn Op.38/5, Op.85/2): finer splits each figure into a separate treble-staff voice padded
+  with hidden rests, then counting turns it into triplets.
+- Runs of identical bars (Polish 017, BSG 016, Polish 051): finer drops one of them.
+- Other pages: a different voice split (Czerny 039); a clef change on the lower staff lost (Polish 108); 32nd-note figures read
+  as triplet 16ths (Czerny 046).
+- These are the same kinds the cost table shows. Bar drops and pitch errors mostly go away with the raw weights; voice splits
+  are what remain.
+
+**The monitor.** train_seq's 60 OLiMPiC samples cover 7 pieces and are easy: short has SER 0.0171 on them but 0.0528 on the
+first 300 (23 pieces). The monitor ranked the arms right: finer was 10.5% worse in relative terms on the 60 and 11% worse on
+the 300 (+0.0056 [+0.0032, +0.0086]). The plan judged it with an absolute margin (within 0.005), which on an easy set hides a 10%
+relative loss. Judge by relative SER on at least 300 samples. For an arm whose step 0 differs from the init, also judge the raw
+weights, or an EMA restarted after the knock-off.
+
+**Target measures with raw weights.**
+- Other-staff wrong bars right: 25/61 (short 18; raw alone right 12, short alone right 5, sign p 0.14), with 0/29 controls broken.
+- Lower-staff missed on case systems: 7.00% (short 6.40%).
+- Neither passes the pilot's bar.
+
+**A full run at row stride 16.** The fine-tune's verdict was too harsh: two thirds of the loss was the averaging. A full run
+from scratch would not carry this (0.9995^100k is about 0). Still, nothing argues for one yet. The raw arm is still worse on
+dev (+0.23, interval above 0), it reads and trains about 1.8x slower, and only the other-staff measure moved the right way
+(+7 bars, not significant). The cheaper next test is the same fine-tune with the EMA started after the knock-off has healed (or
+the raw weights scored), run longer (6-10k steps, against a control of the same length). It is worth a full run only if voices
+and notes close and the other-staff gain holds.
+
+Also affected: any short fine-tune whose step 0 is not the default reader (new parameters, changed strides or embeddings)
+reports an average still partly at that start.
+
+GPU 83 min; host memory peak 2.5 GB (GPU steps), 5.0 GB (scoring).
+- **L (58.0M; --dim 576 --heads 12 --encoder-layers 3, lr 2.5e-4), 2026-12-12 04:45:** OLiMPiC SER at 100k 0.0724 (M 0.0692, S 0.0702).
+  Dev against M: Polish +0.134 [-0.166, +0.469], Spec 5 +0.414 [-0.087, +0.948], pooled +0.274 [-0.033, +0.593]; against S pooled +0.050
+  [-0.209, +0.310]. So S 16M +0.22, M 26M 0, L 58M +0.27: no gain from size past M at this recipe, data and 100k steps (one seed each;
+  L's learning rate and step count untuned). All rented instances destroyed; Vast credit 30.15.
+
+### 2026-12-12 08:15: Problem Review, the unexplained notes: results of the three queued GPU tests (diagnosis; no training)
+
+Times US Eastern. Work: scratch/2026-12-11_pr_unexplained_notes/. Doc: https://claude.ai/artifact/GBpKQuynXkipbiQ7ppC7Bw (section 5 added).
+Tests ran 2026-12-11 16:21-17:36 (10 GPU min, peak 2.0 GB); analysed on CPU 2026-12-12. Reader l_system_mix1207_100k, greedy.
+
+- **Identical runs on renders** (synth_runs.txt): 1 of 792 run bars miscounted (runs of N = 1..16 identical 16ths/8ths, clean and
+  degraded); 1210 none; no rise with N. Correction: the run alone does not cause the miscount.
+- **Margins** (analyse_margins.py, margins.txt; teacher-forced, the run one longer/shorter): wrong counts in runs of 2+ median 6.1 nats
+  [1.9, 8.7] (26 bars), right counts in runs 13.0 [7.3, 15.9] (18 bars), difference -6.9 [-12.8, -1.0]; 6 of 26 wrong-run bars within
+  2 nats, 2 are search errors (the gold-ward variant scores higher: Op. 30 p005 b6, Op. 102 p005 b8). Renders: margin falls from 24-34 nats
+  at N = 1 to a floor of ~7.6 from N = 4-5. Collapsed-across-voices errors are not edge cases of this kind (median 19.1 nats; 47 single
+  events read twice have no such variant).
+- **The parent's edits on its untestable cases** (retest_flips.py, retest_flips.txt; re-read base = the parent's on 126/126): other staff
+  whited fixes written-twice 9/25, collapsed 6/20, real misses 10/31; later bars cut 3/20, 5/14, 6/21; placebo 1/76. Unique wrong bars:
+  other staff 19 of 56 (0.031 pooled), later bars only 6 (0.008), placebo 1 (P110 b3), nothing 30 (0.045). Parent + retest: 40 of 118
+  (34%, parent 21/62), 0.058 pooled; placebo 2/118. Controls: other-staff white-out breaks 7 of 20, 6 by emptying a lower-staff bar when the
+  upper staff's bar is blank (the parent's run did the same on 15 of 74 lower-staff reads).
+- **Barlines by eye** (look_retest_flips.py, look/rt_*.png): all 30 flipped/flagged bars' boxes on the right bar except Czerny p049 b10
+  (a bar off: untested).
+- **By group** (C bars seen): identical runs 4 of 5 flip (Lemoine p039 b8, Op. 67 p006 b37 other staff; Op. 30 p005 b23, Czerny p038 b2
+  later bars); beam-below cross-staff chords 2/3; between staves 2/4; singletons 2/3; second voice 2/4 (later bars); shared head 1/6;
+  three voices 1/2; small forms 1/3; gold candidates 0/2. Of the 0.013 with no tested cause, 0.006 now flips under an edit.
+- Correction: identical runs miscount on dev when context tips them (a parallel run on the other staff, the later bars); no Solution Review
+  on run counting. CPU analyses peak under 0.2 GB (8 GB cap). No gold edits, no new gold candidates.
+
+### 2026-12-12 08:15: Problem Review, lower-staff notes missed: G1/G2 results (diagnosis; no training)
+
+Times US Eastern. Work: scratch/2026-12-11_pr_lower_staff/. Doc: https://claude.ai/artifact/BDX3MTzwaapxKhVPtjazMA (results section added).
+G1 (scans) and G2 (renders of the same systems) ran 2026-12-11 16:55-17:57 (35 GPU min, peak 1.8 GB); read against PLAN.md 2026-12-12.
+73 case systems (picked for scan lower-staff misses) + 73 controls; change in missed % from base, page bootstrap (g*/tables.txt).
+
+- **Clef glyph refuted.** Lower staff given the treble clef: scan cases lower 7.24% -> 13.6% (+6.34 [+2.38, +11.80]), controls +3.13;
+  renders +1.50 [-0.32, +4.13]; placebo +0.08. Upper staff given the bass clef: +10.56 upper on scan cases, +3.04 on renders. A clef that
+  disagrees with the music hurts both ways; the bass clef does not cause the excess.
+- **Place / label order refuted again.** Staves swapped: the lower staff's music on top +0.87 [-1.66, +3.75] (renders +1.47); the swap
+  upsets both staves on controls (+4.0, +6.9).
+- **Crop bottom edge refuted.** 2 il paper below: lower -1.45 [-2.44, -0.52]; above: -1.17 [-1.83, -0.60] (upper -0.73); controls and
+  renders ~0.
+- **Regression to the mean** (churn.py, g*/churn.txt): on scan cases' lower staff, paper below recovers 36% of misses and newly misses
+  1.22% of found notes (controls 18%, 0.28%); on renders of the same cases recoveries and new misses cancel; clef placebos recover 2-4%.
+  The padding drop is what a perturbation of a set picked for misses gives, not evidence of a crop cause.
+- **Scan vs render, same systems:** cases lower 7.24 / 2.35%, upper 3.14 / 1.57%; controls lower 2.06 / 0.89%, upper 1.67 / 1.18%.
+- **Correction** (with the engraving review's): the scan-render contrast changes the crop's input as well as the print (both via
+  crop_model_own); "the print does it" -> "the scan page does it: print or crop input". G3 (generous crop from known staff positions vs the
+  learned crop, with a same-size placebo shift) is not built and now splits them. Causes 1, 2, 4 stay "consistent"; cause 3 unchanged.
+- CPU analyses under 0.1 GB. No gold candidates.
+
+### 2026-12-12 09:06: Problem Review, skipping a bar of rests: none on dev; a pair of whole-rest bars late in a long render is a look-alike run
+
+Times US Eastern. Doc: https://claude.ai/artifact/Hob6m7kM8f8TZjb75K9yE9 (child of the look-alike bars review FEJVWaDW9HebGZZoEmWZEa).
+Work: scratch/2026-12-12_pr_rest_bars/. Reader l_system_mix1207_100k, dev readings scratch/2026-12-11_gold_landing/out/base_new.E.
+- **Dev:** costs.py re-scores the 139 pages as score_dev.sh does (page scores match P.json) and places edits by staff-bar. 104 gold staff-bars
+  hold only rests (90 whole-bar, 14 written out): 0 lost, all written as rests, 23 units charged there (mostly clefs and barlines).
+  Notes staff-bars: 10 of 6,979 lost (113 units). 2 bars rest on both staves (both read); 151 have one staff resting (no resting staff dropped).
+  Scorer: 56 measure rests written with another length re-lengthened free (P 11 / 7 pages, V 45 / 14 pages). No gold candidates.
+- **Long joins** (10-14 drawn bars, labels <= 1,023 words, 77): no bar rests on both staves; one-staff-resting bars lost default 3/13, short 3/13,
+  long 0/13, mark_long 0/13 (notes 60, 62, 38, 18 of 824; at bars 7-9 default 3/6 vs 44/225).
+- **Heller Op. 47 p020 4+3 (the picture that started this):** mark_long loses drawn bar 7, a tied look-alike of bar 5 (parent 3.3); the rest
+  bar (drawn 9) is written, and the bookmark stands on it for 18 of 22 words.
+- **Renders** (synth_rest.py, paired controls, 32 per cell): a single rest bar (whole-bar or written out, both staves or one) is never lost more than
+  notes (0-1 of 32; upper staff resting, late in 10 bars: 4). Two whole-rest bars at bars 8-9 of 10: 19 of 32 lose one (control 1 of 32); at bar 3 of
+  10 or in 6 bars: 0. The `long` arm: 0 of 32.
+- **Position numbers (tf.py, 11 failing chordq readings, right text):** after the first rest bar, 8 of 11 jump to bar 10; 12 words lower, 11 of 11
+  write the second rest bar; +40, 11 of 11 jump. Notes control: 10 of 11 right as written, jumps only at +40. Parent mechanism, confirmed.
+- **Labels (train lists, weighted):** 1.0% of 1.35M bars rest on both staves, 3.6% one staff; 0.9% of samples hold a run of >= 2 rest bars; 88
+  weighted samples of >= 7 bars hold one. No multi-bar rest token exists.
+- **Found:** 67 of 604 join labels in 2026-12-11_long_bars_cause/out/joins_lines/jobs.jsonl still split `rest: measure` (18 of the 102 B joins), adding a
+  false bar for judge.py's bar-by-bar faults and pics.py's label line. Measure B (drawn barlines) is not affected. Not fixed.
+- Child reviews 0. GPU 13 minutes (one step ran 11.5 minutes, over the 10-minute mark). Peak memory 4.8 GB (Spec 5 cost dump, 8 GB cap).
+
+### 2026-12-12 09:45: why the other staff misleads the reader, one level deeper (diagnosis; no training)
+
+Times US Eastern. Work: scratch/2026-12-11_pr_other_staff/ (PLAN2.md has the predictions, written before the runs; outputs in deeper/).
+Doc: https://claude.ai/artifact/KFqykdojt9GinuvwTzDzNQ (section 5, a correction under the title, causes-table status). Approved by the
+user 2026-12-12 ~06:20. Cases: the first review's 26 white-fixed, 35 other wrong and 29 control staff-bars. Metric: gold's count of
+the target pitches on the target staff in the bar.
+
+**Root cause.** The reader has not learned bars where the two hands' parts are woven together: several voices in both staves, often
+with one hand's notes drawn in or beamed into the other staff. Such bars are rare in training. With both staves in 2+ voices and a
+crowded gap, they are 0.9% of training staff-bars against 6.9% on dev. On them the reading is close to a tie, and small changes tip it
+either way. The other staff's ink is not a cause of its own.
+Confirmed: the instability (by content-free edit) and the cross-staff figure (reproduced on renders). Consistent only: that training
+rarity causes it. Still unknown: the trigger in dense bars that have no cross-staff figure.
+
+- **Content-free edits (new, decisive).** Moving the whole crop 0.5 / 1 / 1.5 interlines down, with nothing changed, puts right 11 / 8 / 9
+  of the 26 white-fixed bars and breaks 0-2 of 29 controls. The first review's octave move (15), transplant (12), sideways move (11) and
+  decoder mask (12) do no better. 23 of 26 white-fixed bars (24 of 35 other wrong) flip under at least one of 8 such edits. The white-out's
+  26 of 26 is how the bars were picked. The "picture route" (3.1) is not a cause; "fragile" (3.2) merges into it; the written route
+  (3.3, prefix swap) is now consistent only.
+- **1. Print vs music** (clean renders of the same gold, render_vs_scan). Wrong on clean: white-fixed 8 of 26 (aug 8), other wrong 14 of
+  35, controls 1 of 29; faithful subset 3/10, 4/14, 0/21. Dev-wide, scan-wrong bars matched for set and size stay wrong on clean in
+  51% [32, 72], so a third persisting is no more than chance after selection. Dev bars with both staves in 2+ voices are wrong more often
+  on clean as well: 10-23%, against 5% for single-voice bars.
+- **2. Crowding geometry** (refuted). Median staff gap: dev scans 7.1 interlines, clean renders 7.0, training 6.5. Gap ink: 0.10, 0.07,
+  0.05.
+  - Widening the gap 1-3 interlines on the scans fixes 7-12 of 26, no more than a shift.
+  - Renders squeezed to the scan's staff distance fail in 1 of 7 bars that read right; squeezed 1-2 interlines, in 1 of 20.
+  - synth2.py (training's renderer; other staff rests / far / near / two voices near / cross-staff; squeeze 0-2 interlines): at a
+    1-interline squeeze, near1 2.7-3.3% and near2 1.0-1.2% wrong against 2.3-2.5% for rests. Only 2 interlines, where heads overlap,
+    fails (17-21%).
+- **3. Training rarity** (5,600 crops sampled from every set of scripts/train_seq.sh, weighted by mix share, against dev gold):
+  - Both staves 2+ voices: training 8.4%, dev 13.7%, white-fixed 48%, other wrong 59%, controls 10%.
+  - The same with a crowded gap (10th-percentile white run under 2.5 interlines): 0.9%, 6.9%, 32%, 50%, 0%. Dev clean renders: 4.0%.
+  - Cross-staff beam bars: training 1.45% (mostly the cross_staff_rests and shared_beams sets), dev 5.5% (195 print-fix bars).
+    Case bars: 8 of 26 white-fixed, 11 of 35 other wrong, 0 of 29 controls.
+  - Dev bars with a cross-staff beam are wrong 31% on scans against 12.6% for other bars.
+  - Synthetic hands alternating across the staves in a cross-staff beam: 50% of bars wrong (in-staff figure) and 98% (gap figure);
+    rests 0%, two voices near 0.2%. The synthetic notes fall on the same beats as the target's, so this overstates the dev rate.
+- **4. Resolution / place finding** (paired; sign test):
+  - finer raw vs short: white-fixed +6/-1 (p 0.12), other wrong +7/-2.
+  - mark vs short: +6/-1, +12/-3.
+  - mark_long vs long: +4/-3, +7/-0. Raw weights: +10/-1 (p 0.01), +6/-0.
+  - Plain fine-tunes vs the default: short +10/-0, long +8/-0. No arm breaks a control.
+  - Verdict: any retrained weights put a third of these bars right. Finer rows add nothing specific. The bookmark helps only in raw
+    weights, and on both groups alike.
+- **Next step:** no Solution Review on a picture route. Run a training arm that raises the share of dense two-hand bars (both staves 2+
+  voices, cross-staff beams), judged on the 61 bars and 29 controls with a content-free shift as placebo.
+- **Gold:** no candidates. The render-gold mismatch on 3 bars is bar alignment on pages whose bars were spread, not gold.
+- **Cost:** GPU 11 min (6 steps, two relaunched after a path error at 0 min). Peak memory 3.0 GB.
+- **Files:** t1_print_vs_music.py, t1_baseline.py, t2_geometry.py, t2_report.py, t2_edits.py (deeper/t2e), synth2.py (deeper/synth2),
+  t3_cross.py, t3_joint.py, t3_error_by_config.py, t4_table.py, t4_churn.py, fragility.py, look2.py, cases2.py, gpu2.sh.
+  Tables: deeper/*.txt.
+
+### 2026-12-12 10:05: Problem Review, merged bars: faint barlines are not a root cause (diagnosis; no training)
+
+Times US Eastern. Work: scratch/2026-12-12_pr_merged_bars/. Doc: https://claude.ai/artifact/25HC1j1uwQ7KaasxCkshJd. Asked by the user after the
+bookmark-on-long-systems pictures (2026-12-11_bookmark_long/pics) suggested that bars lost on long systems are merged, not skipped, because of
+faint barlines. Reader l_system_mix1207_100k (ownership crop, greedy, counting); dev reads scratch/2026-12-11_gold_landing/out/base_new.E.
+
+- **Naming a lost bar** (bars.py): reading bars lined up with drawn bars by pitches (the barline census's alignment); where one read bar
+  covers k drawn bars, each drawn bar's own share of the in-order note match decides: merged (two or more >= 0.5: notes of both kept),
+  blended (>= 0.2: some of each written, the rest lost), skipped. A note-count rule was dropped: it called a duplicated bass voice a merge.
+- **Size.** Dev: 0 merged and 2 blended of 3,567 gold bars, whole-event cost 0.041 pooled (Polish 060 bars 29-30 0.028, Polish 051 bars
+  3-4 0.013; ned_costs.py without --ambiguous-marks/--either-ottava, page totals 0.09/0.16 above the headline). Joins of 10-14 bars (75,
+  739 barlines): default merged 2, blended 18, bars skipped 50; long 0/9/34; mark_long 0/1/17. Renders 13-14 bars: merged 4-5 in every
+  model, all in one picture (dose_chordq_b13_s10_degraded). The bookmark pictures' "merge" on P_021_1+0 xlong is a blend (shares 0.71 and
+  0.35, 17 of 31 notes): a bookmark path over two bars does not show their notes were written.
+- **Faint barlines, tested** (fast.py reads, default unless named):
+  - Dev systems read right, one interior barline faded (275 each): 100/50/30% of its ink 275 right; 15% (median darkness 0.10) 274 right; 10% (0.07) 12 merged or blended, 3 skip; 5% 175 lost; 2% 256;
+    erased: 247 merged, 10 blended, 7 skip, 10 right. Broken through the middle of both staves: 274 right.
+  - Long joins, the lost barline redrawn dark (0.2 interline): 15 of 16 still lost. Controls in the same joins: a right barline redrawn,
+    0 of 15 lost; erased, 15 of 15 merged or blended.
+  - Polish 051 bars 3-4 (barline 0.51) and 060 bars 29-30 (barline 0.39) redrawn 0.2 and 0.4 interline, 12 jitters: unchanged (7 bars
+    in 36 of 36; 3 of 12 lose a bar).
+  - Synthetic dose with control (144 renders of 5-7 bars, one barline faded, clean and with training's augment, same draws):
+    clean 15% 3 lost, 30% 1, 50% 0; augmented 15% 45, 30% 17, 50% 1; erased 144 and 143. By absolute darkness (as the reader sees it):
+    lost 333/416 below 0.05, 15/144 at 0.05-0.10, 5/267 at 0.10-0.20, 1/613 at 0.20 and above. Dev barlines found: none below 0.25
+    (1st percentile 0.36, median 0.69); join barlines none below 0.30.
+  - Within joins (boundaries 7+ of 10+ bars, 4 models, 60 lost, 16 pages): lost barlines' darkness +0.031 [-0.015, +0.075] against
+    right ones in the same join; coverage +0.049 [-0.010, +0.111]: not fainter.
+  - b13_s10 render: every barline 0.18-0.35 after augment; all 12 redrawn: default 6 to 8 bars of 13, long 7 to 10. Partly faintness,
+    rest unexplained (39 other renders with barlines below 0.3 median merge or blend 3 of 294, as clean ones).
+  - Training: augmentation never thins (stroke_weight thin=False) but leaves 15% of long renders' barlines below 0.3 darkness.
+- **Causes:** place drift on long systems (parent 3.2: blended = a skip caught mid-bar; falls 20 to 9 to 1 with long and mark_long);
+  look-alike bars steered by word position (060, parent 3.1); 051 narrow one-chord bars (open); a barline absent from the picture merges
+  (confirmed by erasure, 90%), but no dev page lacks one. Slur across the barline: 6/36 lost vs 13/253 raw, within joins +0.05
+  [-0.09, +0.30], unresolved. 0 child reviews; no Solution Review on faint barlines.
+- GPU 11 minutes (fade 3, draw 1, render 2, fade2 5). Peak memory 5.2 GB (edit-cost dump, 8 GB cap); GPU reads at most 3.4 GB.
+
+### 2026-12-12 11:35: woven two-hand bars, training-data pilot designed and its set built (CPU; no training)
+
+Times US Eastern. Solution Review: https://claude.ai/artifact/TGVdHz7cDSPgMe4j4Pgi7F (Problem Review https://claude.ai/artifact/KFqykdojt9GinuvwTzDzNQ,
+section 5, now links it). Approved by the user 2026-12-12 ~10:05 ("yes design the training data pilot"). Work: scratch/2026-12-12_woven_hands/.
+No GPU, no repo changes. The pilot waits for the user's go.
+
+- **Chosen design (2.1): real woven systems.** Every system of the training scores (render_scores.txt, is_training_score, base sets' hung
+  scores skipped) whose label holds a woven bar: both staves 2+ voices, a cross-staff beam or a cross-staff voice (the Problem Review's own
+  counting, t2_geometry.label_bars + t3_cross.cross_bars). Up to 6 cross-staff systems and 2 dense-only systems a score, drawn once as written,
+  style by hash (plain 2/5, thick beams, round heads, marks 1/5 each). Control: per woven system, a system of the same score with no woven bar,
+  closest in label length, same style. Rejected: more shared-beam/interlocking crops (already 15-18% cross-staff-beam bars, synthetic
+  alternating hands still fail), up-weighting the 1,087-crop cross-staff rest sets (repeats), the one-stem chord with the beam between the
+  staves (repo change, narrow), a synth2-like generator (teaches the test).
+- **Built** (build_woven.py, 16,871 scores, 10 min, 8 workers, 8 GB cap, main process 1.4 GB; deterministic: 3 vs 8 workers give identical
+  checksums on 160 scores): 9,565 pairs; after over-wide crops (1,350 pairs) and rhythm-heavy balancing (273), **7,942 pairs** (fit_sets.py:
+  data/woven_fit, data/plain_fit, 8,835 mix items each, repeat 10, about a fifth of the mix; staff positions in data/positions).
+  Woven crops holding each layout: both staves 2+ voices 7,200, cross-staff voice 1,420, cross-staff beam 930.
+- **Layout shares** (shares.py, the review's code on every crop; training weighted by mix share):
+
+| Share of staff-bars | Training | Dev scans | Woven | Plain | Pilot mix woven | Pilot mix plain |
+|---|---|---|---|---|---|---|
+| Both 2+ voices | 9.0% | 15.4% | 33.2% | 0.0% | 13.8% | 7.2% |
+| Both 2+ voices, crowded gap | 0.9% | 6.9% | 5.2% | 0.0% | 1.7% | 0.7% |
+| Crowded gap | 16.7% | 39.4% | 10.8% | 18.3% | 15.6% | 17.1% |
+| Cross-staff beam (label bars) | 1.45% | 5.47% | 4.67% | 0.00% | 2.09% | 1.16% |
+
+  Verovio spreads the staves to fit inner voices: woven drawings have fewer crowded gaps than training.
+- **By eye** (docs/TRAINING_DATA_CHECKS.md, look.py; look/*.png, names in look/*.txt): 40 crops (22 cross-staff beam, 10 dense, 4 cross-staff
+  voice, 4 plain), 0 mismatches of staff, beam, chord or voice. Not label errors: pedal brackets drawn unlabelled (as in every set); 006966/s1
+  draws the beams of hidden 64th notes (source's hidden tremolo) as floating strokes.
+- **Pilot (not run):** ft.sh woven | plain: default reader init, l_system_mix1210_100k recipe, 3,000 steps, lr 3e-5, warmup 400, seed 0,
+  batch 10, OLiMPiC monitor 300 samples; averaged and raw weights scored. Pass marks fixed 2026-12-12 ~11:30 (P1, P3 coded in probe_arm.py):
+  - P1: of the 61 wrong staff-bars, fixed = right on the crop AND on the 0.5-interline shift (placebo): woven >= plain + 8, sign test p < 0.05;
+    29 controls: woven breaks <= plain + 2. (Default: shift alone puts 16 right; 1 right on both.)
+  - P2: dev cross-staff-beam staff-bars (376): woven >= 4 points below plain, page bootstrap CI below 0; other bars <= +0.5 point.
+  - P3: synth2 cross (doses 0-1, clean + aug): woven >= 10 points below plain (default 74.7%); controls <= +1 point (default 0.6-1.7%).
+  - Reported: two-voice real misses (tags.py, default 0.155), lower-staff cases. Guards: full dev pooled CI upper <= +0.10, neither set
+    worse by > 0.15 (averaged and raw); OLiMPiC SER <= +5% relative; judge A <= +15 of 288, B <= +8 of 102, F <= 2%.
+  - Confirms the root cause: P1 and (P2 or P3) pass, guards hold. Refutes: P1 within +3 bars and P2, P3 within 2 points of plain.
+  - GPU estimate about 200 min (3.3 h), wall about 4.5 h.
+- **Gold:** no candidates.
+- **Files:** layouts.py, survey.py, build_woven.py, fit_sets.py, shares.py (out/shares.txt), look.py, ft.sh, probe_arm.py; data/full (1.6 GB).
+
+### 2026-12-12 12:45: is it the bookmark? Long systems with shifted numbers, a second bookmark seed, raw weights (scratch/2026-12-12_bookmark_settle/)
+
+Arms, all 3,000-step fine-tunes of the default reader on long_fit: long (no bookmark), offset_long (long + the offset word numbering only;
+prove.txt: differs from mark_long only by the bookmark options), mark_long (bookmark + offset numbering), mark_long_s1 (seed 1), long_s1
+(long, seed 1: mark_long_s1's matched control). Averaged and raw (last.pt) weights; settle.py; 238 GPU minutes (two raw dev reads skipped).
+| | long | offset_long | mark_long | long_s1 | mark_long_s1 |
+|---|---|---|---|---|---|
+| A renders 10-12 bars losing a bar /288 | 26 | 5 | 3 | 24 | 1 |
+| B joins 10-14 bars, drawn barlines /102 | 49 | 45 | 33 | 54 | 36 |
+| renders 13-14 bars /192 | 127 | 15 | 23 | 113 | 28 |
+| renders not read word for word /960 | 257 | 364 | 147 | 265 | 154 |
+| other-staff wrong bars still wrong /61 (controls broken /29) | 47 (0) | 43 (0) | 36 (0) | 49 (0) | 38 (0) |
+- Decision rule fixed beforehand (B, page-clustered bootstrap wholly below 0 for both seeds against offset_long): NOT SHOWN.
+  mark_long -12 [-25, +1]; mark_long_s1 -9 [-19, +2]; raw weights -9 [-19, +1] and -12 [-23, +0]. Against its matched seed-1 control,
+  mark_long_s1 vs long_s1: B -18 [-31, -6], 11 of 24 pages better and 1 worse.
+- The offset numbering alone gives the render gains (A, 13-14 bars) but reads worse word for word (364 vs 257) and on the listed pages.
+  The bookmark is much better word for word (about -110 to -300 renders, p << 0.001) at both seeds.
+- Dense other-staff bars (no shift placebo): against long, mark_long 14 put right / 3 made wrong, mark_long_s1 11 / 2 (both intervals
+  below 0); offset_long 6 / 2 and long_s1 5 / 7 (noise).
+- Dev pooled: every arm level within noise (mark_long vs offset_long +0.000 [-0.143, +0.153]; mark_long_s1 vs long_s1 -0.003
+  [-0.135, +0.138]; mark_long vs default -0.014 [-0.160, +0.143]).
+
+### 2026-12-12 15:30: Problem Review, hidden tuplets on the default reader (diagnosis; no training)
+
+Doc: https://claude.ai/artifact/2Z5gTvYS9jQE6vWCwZrCtB. Approved by the user 2026-12-12 about 13:00. Reader l_system_mix1207_100k (ownership crop, greedy, counting), stored dev
+reads (start0_nc) on the gold landed 2026-12-11; against l_system_mix1210_100k's. Work: scratch/2026-12-12_pr_hidden_tuplets/.
+- **Measure:** hidden-tuplet points 0.283 pooled (Polish 0.165, Spec 5 0.401): missed 0.168, grouping 0.028, extra 0.044, number shown vs
+  hidden 0.042. The per-edit dump behind sources.txt (ned_costs.py) leaves out the headline's hidden-tuplet respelling (eval/hidden_tuplets.py),
+  so it charged grouping 0.069 where the headline charges 0.028 (Heller Op. 45 BNE p019: dump 3.00, headline 0.87); edits_respelled.py adds it.
+- **1210 worse (+0.078 [-0.034, +0.242]) is not the recipe:** Heller Op. 45 BNE p047's 3/4 read as 2/2 is +0.060 alone; without it +0.018
+  [-0.059, +0.092]. Op. 38 +0.031 (counting fills more, groups cross the triplet-16th rests the reading leaves out), Op. 85 p002 +0.019 (meter
+  guess), Polish 096 -0.022, Op. 53 FE -0.016 (the uneven-beam target). Pilots (4,000-step fine-tunes, on the 65 hidden-group pages): uneven
+  beam ink arm minus control -0.060 / -0.031 / -0.055 / -0.025 (seeds 0-3), one-stem chords -0.050 / -0.038 / +0.016; controls' spread sd
+  0.012, range 0.030. Training mix: 0.50 hidden groups per sample in both recipes.
+- **Causes (default, pooled):** meter guessed from plain-read bars 0.072 (ablation: gold's bar carried in, GPU, reader's choice live: page
+  scores -0.080 pooled, tuplet edits -0.065; 1210 -0.090 / -0.075); counting fills the wrong runs 0.043; number drawn on hidden groups 0.042;
+  reader marks the wrong notes 0.041; triplets read as other values (invisible to counting) 0.037; overfull voice with no filling 0.031;
+  beam-group rule 0.016.
+- **Invisible to counting:** 0.109 never reaches it: 0.072 under the guessed bar (visible under the print's bar), 0.037 truly (value misreads;
+  the cue is the beam count, e.g. Op. 53 FE). The reader writes ratios itself in 682 of 835 gold hidden-group measures. Spacing not measured.
+- **Grouping 0.028:** counting's single filling 0.011, the reader 0.008, the choice 0.003; 0.024 is right onsets and lengths bracketed otherwise.
+- **Next gain:** the bar counting is given (no training), then the reader; training data is not short of hidden groups (about 170,000 a epoch).
+  One child review proposed: cause "reader marks the wrong notes". No gold candidates.
+- GPU 6 minutes (9 page-set reads under the shared lock, about 2 hours of lock waits); peak memory 5.9 GB (scoring, 8 GB cap). No repo code,
+  gold or doc changes besides the review.
+
+### 2026-12-12 16:10: Solution Review, a joint probabilistic model of meter, hidden tuplets and bar counting (design; no training)
+
+Times US Eastern. Solution Review https://claude.ai/artifact/BF92b5jM9kFYUtvb3Mxchu, for the Problem Review "Hidden tuplets on the default
+reader" (https://claude.ai/artifact/2Z5gTvYS9jQE6vWCwZrCtB), causes 1, 3, 6, 7 and 1210's misread signature (p047). Design only: no repo code
+changed, no GPU. Work: scratch/2026-12-12_sr_joint_meter/ (stage0a.py, slips.log/json, priors.log/json, changes.log).
+- **Model:** hidden meter M_b per bar (a Markov chain; changes almost only at a printed signature) and each voice's true rhythm R_bv
+  (fills M_b, or a legitimately partial voice with a small explicit probability). Observed: the signature as read, P(S | M) with
+  misreads; the reading X_bv through a learned noisy-channel slip model P(X | R, context) (value x2 or /2, dot, tuplet not marked or
+  invented, note dropped or added, note/rest, plus "other" for voice and bar failures). Rhythm prior P(R | M) from training labels. The
+  reader's teacher-forced score is not multiplied in (it would double count); its token probability is a slip-model feature.
+  Forward-backward gives each bar's meter posterior, Viterbi the joint path; later bars revise earlier ones; pieces read in order
+  carry the forward message across pages. Candidates: the reading, counting's fillings, the page rules' proposals, writable slips
+  undone; note-dropped explanations count for the meter only. Every decision logged and counted on the page's report line.
+- **Stage 0a, data sufficiency (CPU, the default's stored reads of 100 unseen held-out PDMX scores, 2 systems each, clean and
+  augmented, scratch/2026-12-11_render_vs_scan/out/ref):** 47 of 1,706 voice-bars slip (2.8%; augmented 47 of 1,693); 43 of 47 in
+  voices whose label fills the bar, and 15-17 of those readings still fill it (invisible to counting). Voice-bars per type per 200
+  systems (clean, aug): note dropped 19, 16; added 14, 16; value other 9, 9; value x2 9, 5; value /2 6, 6; note/rest 6, 3; tuplet
+  invented 5, 5 (one score); tuplet not marked 4, 4; dot dropped 3, 2; dot added 2, 1. About 200 events per type needs ~2,300-6,700
+  systems for drops, additions and value slips, 16,000-27,000 for dots; hidden-tuplet slips need renders with training's tuplet
+  hiding. 935 unseen held-out scores exist. Dev slips 3-4x more often (10.8% of bars flagged), mostly from the music and layout
+  (render_vs_scan), so stage 0 draws long, dense systems. Signatures: 1 of 139 read differently on clean renders (cut as 7/4), 0 of
+  139 augmented; dev 0 (default), 3 (1210): P(S | M) rests on a prior. Meter changes in 8,000 training systems: 2,213 in-system changes
+  at printed signatures (7.3% of bars, 18% of scores; mostly MuseScore irregular bars as 1/4), none unprinted by construction; voices
+  short of a known bar 1.2% (57% in a system's first bar).
+- **Real scans:** only OLiMPiC scanned dev's 54 songs with a training copy (823 systems) qualify (not trained, not scored, not a
+  benchmark; music seen through PDMX). The user's call.
+- **Stages (each judged on dev only at its end; guard: bars turned wrong vs fixed, every stage):** 0 slip model + calibration
+  (held-out slope 0.8-1.2, ECE < 0.01, log-loss 10% under type rates; ~1 GPU h first slice); 1 meter posterior replacing likely_bar
+  (>= 75% of the oracle's -0.080 pooled, no right system turned wrong); 2 P(S | M) + carry (p047 12.51 -> <= 1.0, no one-signature page
+  moved off gold); 3 joint rhythm choice replacing counting's single-filling test and the reader's choice (hidden-tuplet cost <= 0.24
+  from 0.283, page CI excludes 0); 4 reader alternatives only if >= 30% of stage 3's wrong bars lack the true rhythm among candidates.
+  Expected: hidden-tuplet 0.283 -> about 0.17-0.21; page score about -0.09 to -0.13 pooled.
+- **Waiting on the user:** approve stage 0; decide on OLiMPiC's 54 non-clean dev songs as the scan check.
+
+### 2026-12-12 21:15: Stage 0 of the joint meter/tuplet/counting model: the reader's slip model, fitted on held-out renders, checked on scans (no training, no repo change)
+
+Times US Eastern. Solution Review https://claude.ai/artifact/BF92b5jM9kFYUtvb3Mxchu, stage 0, approved 2026-12-12. Work:
+scratch/2026-12-12_stage0_slips/ (pool.py, draw.py, read.py, events.py, slipmodel.py, fit.py; out/fit/report.json, slips.tsv,
+model.npz; NOT_FOR_EVAL.md). Reader: l_system_mix1207_100k average_100000, greedy, each crop alone.
+- **Data.** Unseen held-out PDMX scores less the synthetic benchmark's dev and test (and pieces shared with them), license
+  conflicts and one dev work by title: 523 piano scores. Spec 4's cause sets hold 491 of them (left out, only 85 scores / 853
+  systems remain), so they are kept and flagged: **spec 4 must not judge anything fitted here**. Every system of every score,
+  cut with dev's bars per system, drawn by build_seq_dataset's SystemDrawing with the "often" hiding mix, every tuplet system
+  drawn again all-hidden (training's unmarked rule), the engraving draw nearest dev's width chosen and justified out to it
+  (median 108 interlines), crops padded to dev's crop aspect: 4,446 systems (4,145 + 301 all-hidden copies; 1,975 hidden and
+  875 shown groups). Read clean (all, decoder states kept) and augmented (2,780: 5 of 8 shards, the GPU budget ran out).
+  Density is below dev's (median 9.5 advancing events a bar against 11-15).
+- **Decoding.** A key/value-cached copy of the reader's greedy loop (identical tokens in float32 on CPU; 548 of 556 identical
+  readings in bf16 on GPU against the uncached loop, the rest bf16 near-ties): 90x faster.
+- **Alignment and model.** Per voice-bar, label and reading events aligned on a pair lattice (match with a typed outcome,
+  drop, add), EM with forward-backward (4 iterations); outcome = masked softmax over 11 slip types + same on 19 context
+  features + the reader's confidence at the read event, class weights = family + own (own penalised harder); added = logistic
+  per read event; "other" (voice count differs, voice on another staff, bar count differs, or most of a voice's edits
+  unexplained by any slip type) = logistic per voice-bar. Penalties by 5-fold CV by score (smallest won).
+- **Held-out renders (CV by score, 71,000 voice-bars, 305,000 events): PASS.** Calibration slope 0.96 (mark 0.8-1.2), ECE
+  0.0002 (mark < 0.01), log-loss 31.9% under type rates alone (mark >= 10%). Weak spots: added slope 2.6 (under-confident);
+  "other" ECE 0.022 on its own; tuplet invented slope 0.51, ratio other 0.64.
+- **Slipped voice-bars (clean + aug):** note dropped 1,252; added 674; tuplet not marked 713; value /2 397; x2 273; tuplet
+  invented 217; other substitution 206; dot dropped 117; note<->rest 117; value other 101; dot added 68; ratio other 58.
+  "Other" 6.9% of voice-bars clean, 7.7% augmented, 9.0% scans. Hidden-group events left unmarked: 27% renders, 40% scans.
+- **Scan check (OLiMPiC scanned dev's 54 songs with a training copy, 812 of 823 systems; 11 lack a v2 label): slope 0.73
+  before (mark 0.5-2: pass); one scale factor per family fitted on one half of the songs, judged on the other: 0.76 and
+  0.89 (mark 0.8-1.2: one half fails).** Factors on all 54 songs: value 1.2, dot 2.7, tuplet 0.74, note<->rest 1.2,
+  substitution 0.94, drop 0.94, added 1.95, other 1.41 (unstable: value 1.1 vs 2.1 between halves). The reader has seen this
+  music through PDMX, so scan slip rates may be understated; these songs are now NOT for evaluation (NOT_FOR_EVAL.md).
+- **On priors:** dot added (68 slipped voice-bars), ratio other (58), value other (101), dot dropped and note<->rest (117) are
+  under Q4's ~200, held up by family smoothing; signature misreads P(S | M) and unprinted meter changes stay on priors.
+- GPU 87 min (73 of them one uncached shard that ran 8 s a crop; the rest 14); peak memory 8.2 GB (fit), reads 5.0 GB, renders 1.9 GB.
+
+### 2026-12-12 21:35: woven two-hand bars pilot, FAIL
+
+Solution Review https://claude.ai/artifact/TGVdHz7cDSPgMe4j4Pgi7F (results section). Work: scratch/2026-12-12_woven_hands/ (out/report_final.txt).
+Woven against plain fine-tunes (default reader init, 3,000 steps, seed 0); averaged / raw weights.
+- P1 (61 wrong staff-bars fixed on crop and 0.5-il shift): -2 (p 0.63) / -4 (p 0.29); mark >= +8. FAIL.
+- P2 (dev cross-staff-beam staff-bars wrong): -1.8 pts [-4.5, +0.5] / -0.5 [-3.6, +1.9]; mark <= -4 with interval below 0. FAIL.
+- P3 (synthetic cross-staff bars wrong): -1.2 / -1.4 pts; mark <= -10. FAIL.
+- G1 dev pooled: +0.027 [-0.103, +0.147] / +0.059 [-0.069, +0.191] (woven worse, not significant). G3 long-systems cases hold (A -13/-16 of 288).
+- Misled other-staff bars: +1 wrong (4 right, 5 wrong) / 7 and 7. Lower-staff missed notes unchanged. OLiMPiC monitor 0.0518 vs 0.0540.
+- Conclusion: 5-15x more woven bars in training does not move the near-tie readings; layout rarity alone is not the cause. No training change.
+  GPU 197 min.
+
+### 2026-12-12 22:30: the bookmark landed for the next full run (scratch/2026-12-12_land_bookmark/)
+The user, 2026-12-12 ~13:10: "Put bookmark with long system and number shifting into next run". Not committed.
+- **Code (all off by default; old checkpoints read byte-identically):** train/seq/bookmark.py (place head after decoder layer
+  2, hint in the cross-attention of layers 0-2 carried as 32 extra q/k dims so fused attention still works), seq/places.py
+  (a word's place = x of the last note/rest so far, from <sample>.x.json), seq/teach_bookmark.py (true-marks share 0.5,
+  withheld, offset numbering 0-100 with <bos> kept at 0, place loss on 2 columns, bookmark weights at 10x lr). Seq2Seq
+  `enable_bookmark()`, train_seq.py `--bookmark --place-weight --withheld-bookmarks --offset-numbers`, kept in checkpoint
+  args; seq_predict loads it; seq_pages prints unsettled bookmarks. Settled bookmarks stop at 32 passes (tolerance 0.02) and
+  count + log any left unsettled. Refused loudly: beam search (and its reading checks/retries), note_mask, ONNX/C++ export,
+  --own-readings, interline/staff models, offset numbering with the rotary decoder. Pilot checkpoints do not load (other key names).
+- **Tests:** test_bookmark.py (15: plain decode equals nn.TransformerDecoder exactly; zero init reads as plain; causality;
+  word-by-word equals whole; batched equals alone; padding; unsettled counted; finite gradients; withheld; offset numbers;
+  refusals; checkpoints with and without). Train suite 660 OK in the repo after landing. Default reader
+  (l_system_mix1207_100k) reads 4 OLiMPiC dev crops byte-identically on the landed code.
+- **Data (deterministic, scripts/build_seq_data.sh):** pdmx_xs_rests_arcs (56,727 crops = pdmx_xs_rests' PNGs to the byte
+  but 2 (Verovio state, pre-existing), x files; labels differ only by the slur/tie fix, MARKS.md) and pdmx_long_systems_arcs
+  (11,522 systems of 7-12 bars from 16,875 training scores, width <= 8x height, benchmark pieces 0, x files). Both have staff
+  positions. 24 + 24 crops checked by eye. 3.6 GB + 1.4 GB.
+- **Mix (weight 2 for long):** 407,500 crops, long systems 6.1%, place taught on 18.7% (76,028).
+- **Rehearsal on the RTX 5080 (proposed recipe from scratch):** 1,000 steps, resumed to 1,500, plain control 300 steps.
+  26-27 samples/s with the bookmark vs 29 plain (about 8% slower); GPU memory peak 13.96 GB vs 13.53 GB plain (of 16.3);
+  host RAM 9.1 GB. From scratch it reads nothing yet at 1,500 steps (dev SER 1.0, as
+  expected). Fine-tuned 500 steps from the default reader with the bookmark (rehearsal/finetune.sh): dev SER 0.0161 on 60
+  OLiMPiC crops, place loss 0.14 -> 0.002, and seq_pages reads 3 Polish + 3 Spec 5 dev pages end to end, 0 unsettled
+  bookmarks, notes and bars equal to the default reader's reads but 1 note (6 pages). Not scored: a rehearsal, not an arm.
+
+### 2026-12-13 Other staff: asking the reader (default reader l_system_mix1207_100k, ownership crop, greedy; no training)
+Problem Review: https://claude.ai/artifact/KFqykdojt9GinuvwTzDzNQ section 6. Files: scratch/2026-12-12_other_staff_probes/.
+- Near-tie branches (tie_branch.py): on the 61 wrong staff-bars, taking the runner-up word at one near-tie (< 1.5 nats, in or
+  just before the bar) and reading on gives gold's count in 33; on the 29 controls none of 59 such branches breaks the count.
+  Wrong bars 5.1 near-ties each, controls 2.0. Earliest fixing word: drawn word 16 bars (0.015 pooled), layout word the page
+  does not draw (hidden rest, voice number, forward, rest at a voice's start) 10 (0.013), tuplet marking 7 (0.007); no single
+  fix 28 (0.039). Total real cost of the 61: 0.074 pooled.
+- Occlusion at the turn (occl.py, 2x2-interline patches to bare staff): a patch in or before the bar flips 28 of 33 turns,
+  far-bar patches 2 of 33; median 1% of patches flip. Deciding ink: this staff 16, other staff 7, gap 6, outside 4.
+- Synthetic mechanism (synth3.py, same heads drawn three ways, 1,280 bars each): other hand's cross-staff notes sharing this
+  staff's columns 73.6% bars wrong, 31% of the notes written with the own head's pitch; same heads as an ordinary second voice
+  12.1% / 2%; cross-staff but alone in their column 16.7% / 0%. Copy rate grows with head distance (21% at 1 step, 48% at 5+).
+- Linear probe (probe_s3.py, renders, exact head x/y, test systems held out, probe never saw a cross note): cross note in a
+  shared column found 78%, same head as second voice 99%, cross note alone 94%. Where the decoder copies, the probe still finds
+  the note 79% (88% where it is right): mostly a decoder binding failure inside the right column. Dev: 4 of 33 missed target
+  notes share a column; dev-wide shared-column miss rate 1.06% [0.62, 1.64] vs 0.84% [0.48, 1.26].
+- Oracle height hint (oracle_y.py; bias -s*(dy/32px)^2/2 in decoder layers 0-2 at the next pitch's ink y, no training):
+  s=0.1 true y fixes 18/48 wrong bars (1/29 controls broken) but a random y fixes 23/48 (2 broken); s=0.25 true 20/48 (4
+  broken) vs other-staff 9 (17) / random 8 (18). On renders the hint does not cure the copy and breaks voice/header words.
+  An untrained hint cannot set the ceiling of a learned y.
+- GPU 35 min, peak memory 3.4 GB. Next: count invisible layout words (hidden rests, forward, voice numbers) in labels vs print
+  and test a label form without them; a trained y-hint pilot judged on the synthetic cross figure with the second-voice control.
+
+### 2026-12-13 Other staff: the bars with no single fix, and words the page does not draw (same reader; no training)
+Problem Review section 6.6-6.7. Files: scratch/2026-12-12_other_staff_probes/ (build_gold_lmx, tf_gold2, occl_gold, nt_all,
+nt_features, undrawn_words, undrawn_cost2; tables *.txt).
+- Gold as labels: pinned kern -> MusicXML -> the scan's systems -> training linearizer; then put in the reader's form (its stem
+  words, its voice numbers; dev gold has no stems and numbers lower-staff voices 2-4). Teacher-forced, greedy re-reads forcing
+  the first k divergences, each of those k left out in turn to find the needed ones.
+- The 28 no-single-fix bars (0.039 pooled): 23 fixed by needed words (59: 35 undrawn layout, mostly gold's hidden rest opening
+  a voice where the reader writes the note at once; 23 drawn; 1 tuplet; median 2 per bar), 4 by gold before the window (the
+  error starts earlier in the system), 1 without a gold label. One-word drawn fixes are confident misreads (3.4-7.7 nats),
+  which the near-tie search could not see. Occlusion: a local patch flips 30 of 59 needed words (far-bar placebo 2); gap 15,
+  this staff 12, other staff 2; every needed word flips in 8 of 23 bars.
+- Near-ties: wrong bars 4.17 per bar, other bars of their systems 2.15, other bars of control systems 1.70, controls 1.31. Half
+  the variance is between systems (editions 0.18); a wrong bar is still +1.70 over its own system's other bars. Strongest bar
+  feature: a voice absent for part of the bar (gold hidden rest): 80% of wrong bars, 31% of controls; such bars 3.77 near-ties,
+  others ~0.9. Accidentals, beams, tuplets, cross-staff beams, interline: no effect.
+- Undrawn words per 100 bars, dev gold vs training (weighted): hidden rests 81.7 vs 16.3 (shared_beams_full sets 238-274,
+  OLiMPiC 21, xs_rests ~2), forward 1.7 vs 6.0, voice numbers 272 vs 239, voice opened by a drawn rest 35 vs 33.
+- Scored cost: of 3,517 dev bars, 2,432 draw exactly what gold draws; 2,111 spelled alike and 171 differing only in hidden rest
+  vs forward cost 0 (already equal in the scorer); 150 split the same events into voices otherwise: 0.075 pooled. That is the
+  most a label form without undrawn words could recover on the score; canonical gaps (Nov., 3 seeds, Polish -0.13 [-0.62,
+  +0.36]) already tested the gap-spelling half. Scorer equivalence still missing: voice splits that print alike (needs stems
+  in gold; stays charged under "when in doubt, charge").
+- GPU 8 min this round (42 total), peak 3.7 GB.
+
+### 2026-12-13 Other staff: bars where a voice is absent for part of the bar (same reader; no training)
+Problem Review section 6.8. Files: partial_voices, pv_counts, vsplit, look_vsplit/, vsplit_looks, read_oli, oli_table (*.txt).
+- Partial voice = a staff of 2+ voices where one voice's drawn notes/rests do not cover the bar. Per staff-bar: dev gold
+  10.1% (Polish) / 13.8% (Spec 5); training mix-weighted 3.6% (shared_beams_full, cross_staff_rests, lone_rests 17-22%;
+  OLiMPiC 10%; grandstaff, xs_rests, smashcima 0.5-2%); OLiMPiC synthetic dev 7.5%. Spelling: dev gold always hidden rests
+  (start and end); training starts with forward 31% / hidden rest 29%, ends hidden 35% / left open 30% / forward 9%. The
+  scorer takes the spellings as equal.
+- Voice-split bars (drawn as gold, voices otherwise): the 0.075 pooled sits in 55 of 150 bars (the rest differ only in
+  numbering across staves, cost 0). Per staff: regrouped 39 (21 with a partial voice, 0.032), split 1->2 12 (0.019), merged 4.
+  By eye on the 10 costliest (0.035): print decides for gold 2 (0.009), for the reading against gold 3 (0.006; one stem
+  through an octave/chord that gold splits into two voices: Polish 022 b7, 110 b10, 083 b0, same pattern in 110 b7/b11/b13,
+  083 b18/b20; gold candidates for the user), ambiguous 5 (0.020).
+- Renders: partial-voice staff-bars grouped otherwise when drawn right: dev scans 6.5%, dev gold drawn clean 11.5%,
+  held-out OLiMPiC synthetic dev 10.9% (opened by forward 5.1%, by hidden rest 15.8%); whole-bar voices 1.9% / 0.1% / 1.1%.
+  Drawn right: partial 37% / 47% / 63% against whole-bar 73% / 90% / 87%. The failure is there on clean engraving in the
+  training convention: a label/data problem (partial voices, mixed spellings, voice not tied to stem), not the scan look.
+- GPU 2 min (read_oli), peak 2.1 GB; 44 min for the review in total.
+
+### 2026-12-13: joint meter model, stage 0 fixes and stage 1 (meter posterior over the bar chain): stage 1 fails on dev
+
+Solution Review "joint meter-tuplet-counting model". Work in scratch/2026-12-12_meter_stage1/ (CPU only, no repo change).
+
+**Stage 0 fixes (held-out renders only; dev not touched).** Diagnosis (s0/diag.py):
+- "added" was under-confident (slope 2.6) because the fit's fixed L2 penalty (1e-3) on the "added" logistic was too strong. Penalties of 1e-4 to 1e-6 give a slope of 0.95 to 1.16. The "added" and "other" penalties are now chosen by the same CV as the rest.
+- "Other" was miscalibrated (ECE 0.022) because its features were linear counts. Observed vs predicted: one voice in a bar 5.3% vs 0.9%; eleven bars in a system 85% vs 10%. They are now one-hot by count (voices 1 to 5, system bars 2 to 11).
+
+Refit, 5-fold CV by score (out/fit_v2, with token confidence):
+
+| Measure | Before | After | Pass mark |
+|---|---|---|---|
+| Slope | 0.96 | 0.94 | 0.8 to 1.2 |
+| ECE | 0.0002 | 0.0003 | under 0.01 |
+| Log-loss reduction | 31.9% | 36.5% | at least 10% |
+| "Added" slope | 2.61 | 0.99 | |
+| "Other" ECE | 0.022 | 0.017 | |
+
+- Still weak: "tuplet invented" slope 0.50 (over-confident), ratio "other" 0.69. The remaining "other" misfit is reader failure (the system's bar count differs).
+- Scan check (the 54 OLiMPiC songs, check only): slope before the factors 0.73 (pass, range 0.5 to 2). After the per-family factors, judged on the other half: 0.74 and 0.83, so one half still fails 0.8.
+- The value factor is still unstable between halves (1.1 vs 2.3). The scan tuplet-family slope is 0.66, which no scale factor fixes.
+- Without confidence (out/fit_v2_noconf, which stage 1 uses since dev reads carry no token probabilities): slope 0.91, ECE 0.0008, reduction 28.6% (pass). Scans after factors: 0.75 and 0.84.
+- Peak memory 5.8 GB per fit.
+- Stage-0 data overlaps spec 4's cause sets, so spec 4 must not judge anything fitted on it.
+
+**Stage 1 design** (s1/): forward-backward and Viterbi over the page's bars.
+- Emission per voice: a mixture over true rhythms within one slip of the reading. The slips are a value doubled or halved, a dot added or dropped, a group invented, a note added, a note dropped, and counting's hidden fillings under M. A voice can also be partial, or "other".
+- Rhythm prior: a first-order Markov chain over units, where a tuplet group of equal values is one unit and its members' kinds are charged separately. Fitted on held-out labels, smoothed to the unigram. F(M) comes from a Markov-renewal DP.
+- Page group share: a beta-binomial (p0 0.0069, alpha 5.3) updated only from the reader's own marked groups.
+- Chain: the meter changes with probability 1e-3 per bar, or 0.71 where a signature is read. A changed meter is drawn from the labels' bar lengths, and a read signature fixes its bar.
+- A changed system bar needs a posterior of at least 0.95. That threshold was set on renders: the best net there; no threshold gave zero breaks.
+
+Fixes made on renders before dev, each found by a break:
+- A unigram prior made hidden groups of 32nds cheaper than plain 32nds, so the prior is now a bigram.
+- A group share counted from the best path fed on itself, so it now counts only the reader's own marked groups.
+- Group units ignored rests inside groups: six eighths of rests and notes read as two hidden triplets. Members' kinds are now charged.
+- Changes to rare bar lengths were drawn uniformly, so changed meters are now drawn from the bar prior.
+
+Held-out render check (each score read as one page, opening signature removed; 2,938 systems judged, today right 2,872):
+
+| Threshold | Fixed | Broken |
+|---|---|---|
+| 0 | 39 | 25 |
+| 0.95 | 32 | 12 |
+
+The remaining breaks are small per-bar margins (about 1 nat) for an odd length (15/4, 13/4, 9/2) that repeat bar after bar. The chain adds them as independent evidence, so the posterior reaches 1.0.
+
+**Dev (one run, default reader's stored reads new.E).** Reader's choices were replayed from stored pages: no GPU needed and no page left unwritten. Both arms were written by the same code (s1/rewrite.py) and scored with score_dev.sh. 78 pages got a stage-1 bar; 6 pages' MusicXML differ.
+
+Systems guessed by today's rule:
+
+| Set | Systems | Today right | Stage 1 right | Fixed | Broken |
+|---|---|---|---|---|---|
+| Polish | 130 | 127 | 130 | 3 | 0 |
+| Spec 5 | 244 | 240 | 234 | 2 | 8 |
+
+Spec 5's breaks:
+- Six are Mendelssohn Op.38 006, 007 and 008, at 3 read as 9/2, explained as "tuplet invented", the slip stage 0 left over-confident.
+- Three are Czerny p041, at 4 read as 7/2 ("note added"); they change no output.
+
+OMR-NED, stage 1 minus today:
+
+| | Mean | 95% range | Pages |
+|---|---|---|---|
+| Polish | -0.082 | -0.249 to +0.003 | 096: -4.07; 069: +0.05 |
+| Spec 5 | **+0.111** | -0.013 to +0.283 | Heller 038: -1.14; Op.38 006: +2.53; 008: +2.84; 007: +5.74 |
+| Pooled | **+0.014** | -0.102 to +0.123 | |
+
+The oracle (gold's bar), on the same scorer, is pooled -0.070 (range -0.174 to -0.008).
+
+**Verdict: stage 1 fails.**
+- Pass mark: -0.060 or better pooled, with the range excluding 0, and no system right today turning wrong.
+- Pooled is worse than today and 8 systems turn wrong. Polish alone reaches the oracle's gain.
+- Stage 2 was not prepared further and not judged. Only the hooks exist: signature_emission, the carried first-bar prior, and s1/renders_check2.py.
+- Next: calibrate the "tuplet invented" slip, which caused all of the Op.38 loss. Stop the chain from counting repeated, correlated bar evidence as independent, for example by tempering the per-bar emission, set on renders. Then re-check on renders before any second dev look.
+
+Peaks: stage-0 fits 5.8 GB; render checks 0.8 GB; dev pages.py 0.3 GB; scoring 3.8 GB.
+
+### 2026-12-13 Other staff: the partial-voice mechanism on clean renders (same reader; no training)
+Problem Review section 6.9. Files: stem_consistency, stem_where, oli_factors, tf_oli(_table), synth_pv(_errors), timing_only.
+- Stems vs label voices (explicit stem words, 30-37% of notes): a voice mixing directions or two sounding voices sharing one,
+  partial-voice staff-bars: training mix-weighted 37% (cross_staff_rests 61-70%, long_accents 41-57%, lone_rests 5%),
+  OLiMPiC synthetic dev 33%; whole-bar voices 6.5% / 5.7%.
+- OLiMPiC synthetic dev, drawn right, grouped otherwise: partial stems agree 6.5% [4.4, 9.6], disagree 21.7% [15.7, 29.1];
+  whole-bar agree 0.3%, disagree 25.7% (35). Hidden rest 16.0% vs forward 6.9%; with stems agreeing 8.5% vs 3.3%; matched on
+  stems, position and absent share +13 points (residual, unexplained). Position and length of the absence: no trend.
+- Teacher-forced on 54 OLiMPiC failures (50 controls): median 2 divergences in the bar (controls 0), first-divergence gap
+  median 4.3 nats (confident). Needed words (84): ~47 a choice between invisible time and a drawn note (hidden rest->note 21,
+  note->hidden rest 11, forward->note 5, ...), 13 which note comes next, 10 durations, 5 voice numbers.
+- Dose test (clean renders as written, voice 2 absent 1-3 beats at start/middle/end, stems always by voice, 30 systems x 4
+  bars per condition): grouped otherwise 0% everywhere; drawn right: middle 1/2 beats 43% / 64%, end 3 beats 78%, start
+  96-100%; failures leave the middle gap out (notes moved earlier) or miswrite its length. Hidden rest and forward identical.
+- Timing-only errors (same notes, other onsets) per partial-voice staff-bar: OLiMPiC 10.7% (whole-bar 1.8%), dev clean 9.7%
+  (2.1%), dev scans 6.7% (2.3%).
+- Mechanism: (a) grouping follows stems, and a third of training's partial-voice bars have stems disagreeing with the label
+  voices; (b) the length of a voice's invisible stretch is counted wrong (mid-bar above all), even with consistent stems.
+- GPU 2 min this round (46 total), peak 2.0 GB.
+
+### 2026-12-13 Other staff, round 5: what grouping and mis-timing are worth; stems causal; bookmark; counting
+Scripts and outputs in scratch/2026-12-12_other_staff_probes (size_ab.py, redraw_stems.py + redraw/, read_arms.py + arms/,
+arms_table.py, counting_check.py; *.txt beside each). Problem Review section 6.10.
+- Dev cost (stored scan reads, pinned scorer's charges per bar, whole bar charged = upper bound). Grouped otherwise,
+  partial-voice staff: 0.032 pooled (Polish 0.036, Spec 5 0.029), whole-bar voices 0.023. Mis-timed (same notes, other
+  onsets), partial: 0.052 (Polish 0.029, Spec 5 0.074), whole-bar 0.010.
+- Stems causal for the reader: 127 OLiMPiC dev systems with stems disagreeing with the label's voices, drawn as written and
+  with stems normalized (lowest voice up, others down). Grouped otherwise 23/117 -> 4/105; paired 15 fixed, 0 broken, 3
+  stay (McNemar p ~6e-5). Dev's grouping cost is mostly in bars the print leaves ambiguous (round 3 by eye: 1/4 decided as
+  gold, 1/6 against, 1/2 ambiguous). Pilot spelled out, not run: stem-normalized redraws of disagreeing training bars
+  (scan sources: leave them out of the voice loss) vs a matched control; ceiling ~0.03 pooled.
+- Bookmark vs own control (dose renders drawn right: middle 1 / middle 2 / end 3 beats; OLiMPiC partial-voice timing-only):
+  short 48/61/81, 9.6%; mark 42/62/99, 11.5%; offset 59/62/97, 10.7%; long 47/45/75, 10.7%; mark_long 42/56/89, 9.9%;
+  default 43/65/78, 10.6%; landed rehearsal fine-tune (500 steps) 19/69/75, 11.0%. No cut in mid-bar gap errors; trailing
+  silence fixed by the short-trained bookmark arms. 120 bars from 30 systems per cell: under ~15 points is noise.
+- Counting: of timing-only partial-voice failures, a voice fails to fill the bar in 81/84 (OLiMPiC) and 52/60 (dev scans).
+  Gap placement aligned with the other voices' onsets is determined (one candidate) for 26/86 short voices (18 right) on
+  OLiMPiC and 11/52 (5 right) on dev; several fit 41 / 17; none 19 / 24. Counting can flag, not repair.
+- GPU 39 min this round (85 total), peak 2.1 GB.
+
+#### 2026-12-13 03:45 ET addendum: after the stop rule (held-out renders and the scan check only; dev not looked at)
+
+**"Tuplet invented" cause.** It is not a rare-class or penalty problem: 1,860 invented events sit in 26 of 521 held-out scores, and five scores hold 87%. Those scores print plain eighths beamed in threes. The reader writes them as hidden triplets (`eighth 3in2 ... tuplet:start tuplet:hidden`), because a plain beam of three looks exactly like a hidden triplet. The slip model saw only "beamed", not the beam's size.
+- Fix: the label features "beamed in 3" and "beamed in 6+". Refit out/fit_v3 and out/fit_v3_noconf.
+- Renders still pass:
+
+  | Fit | Slope | ECE | Log-loss reduction |
+  |---|---|---|---|
+  | With confidence | 0.96 | 0.0002 | 38% |
+  | No confidence | 0.92 | 0.0002 | 30% |
+
+- "Tuplet invented" slope: 0.50 to 0.75 with confidence, 0.48 to 0.68 without. The rest is per-score: no per-event feature says which three-beamed scores the reader triplets.
+- The scan tuplet-family slope (0.67 to 0.70) has the same cause. "Tuplet not marked" is 1,401 observed vs 1,788 expected, with 94% in 5 songs; one song expected 325 has 0, another expected 333 has 630. "Ratio other" is 399 observed in 6 songs. A song's reading habit is not visible to a per-event model; it belongs in a per-page or per-system latent.
+
+**Stage-1 fixes found on the way:**
+1. "Other" voices still mostly fill the bar. On held-out renders, 974 of 1,252 read voices in bars whose voice count differs, and 351 of 558 in systems whose bar count differs, sum to the bar. So "other" now splits 0.73 / 0.27 into "fills the bar" (rhythm prior over M) and "unrelated to M". Before, a right voice cost only log p_other under any wrong meter.
+2. A bug in all stage-1 results up to checks_v4. The no-confidence model was applied with the confidence features switched on, so the "no read event" input was 0 instead of 1. That moved some slip logits by up to 0.7 nats, and it affected the 2026-12-13 dev run too. load_model now asserts the model has zero confidence weights and switches the features off.
+
+**Evidence models compared on renders** (fit_v3_noconf; fixed/broken among systems today gets right):
+- Systematic slips were built algorithmically (s1/systematic.py). The same slip is applied in every bar of the first voice of held-out scores, so an odd length repeats as on Op.38:
+  - value doubled: 40 scores
+  - value halved: 40 scores
+  - dot dropped: 40 scores
+  - hidden triplets over three-beamed eighths: 14 scores
+- No held-out score shows Op.38's natural pattern often enough to test it alone.
+
+| Evidence model | Natural, at 0 | Natural, at 0.95 | Dot dropped | Triplets invented | Value /2 | Value x2 |
+|---|---|---|---|---|---|---|
+| Independent bars | 37/21 | 27/12 | 9/5 | 25/1 | 9/6 | 115/3 |
+| Repeated readings as copies (q = 0.286) | | 31/14 | 7/5 | 25/0 | 8/29 | 137/3 |
+| Systematic slip per system (as built) | 32/757 | 25/542 | 5/26 | 13/7 | 2/32 | 145/4 |
+| Systematic slip + repeats | 39/630 | 26/465 | 5/23 | 13/0 | 2/25 | 146/3 |
+| Power 0.2 on the evidence (baseline) | 57/13 | 53/12 | 9/0 | 22/0 | 11/2 | 173/2 |
+
+Systematic-set columns are at 0.95. The repeat row is from checks_v4, which still had the confidence mismatch and has no natural figure at threshold 0. Today gets 2,872 of 2,938 natural systems right.
+
+- **Systematic slip per system, as built, fails.** The state is (meter, systematic slip type z). z is drawn per system from rho, the held-out share of systems with that slip in at least half the bars of one voice slot (0.02% to 0.8%). Under z, the slip's occurrence is waived in every bar. Most breaks are 4 to 7/2 (358) and 4 to 15/4 (58): under a free "note added" or value slip, every voice in every bar can lose a note. The shorter rhythm also has one unit fewer to pay for in the prior. Waiving a slip everywhere in the system is too permissive. A systematic slip must be tied to one voice slot and one rhythmic place (the same event in the same pattern), not offered to every voice.
+- **Repeated readings as copies** fixes the repeated-ostinato case but makes the halved-value set worse (29 broken). It discounts the right voices' identical bars while the slipped voice, whose music varies, still counts in full.
+- **Power 0.2** is a crude stand-in for correlation, not a model. It is the best here but still breaks 12 natural systems at 0.95. Its gain comes from letting the meter prior and today's per-system evidence weigh more.
+- **Broken reaches 0 nowhere** on the natural renders. On the systematic sets it does only for power 0.2 (dot dropped, triplets invented) and the repeat variants (triplets invented).
+
+**Next:**
+1. A systematic slip tied to a voice slot and its position in the bar (one event per bar, the same place), fitted on held-out runs.
+2. A page-level reading-habit latent for tuplets (like the group share θ) in place of per-event tuplet probabilities.
+3. Then re-check the natural and systematic sets, requiring zero broken before any dev look. The dev question is with the user.
+
+**Peak memory:** v3 fits 5.9 GB each (two in parallel); checks under 1 GB each (at most 20 at once, 1.5 GB caps).
+
+#### 2026-12-13 04:40 ET addendum: systematic slip per voice slot, page tuplet habit (held-out renders only; no dev, smoke tests on held-out scores)
+
+**Chain over segments.** Stage 1 now steps over segments: runs of bars of one meter, meaning a system cut at read signatures, since unprinted changes never happen in the labels (Q9). Before, it stepped over bars.
+
+**Systematic slip per voice slot** (s1 code in arms_1213/; rho from held-out alignments).
+- A slot (a system's voice at one staff place) may make one slip type at one onset in the bar, in at least 2 and at least half of its bars. Within a segment it is then paid once (rho of the type, spread evenly over the slot's onsets) instead of per bar.
+- rho per slot: note added 0.26%, counting's hidden fill 0.21%, tuplet invented 0.20%, value x2 and /2 0.06% each, dot dropped 0.02%, dot added 0.01%.
+- It still breaks more than it fixes on natural renders. Tying the slip to one slot and onset stopped the system-wide collapse (542 broken became 54) but not the effect: a wrong meter whose explanation is one repeated slip (005055: 4 read as 15/4 via a value slip in every bar) becomes cheaper too.
+
+**Page tuplet habit** (a mixture over the page: whether its reading marks threes of eighths in beams of 3, 6, 9 or 12 as tuplets).
+- Held-out scores: 2.9% read with the habit at rate 0.25 per three; the rest at 0.006. Score 016588 has 120 of 376 marked.
+- The meter decides as required. In a compound bar a marked three fits only as the "tuplet invented" slip, whose rate the habit sets; in a simple bar it is the reading as is.
+- It changes posteriors (2,889 of 2,938 records) but no system's decision on any set. The page evidence mostly favours "without", because every three read plain costs log(0.75) under the habit.
+
+Fixed/broken among systems today gets right, at posterior 0.95 (natural renders: 2,872 of 2,938 right today):
+
+| Model | Natural | Dot dropped | Triplets invented | Value /2 | Value x2 |
+|---|---|---|---|---|---|
+| Segments, independent voices (kept) | 39/18 | 9/7 | 25/1 | 10/4 | 131/5 |
+| + systematic slip per slot | 40/54 | 9/9 | 25/1 | 9/8 | 187/6 |
+| + page habit | 39/18 | 9/7 | 25/1 | 10/4 | 131/5 |
+| + both | 40/54 | 9/9 | 25/1 | 9/8 | 187/6 |
+| For reference: bars, independent (checks_v5) | 27/12 | 9/5 | 25/1 | 9/6 | 115/3 |
+| For reference: bars, power 0.2 (checks_v5) | 53/12 | 9/0 | 22/0 | 11/2 | 173/2 |
+
+At threshold 0 the kept model is natural 40/18, value /2 10/10 and value x2 144/5.
+
+**No model reaches zero broken** on the natural plus synthetic sets at any threshold. I stopped there as instructed. Both arms were trimmed from page_posterior; the code that ran them is in arms_1213/. The trimmed code reproduces the kept row exactly (out/checks_v8).
+
+**What the confidence bug did to the stage-1 dev result (dev not re-run).**
+- That run used fit_v2_noconf with the confidence features switched on: the "no read event" input was 0 where the fit had 1, moving some slip logits by up to 0.7 nats.
+- On held-out renders, fixing it (same bar chain, checks_v3 to v5) changed fixed/broken from 39/23 to 37/21 at threshold 0, and from 32/13 to 27/12 at 0.95. A small effect.
+- The dev failure's main loss, Op.38 (3 read as 9/2 via "tuplet invented"), comes from the beam-of-threes habit. The bug did not cause it, and fit_v2 lacked the beam feature anyway.
+- So the dev verdict (fail) very likely stands. Its exact figures are not those of the fixed code.
+
+**Peak memory:** habit and slot estimates 1 to 2 GB; checks 0.82 GB each (at most 20 at once, 1.5 GB caps).
+
+#### 2026-12-13 05:40 ET addendum: stages 1 and 2 together on held-out renders (signatures kept; no dev)
+
+**Why.** The stage-1 render check took the opening signature out. With it gone, the chain had to tell "4 with a value slip in every bar" from "15/4" using the readings alone, which is nearly unidentifiable by construction, and that is the case that broke (005055). The printed signature separates the two, and it belongs to stage 2.
+
+**Setup.**
+- Signatures are kept as read and go through a fitted misread channel (s1/signature_channel.py, out/signature_channel.json):
+  - Stage 0's held-out render reads, hidden second drawings left out: 32 misread of 3,479 read (clean 15 of 2,280; augmented 17 of 1,199), plus 4 invented.
+  - Smoothed toward 1% with 100 signatures' weight, which gives an error of 0.92%.
+  - A misread's length is drawn from the meter prior.
+- Each score is cut into pages of 6 systems (an assumed page length; renders have none). Each later page starts from the meter posterior the page before ended on. Today carries the bar across pages, as seq_pages does.
+- Every system is judged by the majority over its measures: today's bar (the read signature in force, else likely_bar) against the chain's.
+- A new misread-signature set (s1/signature_misread.py) covers 40 scores (every 10th eligible one, deterministic). Their opening signature is misread with beats +1, beats -1, or the beat type halved or doubled; a printed C or cut C is never misread as digits. Every bar fills the printed meter, as in Heller p047.
+
+**Result.** Fixed/broken systems against today (out/checks_v9; the trimmed code reproduces power 0.2 exactly in out/checks_v10). The last column is the lowest threshold at which no set breaks a system.
+
+| Model | Natural (3,960 of 4,037 right today) | Dot dropped | Triplets invented | Value /2 | Value x2 | Misread signature (174 of 420 right today) | Threshold |
+|---|---|---|---|---|---|---|---|
+| Segments, independent voices + signature, at 0.95 | 43/38 | 0/8 | 0/0 | 1/7 | 1/36 | 226/4 | none |
+| + power 0.2, at 0.95 | 36/1 | 0/0 | 0/0 | 0/0 | 0/0 | 223/0 | |
+| + power 0.2, at 0.9999 | **27/0** | 0/0 | 0/0 | 0/0 | 0/0 | **200/0** | 0.9999 |
+
+Power 0.2 at each threshold, natural and misread (the four slip sets are 0/0 from 0.8 up):
+
+| Threshold | 0 | 0.5 | 0.8 | 0.9 | 0.95 | 0.99 | 0.995 | 0.999 | 0.9999 | 0.99999 | 0.999999 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Natural | 44/3 | 43/3 | 39/3 | 36/1 | 36/1 | 35/1 | 35/1 | 29/1 | 27/0 | 26/0 | 22/0 |
+| Misread signature | 241/1 | 237/0 | 229/0 | 224/0 | 223/0 | 223/0 | 217/0 | 209/0 | 200/0 | 181/0 | 164/0 |
+
+**Power 0.2 with threshold 0.9999 reaches zero broken on natural, the four slip sets and the misread set**, which meets the stop rule. With independent voices, every threshold breaks systems.
+
+Caveats:
+- The power and the threshold were both chosen on these sets.
+- The slip model and the signature channel are in-sample here.
+- The margin is thin: the one natural break left at 0.999 (011207/8, a bar of 2 read by the chain as 4) has posterior 0.99985.
+- The slip sets mostly test "breaks nothing": with signatures kept, today is already right on nearly all of their systems.
+- 46 misread-set systems stay wrong (for example 018125, a bar of 4 read as 5).
+
+**Trim.** The power is now a constant (pages.py EVIDENCE_POWER = 0.2), and the --power option is gone. The arm code is in logs/*.bak_power_arm. renders_check.py now always runs stages 1 and 2 together, and the stage-1-only render check is in logs/*.bak_pre_stage12. renders_check2.py is superseded and kept as logs/renders_check2.py.bak_superseded.
+
+**Dev.** Not touched. Stages 1 and 2 together were never run on dev; that needs the user.
+
+**Peak memory:** about 0.80 GB per check (1.5 GB caps, 12 at once).
+
+#### 2026-12-13 06:15 ET addendum: nested two-fold cross-fit (held-out renders, CPU; no dev)
+
+**Why.** The 0.9999 result in the third addendum was in-sample on two counts. The slip model and signature channel were fitted on the same 521 scores they were checked on, and the power and threshold were picked by looking at all of them. No fresh unseen piano scores exist under stage 0's exclusions (all 523 are in the pool), so this cross-fit takes their place.
+
+**Setup.**
+- The 521 scores are split by score with a fixed seed (s1/halves.py, seed 20261213): A has 260 scores, B has 261.
+- On each half:
+  - Refit the slip model (fit_v3_noconf's recipe with FIT_UNITS; penalties chosen by 5-fold cross-validation within the half).
+  - Refit the signature channel: A 18 misread, smoothed error 1.08%; B 14 misread, 0.78%.
+  - Run the six checks at powers 1, 0.5 and 0.2.
+  - Choose the setting on that half alone. Per power, the threshold is the lowest at which no set breaks a system. Among powers, the lowest such threshold wins; a tie goes to the most systems fixed, then to the power nearest 1.
+- Then apply everything frozen to the other half.
+- The synthetic sets are built as before, restricted to each half's scores.
+- Code: run_crossfit.sh, s1/crossfit_report.py; outputs in out/crossfit/ (report.json, fit_A, fit_B).
+
+**Chosen settings.**
+- On A: power 0.2, threshold 0.9. Powers 1 and 0.5 break systems at every threshold.
+- On B: power 0.2, threshold 0.9999. Same for powers 1 and 0.5.
+
+**Held-out halves.** Each cell is systems fixed / broken against today, at the threshold chosen on the other half:
+
+| Direction | Natural | Dot dropped | Triplets invented | Value /2 | Value x2 | Misread signature |
+|---|---|---|---|---|---|---|
+| Chosen on A (0.2, 0.9), judged on B | 17/**1** (1,880 of 1,914 right today) | 0/0 | 0/0 | 0/0 | 0/0 | 115/0 (75 of 202 right today) |
+| Chosen on B (0.2, 0.9999), judged on A | 13/0 (2,080 of 2,123 right today) | 0/0 | 0/0 | 0/0 | 0/0 | 91/0 (99 of 218 right today) |
+
+Curves for power 0.2 on the held-out half (natural; misread):
+
+| Threshold | 0 | 0.5 | 0.8 | 0.9 | 0.95 | 0.99 | 0.995 | 0.999 | 0.9999 | 0.99999 | 0.999999 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| On B (fit A): natural | 18/3 | 18/3 | 18/2 | 17/1 | 17/1 | 17/1 | 17/1 | 15/1 | 14/0 | 14/0 | 14/0 |
+| On B (fit A): misread | 125/0 | 124/0 | 118/0 | 115/0 | 114/0 | 113/0 | 112/0 | 109/0 | 107/0 | 96/0 | 87/0 |
+| On A (fit B): natural | 26/2 | 25/2 | 20/1 | 19/0 | 18/0 | 18/0 | 17/0 | 14/0 | 13/0 | 12/0 | 12/0 |
+| On A (fit B): misread | 116/1 | 114/0 | 110/0 | 110/0 | 110/0 | 109/0 | 104/0 | 99/0 | 91/0 | 80/0 | 72/0 |
+
+On A at threshold 0, value /2 is 0/6; every other slip-set cell is 0/0.
+
+**Verdict.**
+- Power 0.2 is chosen on both halves.
+- Zero broken holds on the held-out half in one direction of two. Chosen on B and judged on A: zero broken. Chosen on A (threshold 0.9) and judged on B: one break.
+- That break is 011207/8, the same system that set 0.9999 on the full data. Its posterior is 0.99983 under fit A and 0.99987 under fit B.
+- The score prints 2/4 at measure 3 of system 8 and never prints a return to 4, yet the label's later systems fill 4. The chain reads the three 2/4 bars as a misread signature inside 4, not as two changes, one of them unprinted (which the chain's EPSILON prior makes rare).
+- So the threshold is set by one score, and the in-sample 0.9999 does not generalise cleanly to a half that lacks that score: half A's own threshold came out at 0.9.
+- At 0.9999, both held-out halves would have zero broken (B: 14/0 natural, 107/0 misread; A: 13/0, 91/0). That is a reading of the curves, not a selection made on held-out data.
+
+**Time and peak memory:** fits took 6.2 to 6.6 min each and peaked at 3.6 to 3.7 GB (8 GB cap). Checks about 0.80 GB each (1.5 GB caps, 16 at once).
+
+#### 2026-12-13 06:50 ET addendum: gap-left-out slip and stage 3 (held-out renders, CPU, cross-fit; no dev)
+
+**Gap left out** (slipmodel.GapSlip, s3/gap_fit.py, s3/timing.py).
+- The slip: the reader writes a voice's drawn events without the invisible time between two of them, so every later note moves earlier (other-staff review 6.9-6.10).
+- How it is fitted: on each half's held-out render reads (clean and augmented), with voices paired by order. Onsets count from each voice's own start. A read backup is one fixed length, so a slip in the voice before it moves where the next voice starts.
+- Rates, all held-out scores:
+  - label voices with such a gap: 137 of 66,381 (0.21%);
+  - left out: 10 of 37 single-gap voices whose drawn rhythms the reading has, smoothed to 0.28 (A 0.20, B 0.38);
+  - notes after a true gap that all start on another voice's onset: 82 of 110, smoothed to 0.74.
+- PDMX held-out renders hold too few mid-bar gaps to fit more than rates.
+- In the channel it is one more explanation of a short voice. Each place after a drawn event is a candidate, with GapSlip.aligned shared among the aligned places.
+- It was never the likeliest rhythm on any voice-bar of any set. The "partial voice" explanation is about 50 times likelier a priori than share × left out (4e-4), so a short voice is called partial and left as read.
+
+**Stage 3** (s3/stage3.py, s3/stage3_report.py, run_stage3.sh; out/stage3/).
+- Each voice's written rhythm is chosen by its posterior summed over the bar's meter posterior. This uses the stages 1+2 chain: signatures kept, pages of 6, power 0.2, and each half's fit.
+- Candidates: the reading; one value or dot slip undone; invented tuplets undone; counting's fillings; the beam-group rule's groups; a gap put back. Non-writable explanations leave the voice as read.
+- Judged per voice-bar against today (page rules, then counting without the reader's choice) on 7 sets: natural, 4 slip sets, misread signature, and hidden tuplets (all-hidden second drawings).
+- The pass marks were fixed in the Solution Review before the run (06:20 ET).
+
+**Result: stage 3 fails.** On both selection halves, no threshold meets marks 1 and 3, so no setting is chosen for either direction.
+
+Fixed/broken on the selection half (natural):
+
+| Threshold | 0.5 | 0.6 | 0.7 | 0.8 | 0.9 | 0.95 | 0.99 | 0.999 |
+|---|---|---|---|---|---|---|---|---|
+| A (fit A) | 99/61 | 97/60 | 95/53 | 94/55 | 92/58 | 92/61 | 91/66 | 88/72 |
+| B (fit B) | 7/63 | 7/65 | 6/74 | 7/84 | 7/85 | 6/81 | 6/63 | 5/70 |
+
+Other sets:
+- The triplets-invented set breaks 20-26 (A) and 69-136 (B) voice-bars, with none fixed.
+- The hidden-tuplet set breaks 37-76 (A) and 27-54 (B).
+- Value x2, value /2, dot dropped and misread signature are clean wins: for example value x2 221/0 at 0.5 on A, with breaks of 0-6.
+
+For reference only (no threshold was chosen), the held-out halves at 0.7:
+
+| | Natural | Hidden | Triplets invented | Value x2 | Value /2 | Dot dropped | Misread |
+|---|---|---|---|---|---|---|---|
+| Fit A, judged on B | 6/60 | 5/32 | 0/69 | 91/1 | 13/1 | 18/0 | 79/3 |
+| Fit B, judged on A | 94/55 | 82/44 | 0/26 | 61/0 | 87/1 | 5/0 | 110/2 |
+
+Fixes come from half A's scores whichever fit is used: they hold the counting-fillable voices.
+
+Why it breaks:
+- Today's rules fix voice-bars that stage 3 leaves as read. On A natural at 0.7, 29 of 53 breaks have the reading as the best rhythm, 24 of them where today added a correct tuplet, and 13 have a value-x2 explanation below the threshold.
+- Today's WRONG_MARKS_CLEARED fixes the invented triplets; the slip model, which knows the reader invents them in three-beamed eighths, keeps the reading as likeliest.
+- On B, fit B writes 21 wrong counting fillings on natural.
+- In short, the slip model's posterior prefers the reading over the rules' repairs too often to replace them.
+
+Meter (mark 4, gap slip in the emission, each half's earlier threshold): fit A judged on B at 0.9 gives natural 17/1 (the same 011207/8); fit B judged on A at 0.9999 gives zero broken. Unchanged from the meter cross-fit.
+
+**Cost and memory:** CPU 0.43-0.55 s per system (natural). Checks peaked at 0.89 GB (1.5 GB caps, 16 at once).
+
+**Not tried (would need choosing again on a selection half):** stage 3 as an override of today's rules rather than a replacement (below the threshold, keep today's voice rather than the reading); the gap slip's prior against "partial".
+
+#### 2026-12-13 07:20 ET addendum: stage 3 as an override of today, and why invented triplets are kept (held-out renders, CPU; no dev)
+
+**Override rule** (s3/stage3_report.py; out/stage3_override/).
+- Today's voice is the default, and it is a candidate too: its posterior is that of the candidate with its layout, or 0 if none has it.
+- Stage 3 writes another rhythm only where that rhythm's posterior beats today's by the threshold. The other rhythm may be the reading itself, undoing today's repair.
+- Pass marks, halves and selection rule are unchanged.
+
+**Result: fails.**
+- **Chosen on A: threshold 0.95.** Every mark holds on A: natural 82/6, hidden 76/6, triplets invented 0/0, misread 104/0.
+- **Frozen on B, at 0.95:**
+
+| Natural | Hidden | Triplets invented | Value x2 | Value /2 | Dot dropped | Misread |
+|---|---|---|---|---|---|---|
+| 4/4 | 3/2 | **0/15** | 1/0 | 0/0 | 0/0 | 79/1 |
+
+- On B, marks 1 and 2 fail. Mark 3 holds: right 3,915 against today's 3,914, and wrong fillings 15 against 19.
+- The 15 triplets-invented breaks are today's cleared marks overridden back to the reading ("note dropped" is its likeliest explanation).
+- **Chosen on B: none.** Every threshold breaks at least a third as many as it fixes on some set, for example natural 2/2 at 0.99 and 0/1 at 0.999.
+- Today's voice is rarely missing from the candidates (5 of 18,355 natural voice-bars on B). It is missing on 74 misread-set voice-bars, where today's misread meter gives rhythms no candidate holds.
+- Meter (mark 4) is unchanged: fit A judged on B at 0.9 gives natural 17/1; fit B judged on A gives 0 broken.
+
+**Why the slip model keeps invented triplets** (s3/diag_invented.py, s3/diag_invented_terms.py; the replacement rule's 108 breaks on the triplets-invented set, fit B, judged on B).
+- The plain-eighths candidate ("tuplet invented" undone) **is generated** in all 108 cases, and the meter path is the label's in all 108.
+- The bars are compound, not simple: bar lengths 3 (6/8; 56 cases), 9/2 (9/8; 31), 6 (12/8; 13), 3/2 (7), 5/2 (1).
+- Under the label's meter the plain candidate is the likeliest in 49 cases. In 59, "note dropped" beats it, with "partial" second.
+- Example: held-out score 006442, system 0, bar 0, in 12/8. Twelve eighths read as four hidden 3in2 groups, total 4 against 6. Log probabilities, under fit B:
+
+| Term | Plain candidate | Reading + note dropped | Reading as partial |
+|---|---|---|---|
+| Channel | -8.14 (reading's -5.35; invented slip and read event's background -2.79) | -5.35 | -5.35 |
+| Prior | **-8.00** | **-0.87** | -0.87 |
+| Other | -log F 0.12 | dropped note -4.98, -log F 0.12 | log P(partial) -3.73, -log S -1.78 |
+| Total (before the voice's p_other) | about -16.0 | about -11.1 | about -11.7 |
+
+- The prior decides it. The page's group share θ is the posterior mean given the tuplet groups the reader itself marked, and here the reader marked every beamed three, so **θ = 0.62**. Under that share, four triplet units cost -0.87 and twelve plain eighths cost -8.0. The invented marks vouch for themselves.
+- The rhythm prior is also not conditioned on the meter: nothing says beamed threes are plain in 6/8, 9/8 or 12/8.
+- A dropped half note fills the deficit for -4.98, without asking whether a half could sit in a run of beamed eighths.
+- Pointed fixes, not tried (each needs choosing again on a selection half):
+  - θ from groups that are evidence of hidden groups (not the reader's own marks, or marks discounted by the invented-tuplet rate);
+  - a meter-conditioned prior on beamed threes;
+  - a dropped note's prior conditioned on its neighbours.
+
+**Cost and memory:** CPU 0.47-0.60 s per system. Peak at most 0.9 GB per check (1.5 GB caps).
+
+### Addendum 2026-12-13 07:50 ET — three model fixes, override cross-fit re-run (out/stage3_fixed2/)
+
+**Fixes, each fitted per cross-fit half**
+
+- **θ from marks through the slip channel** (pages.page_group_share). Each marked run is either a true group or a "tuplet invented" slip, under the meter class's prior. θ is the beta-binomial posterior mean given the expected true groups, iterated to its fixed point by EM.
+- **Rhythm prior per meter class.** rhythm_prior.py fits one bigram for simple and one for compound meters (meters.py). Priors are per half (out/crossfit/prior_{A,B}.json), which removes the leak across halves. Meter states carry the class. The signature channel is refitted by meter (out/crossfit/signature_channel_meter_{A,B}.json), with errors unchanged.
+- **Dropped note's value from its neighbour.** s3/drop_fit.py fits P(value step | neighbour beamed) on single-drop alignments and writes fit_{A,B}/drops.json.
+
+**Results.** Cells are fixed/broken.
+
+| Direction | Threshold | Natural | Hidden | Triplets invented | Value x2 | Dot dropped | Misread |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A→B | 0.8 | 6/22 | 5/8 | 0/0 (was 0/15) | 46/0 | 10/0 | 79/1 |
+| B | none | | | | | | |
+
+- **Marks 1–3** fail on B. On the hidden set, wrong fillings fell from today's 21 to 5.
+- **Mark 4 (meter)** now fails: A→B natural 17/4 (was 17/1); B→A natural 15/2 and misread 92/2 (was 0 broken).
+- **Natural breaks** all keep the plain reading over today's right rhythm. 14 of the 22 drop counting's hidden-tuplet filling, and 14 come from two scores (016588, 016648).
+- **Cost:** 0.26–0.74 CPU s per system.
+
+## 2026-12-13 Stem-consistency pilot: training stems made to agree with label voices (negative)
+
+**Question.** Does the reader misgroup partial-voice bars because training pictures draw stems that contradict the label's voices? This is the causal test from Problem Review 6.10/6.11.
+
+**Arms.** Both fine-tune from runs/l_system_mix1207_100k/average_100000.pt with the woven recipe: 3,000 steps, lr 3e-5, warmup 400, seed 0, batch 10, height 512.
+
+Both arms rebuild the same flagged scores in 20 rendered sets from frozen code. Rebuilding with today's code drifts 4-8% from the stored data, so the control is the plain rebuild, not the stored data.
+- **stems:** in every flagged staff-bar, each pitched note gets an explicit stem: up for the lowest voice, down for the rest. Verovio draws it and the label writes it.
+- **plain:** no change.
+
+Scan and other non-rendered sources keep their picture and their label, left as is (OLiMPiC written, MuseScore, Smashcima, MusiCorpus, shared heads, beamed graces).
+
+**Coverage and checks.**
+- The rebuilt sets hold 62.5% of the mix-weighted flagged samples. Flagged samples are 5.7% of the mix.
+- 14,342 labels change, in stem words only. 106 change otherwise, 78 of them lone-rest systems that dropped out.
+- Residual flags in the stems arm are almost all on staves with 3+ voices.
+- 40 crops checked by eye: every drawn stem matches its label.
+- Confound: the shared-beams sets lose their same-direction two-voice pictures.
+
+**Results.** Marks were fixed before training. Shown as averaged weights (raw weights).
+
+| Mark | Result |
+|---|---|
+| 1. OLiMPiC dev partial-voice grouped otherwise (2/3 of plain, CI < 0) | 11.6% -> 11.1%, -0.6 pt [-1.9, +0.8] (raw -0.4 [-2.0, +1.1]): FAIL |
+| 2. As-written redraws, fixed > broken (sign p < 0.05) | 0 fixed / 1 broken (raw 0/2): FAIL |
+| 3. Whole-bar grouping within +0.5 pt | +0.17 pt (raw +0.16): PASS |
+| 4. Dev pooled CI upper < +0.05 | +0.014 [-0.095, +0.115] (raw -0.025 [-0.183, +0.109]): FAIL, on CI width only |
+
+Dev OMR-NED, plain -> stems:
+- Polish: 2.776 -> 2.787.
+- Spec 5: 3.183 -> 3.200.
+
+Split by whether the label's stems disagree with its voices, grouped otherwise on OLiMPiC (default / plain / stems):
+- Stems disagree: 22.2 / 20.3 / 21.1%.
+- Stems agree: 6.6 / 8.1 / 7.0%.
+
+**Conclusion.** Negative. Inconsistent training stems do not cause partial-voice misgrouping. The reader follows the stems drawn in the picture (6.10), and the dev cost lies in ambiguous prints and prints that disagree with gold (6.8). Do not adopt.
+
+**Caveats.**
+- Small dose: 3k steps, about 1.1k changed samples seen.
+- OLiMPiC written itself is not covered.
+- Single seed.
+- Loader orders differ by one sample.
+
+**Cost.** GPU 138 min. Peaks: training 9.5 GB, reads 2.0 GB, builds 2.3 GB.
+
+**Files.** scratch/2026-12-13_stem_pilot/: judge_avg.txt, judge_raw.txt, diag.txt, compare_avg.txt, compare_raw.txt, check_arms.json, eye/.
+
+### Addendum 2026-12-13 11:45 ET — mark 4 diagnosed; narrow stage 3 (out/stage3_narrow/)
+
+**Mark 4: every break comes from three scores** (s1/diag_meter.py; ablations in out/mark4/).
+
+- **011207/8:** the old break, an unprinted return to 4.
+- **016648/18–23 (label 4, chain 6 or 15/4):** a reader failure. Chord tones were read as extra 16ths, so under 4 only hidden sextuplets explain the voices. The chain still picks 6 under every ablation: classless prior, all-521 prior, unigram dropped-note prior, naive θ.
+- **016669/9–10 (6/8 read as 4):** the old pass was in-sample. The all-521 prior held this score's own 104 units of 4in3 quarters; half B holds none.
+
+**Two modelling errors fixed.** Neither moves these breaks.
+
+- A class's unigram now backs off to the pooled unigram (Witten-Bell), not to the floor.
+- θ now weighs each mark through the voice's whole emission over the bar's meter posterior (EM from a p0 pass), not out of the bar's context.
+
+Mark 4 after the fixes: A→B natural 17/6; B→A natural 15/2 and misread 92/2.
+
+**Narrow rule, set in the doc before the run.** Stage 3 may override only to undo a value x2, value /2 or dot dropped slip where today added no tuplet, or where the chain's bar overrules today's at the half's frozen meter threshold. It never adds a tuplet.
+
+**Override cross-fit.** Cells are fixed/broken on the held-out half.
+
+| Rule, direction | Threshold | Natural | Hidden | Value x2 | Dot dropped | Misread | Marks 1/2/3 |
+|---|---|---|---|---|---|---|---|
+| All, A→B | 0.7 | 6/11 | 5/12 | 68/0 | 15/0 | 79/1 | fail/fail/fail |
+| Narrow, A→B | 0.5 | 2/1 | 1/0 | 62/0 | 32/0 | 76/0 | fail/pass/pass |
+| Either rule, B | none | | | | | | |
+
+- **Narrow A→B:** the one break is 011207/0/1/1, a value /2 undone at p 0.79.
+- **Narrow on B:** natural is 2/1 at every threshold; the break is 016648/22, through the wrong meter.
+- **Cost:** 0.33–0.92 CPU s per system.

@@ -146,6 +146,12 @@ from saved readings). Built by `scripts/build_seq_data.sh` with the rest (always
   Sealed test pages not yet reviewed for these.
 - C++ port: off plan until there is a good model.
 - Spec 5's source and reviewer: decided 2026-11-18 (above, step 2b).
+- **Parked 2026-12-11 (user): a Problem Review of notes missed in two-voice staff-bars.** They are missed about 4 times
+  as often as in one-voice bars (adjusted odds 4.3 [2.3, 10.6]; real misses 0.155 pooled), and enough training labels
+  have two voices, so data scarcity is not the reason (Problem Review "notes the reader misses or adds",
+  https://claude.ai/artifact/XSsH8bqz9ZeoEXUraiRo39). Not started because the three reviews running on 2026-12-11
+  (the lower staff, the other staff misleading the reader, the unexplained remainder) probably explain part of it.
+  When they report, measure the two-voice effect left after them, then decide whether it needs its own review.
 
 ## Decided 2026-12-08 (user): the meter carried across pages
 

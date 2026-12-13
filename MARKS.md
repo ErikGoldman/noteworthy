@@ -2026,3 +2026,457 @@ By eye about 1 digit in 8 lands beside something that is not a notehead (a clef,
 - The crash left 4 pages of control's Spec 5 read empty and 24 unread; those 28 were read again with the same
   checkpoint and options (pages are read independently).
 - **Decided (the user, 2026-12-11):** the next full run takes `--fingering-beside-heads 0.25`.
+
+### 2026-12-12 13:40: slurs on the default reader, one Problem Review (https://claude.ai/artifact/BpQY7JrJKAkFH5ZJzvzP6x); Solution Review: slur engraving as a root cause (https://claude.ai/artifact/1BgyuTiLCuz4m197SgG2mL)
+Replaces the scattered slur analysis (2026-11-22 doc, this file's 11-24 to 11-30 arc entries, the 12-10 slurs-and-pitch
+and barline reviews, the 12-11 engraving review). Default reader (mix1207_100k, counting + choice, ownership crop),
+stored dev reads scored against the 12-11 gold (scratch/2026-12-11_gold_landing/out/base_new.E), headline scorer.
+Work: scratch/2026-12-12_pr_slurs/ (slur_dump.py, classify.py, replay_slurs.py, assembly.py, arms.py, crop_extras.py,
+barline_ties/). No training, no repo changes. GPU 4 min; peak memory 5.2 GB (slur dump, Spec 5).
+- **Slurs cost 0.257 pooled (Polish 0.316, Spec 5 0.198)**, 8.5% of 3.03. Right: 85.8% of 1,462 / 82.7% of 2,599.
+  By kind (exclusive): ends moved 0.096, never written 0.073, extra 0.048, tie/slur swapped 0.022 (slur as tie 0.013,
+  tie as slur 0.009), on a misread note 0.013, scorer/gold remainder 0.006. Where (overlapping): over a barline in a
+  system 0.071, over a system break 0.033, long (6+ onsets) 0.077, tie inside 0.045, grace end 0.034, cross-staff 0.005.
+- **Scan look vs music** (render-vs-scan arms, 95 faithful pages): scan 0.235, augmented 0.120, clean 0.103; the look
+  is 0.132 [0.088, 0.180] (56%), training's look 0.017 [0.005, 0.030]. Extras 93% gone on clean, ends moved 70%,
+  over a barline 57%, grace 72%; **never written stays (97%)**, over a system break stays (88%), tie inside 59% stays.
+- **Reader or assembly** (raw tokens, replay of pair_slurs reproduces 4,206 of 4,206 slurs): reader 4,531 starts,
+  4,583 stops; 363 starts left open, 407 stops deleted, 312 pairs made ties. Of 603 wrong gold slurs with both notes
+  read: one end only 51%, no mark 25% (reader 76%); pairing 13%; tie rule 4%; unresolved 6%.
+- **Polish extras by eye** (100 of 101, cost-weighted): curved tuplet brackets / "8" arcs 32%, arcs gold places otherwise
+  or doubled 17%, grace slurs moved to the main notes 14%, long-slur pieces / half arcs 7%, hairpin 1, pencil 1, beams 0,
+  undecided 27%. 25 are gold slurs at other onsets and 4 duplicates, 0.007 after refunds.
+- **Barline test restarted** (barline_ties/): chord ties drawn beside a slur make the reader drop it, -13 to -30 points
+  degraded against a no-tie control (synth6/6b, n 80-120), -10 clean; single-note ties do not (synth5). Not the barline
+  mechanism: no larger over a barline than inside; slurs over a barline without such ties still lose 15.1 [8.5, 22.8]
+  to damage on OLiMPiC twins, and the dev gap without them is 17.7 [13.0, 22.6].
+- **No longer holds:** more slurs over a barline in training help (12-10 ablation flat); our degradation is harmless to
+  arcs; misread notes cost a fifth of slur misses (5% now, slurs by note); the tie-inside loss is scan-only (63% / 80%
+  right on clean renders). Holds: ends moved largest, assembly fixed, kind decided by the arc's look.
+- **Gold:** none raised (003 and 057 already landed 12-10; Lemoine p047 bars 26-27 gold right by eye; Op. 67 p011
+  bars 13-14 undecidable from a crop).
+- **Solution Review:** engraving confirmed only as likely for curved tuplet brackets and grace slurs (by eye, about
+  0.017 pooled); 3.1's look share unsplit. Recommendation: live with it; answer Q1-Q3 (bracket white-out, curved-bracket
+  render repro, split of 3.1's look share) first; pilot curved tuplet brackets in training only if Q1 and Q2 confirm
+  (about 3 h GPU); grace slurs already in the next full run (Q8).
+- One child Problem Review proposed: slurs never written on any look (0.073), first lead chord ties hugging a slur.
+
+### 2026-12-12 15:20: slurs on the default reader, rewritten around root causes (Problem Review https://claude.ai/artifact/BpQY7JrJKAkFH5ZJzvzP6x)
+The user (14:25): the 13:40 version was an accounting of end errors, not root causes. Rewritten: causes per section, the
+13:40 measurements kept as Appendix A. Work: scratch/2026-12-12_pr_slurs/rewrite/ (replay2.py, mech.py, cost.py, sets.py,
+attribute.py, breaks.py, train_breaks.py, label_counts.py, tie_rule.py, tie_same.py, unpaired.py, reversed.py,
+variant.py, shared_end.py, probe_tf.py, probe_tf_drop.py, synth7_build.py). No training, no repo changes.
+GPU 32 min (probes 31, synthetic 1); peak memory 2.6 GB (synth7 read; probes 2.0 GB).
+- **Per slur, not per total.** Faithful pages (95), scan 0.235: wrong on the scan and right on both renders 0.114 + extras
+  the renders do not write 0.057 = 0.171 (73%, the look: child engraving review). Wrong on every look: 91 slurs, 0.048
+  (20%). The 13:40 "56% goes on a clean render" was a net: the renders fail on 116 slurs of their own (0.050) that the
+  scan reads right, so "never written stays on clean (97%)" was mostly different slurs.
+- **Every-look causes:** system-break half arcs 0.018; starts of long, nested, two-voice slurs not seen 0.021; a tie and
+  a slur on the same two notes 0.005 (0.008 pooled, all pages); tie rule on a slur into a chord repeating its note 0.002;
+  stop dropped where the next slur starts 0.002; unattributed 0.016.
+- **Teacher-forced probes** (226 cases, scan and clean crops): left-out starts are confident misses (median P 0.02-0.05,
+  under 0.01 in a third, 0.3+ in 7-12%); written marks 0.89-0.90. With the missing start put in the prefix, the stop rises to
+  median 0.70 (clean) / 0.22 (scan): the decoder tracks its open slur; never-written slurs are missed starts. Taking the start out of the prefix again drops those stops to median 0.003-0.010, while for slurs read
+  right P(stop) stays 0.89-0.90 without the start: weakly seen stops are written only because the decoder knows a slur is open.
+- **Training labels half arcs the builder never draws:** with_neighbours draws one bar each side; 25% of the marks of
+  slurs crossing a break (1.8% of all slur marks, 400 PDMX scores) have no ink. The clean render (same code) gets all 38
+  such dev slurs wrong; on the scan they are wrong 42% vs 32%. Effect on the scan reader not tested.
+- **A tie and a slur on one pair of notes:** not scarce in labels (OLiMPiC 1.4% of slurs, Verovio 0.1-0.6%, dev 1.1%).
+  Scan: one arc written; clean: both written on 19 of 34, and ties_from_slurs deletes the slur in 8.
+- **Shared ends:** where a slur stops and the next starts, the stop is written 76% (scan) / 83% (clean) vs 94% / 97% for a
+  lone stop. Probe: P(stop) median 0.002 there, slur:start preferred. Synthetic with control
+  (synth7) does not reproduce it: chained 98.8% vs apart 100% clean, 98.8% vs 98.3% degraded.
+- **Assembly** (replay with rules changed in a copy, 139 pages): 363 open starts and 407 deleted stops are mostly the
+  reader's stray marks (73% / 68% at no gold slur end; 83 / 101 on the clean render). Tie rule: 312 conversions, 242 gold
+  ties on the same notes; off: +25 slurs, +255 extras, -200 ties; same notes only: +14, +46, -46: kept. **One rule
+  certainly right:** never pair a stop with a start that sounds after it (10 such pairs): +6 gold slurs, -6 extras, -1 tie
+  (BSG p009), about 0.002 pooled (estimated). Not landed.
+- Gold: none raised. Recommendation: 0 new child Problem Reviews; the engraving child review owns 3.1. The engraving child review had not reported at 15:20; 3.1 points to its folder.
+
+### 2026-12-12: slur engraving, scan vs render (Problem Review)
+
+Doc: https://claude.ai/artifact/PrZCpSwRUcgrwRvfer5DTL. Work: scratch/2026-12-12_pr_slur_engraving/.
+Default reader (l_system_mix1207_100k, greedy, ownership crop). 95 faithful dev pages; 249 gold slurs wrong on the scan
+and right on a clean render (net 181, 0.132 OMR-NED pts/page pooled).
+
+- **Reproduced:** moving one rendered slur end along the arc, with everything else the same, makes the reader drop that
+  end's mark (82% of the losses). Results on 2,565 slurs, augmented look, control 88.9%:
+  - stop end moved past its note: 0.5 il -1.3 [-3.2, +0.3]; 1.0 il -27.6 [-31.5, -23.6]; 1.5 il -53.9 pts
+  - start end moved before its note: 0.5 il -1.7; 1.0 il -21.9; 1.5 il -55.9 pts
+  - both ends pulled in: 0.3 il -1.2; 0.6 il -21.1 pts
+  The threshold is between 0.5 and 1.0 il.
+- **Confirmed by edit, one page:** on Op. 67 p011 the bass arcs overshoot into the next rest. Cutting the arc's last 60%
+  fixes 14/23 staff-2 targets; a same-size cut from the start (placebo) fixes 7/23 (paired 7-0, p ~ 0.016). The cut also
+  removes the rest's top; a rest-only placebo was not run. This covers 7-14 of the net 181 (0.005-0.010 pts).
+- **Not shown to be causes:**
+  - whiting out loose marks near the slur vs far (placebo): +4.4 pts [-1.2, +11.6]
+  - binarising: recovers 20.5%, breaks 5.2%
+  - the clean render's crop rows: recover 14.6%, break 3.8%
+  Every edit, placebos included, flips the targets about 4x as often as slurs the scan already reads right. The targets
+  are marginal calls.
+- **Slur side:** forcing every slur below costs -14.5 pts [-18.2, -11.1] (above -3.4). The side was not enriched among
+  real targets by eye (6/30 vs 8/30 controls).
+- **Unexplained:** about 92-96% of the net 181.
+- **Untested (GPU trim at 17:30 ET):** slurMargin, curve factor and thickness option arms; below on the clean look;
+  side-forced full pages; the reverse crop swap.
+- **Next:** blind CPU measurement of plate end offsets on targets vs controls. If the ends are off much more often,
+  add algorithmic slur end jitter (0-1.5 il along the tangent, overshoot onto the next rest or head) to the builder.
+- GPU 198 min. Peak memory 5.2 GB.
+
+### 2026-12-12 21:40: a slur stop never closes a start that sounds after it (landed, eval/page_musicxml.py)
+The one rule the rewritten slur Problem Review (https://claude.ai/artifact/BpQY7JrJKAkFH5ZJzvzP6x, section 4) found
+certainly right; approved by the user 2026-12-12 15:45. pair_slurs pairs last-in-first-out in document order, and a bar's
+notes come voice by voice, so a stop on a downbeat in voice 2 could close a start read earlier in voice 1 that sounds later
+in the bar. Now take_latest only takes starts whose notes sound no later than the stop (places(): measure in the part,
+onset in <duration> units, from onsets()). A stop left without a start goes the existing way: over a break it may close the
+previous system's open start, else it is dropped as a stray stop; the start stays open for a later stop. Tests: three new
+in eval/test_page_musicxml.py (the reversed pair, which fails on the old code; a stop in another voice after its start;
+a stop on the start's beat). Work: scratch/2026-12-12_slur_pairing/ (assemble.py, gold_arcs.py, count_stray.py, out/).
+Waited for the woven-hands pilot (CHAIN_DONE 21:35). Tests: eval 244 (the 3 musicdiff modules pass in .venv-musicdiff), train 637, OK. No GPU; peak memory 2.2 GB (scoring), 0.7 GB (assembly).
+- **Dev, default reader** (new.E stored readings re-assembled both ways, counting without the reader's choice, as the
+  replay; headline scorer on today's gold): Polish 2.779 -> 2.778 (-0.001 [-0.004, +0.000], 1 better, 0 worse); Spec 5
+  3.326 -> 3.321 (-0.005 [-0.011, -0.001], 5 better, 0 worse); **pooled -0.003 [-0.006, -0.001]**. Only the 6 pages with
+  a reversed pair change (Polish 037; Spec 5 p195, BSG p009, Sibley 034b p008/p009, Op. 102 p005).
+- **Arcs**, as the replay counted them: gold slurs right 3170 -> 3176 (+6), reading slurs gold lacks 642 -> 636 (-6), gold
+  ties right 749 -> 749 (BSG p009 -1, Spec 5 p195 +1; the review's "-1 tie" missed p195's gain). Same per page as variant.py.
+- **Stray stops dropped** by pair_slurs: 407 before and after (BSG p009 2 -> 1, Sibley p009 1 -> 2). These drops were
+  silent before this change and still are: making them loud (counted in the page report line) needs a count passed out
+  of finish_score / joined_musicxml; open for a decision.
+
+### 2026-12-12 16:00: slur and tie marks labelled as the drawing holds them (Problem Review "slurs on the default reader" 3.2; scratch/2026-12-12_land_bookmark/slurs/)
+Approved by the user ~15:45 ET. train/seq/drawn_arcs.py, wired into build_seq_dataset.SystemDrawing.sample; test_drawn_arcs.py.
+- **Rule (the drawing decides, as for grace slashes):** every note with a slur or tie mark gets an id (tag_arc_notes, once per
+  score); Verovio's MEI names each arc's two notes or chords, its SVG draws a group per arc in the kept line (own id, or
+  "id-<arc>" in the classes for a continuation from the line before). A label keeps a slur/tie start (stop) only where a group
+  holding a path starts (stops) on that note or its chord. Verovio gives an arc with an end outside the drawing an EMPTY group:
+  the path test is what makes the rule certain (found on the crafted score; without it the far slur's start was kept).
+- **Half arcs at the edge:** an arc whose other end is in the neighbouring bar is drawn to/from the crop's edge; its one mark in
+  the system stays, unpaired, as before. Only marks with no ink go.
+- **Crafted score** (12 bars, systems of 4; slurs into the neighbour bar, past it, inside; ties over both breaks): labels equal
+  the source minus the far slur's two marks; untagged notes (builders not yet tagged) keep every mark, counted LOUD.
+- **400 PDMX scores** (pdmx_xs_rests style, 1,263 crops): every PNG byte-identical to pdmx_xs_rests; labels change only by dropped
+  marks. Slur marks 1,026 -> 976 (-4.9%): 23 crossing a break (2.2% of slur marks; the review's estimate 1.8%) and 27 inside the
+  system (4 scores: Verovio draws no arc there, e.g. chained stop/start on one note, slurs it cannot match). Tie marks 4,387 ->
+  4,382 (5 tie halves over a break Verovio did not draw). 18 crops with drops and 5 with kept half arcs checked by eye: every
+  dropped mark has no ink, every kept half arc is drawn.
+- **Full sets built with it:** pdmx_xs_rests_arcs (56,727 crops, x files): slur marks dropped 2,443 of 42,088 (5.8%), tie marks
+  275 of 197,722 (0.14%), 64 marks LOUD-kept (note not in the drawing); 954 labels changed, nothing else; PNGs byte-identical to
+  pdmx_xs_rests but 2 (Verovio process-state nondeterminism, reproduced with and without the change). pdmx_long_systems_arcs
+  (11,522): slurs 546 of 17,496 (3.1%), ties 160 of 79,039, 18 LOUD.
+- **Not yet applied:** the other sets of the next run need a rebuild (the decision needs the drawing; SVG/MEI are not stored):
+  see the land_bookmark report for sets, time and disk.
+
+### 2026-12-13: slur root causes, scan vs render (continues the 2026-12-12 Problem Review)
+
+Doc: https://claude.ai/artifact/PrZCpSwRUcgrwRvfer5DTL (sections 3.5, 3.6, Updates). Work: scratch/2026-12-12_slur_root_causes/.
+Default reader, 95 faithful dev pages, 249 targets (scan wrong, render right; net 181, 0.132 pts), 2,098 controls.
+
+- **Concentration:** six pages hold 97 of the net 181 (Op. 67 p011 31; Heller Op. 45 p019, Op. 19b p013 and Op. 30 p003 15 each; P037 12; Op. 67 p012 9).
+- **Over a barline:** net rate 16.8% against 5.3% within a bar (11.5% against 2.4% without the top pages). Same mechanism as within a bar: the scan start mark loses in 46% of these targets against 45% of all targets.
+- **Teacher forcing in the reader's dialect** (forcing the clean reading):
+  - start mark loses on the scan: 45% of targets, 1% of controls, 0% on the render
+  - stop mark loses: 22% of targets, 2% of controls
+- **Slurs read as ties (consistent, 65/249 = 26%, ~0.047 pts gross):**
+  - The scan reading writes tied:start on the slur's start chord: 26% of targets, 0.6% of controls; 44 of 92 two-note targets.
+  - Pitches are read right, yet in 49 of the 65 the reader's own next chord shares no pitch with it.
+  - These arcs are wide: median head gap 4.3 il, against 2.6 for two-note controls.
+  - The reverse confusion: 34% of gold ties are read as slurs on scans, under 1% on renders.
+  - Synthetic flat, slurMargin 0.1 and tall arms do not raise tie reads (1.8% in each).
+- **Op. 67 mechanism refined:**
+  - Whiting out only the rest's top fixes 14/40 targets, as many as the end cut.
+  - Cutting only the arc's thin end fixes 6/40; the start-cut placebo fixes 9/40.
+  - So the cause is the arc touching the rest, not the overshoot. The scan reading writes the stop after the rest 6 times on p011, the clean reading never.
+- **Occlusion** (layer-1 cross-attention places heads; the last layer's attention is a sink):
+  - The start decision lives on the arc's first segment beside the start head, about 1.9 il right and 1.5 il above it.
+  - The best single patch flips 54 of 113 losing starts.
+  - A fixed patch on that segment flips 13-15 of 113; the mirrored placebo flips 0-1. Controls are unmoved.
+- **Ruled out:**
+  - Crop rows: a mirrored crop-row jitter recovers 18.2% of targets, as much as the render's rows (14.6%).
+  - Plate end offset beyond Op. 67: blind look, 30 targets vs 30 controls.
+- **Accounting, without overlap:**
+
+  | Class | Targets |
+  |---|---|
+  | Op. 67 arcs to a rest | 23 |
+  | Read as a tie | 65 |
+  | Start mark loses to another token | 61 |
+  | Stop mark loses | 33 |
+  | Both marks win under forcing (an earlier token error) | 67 |
+
+- **Training fix to try:** in the builder, draw ties and slurs from overlapping shape distributions: plate-like flat, close two-note slurs, and slur-like ties, including wide ties between long notes. Then only the pitch match separates them. Also draw slur ends touching a following rest.
+- GPU 65 min; peak memory 6.5 GB.
+
+
+
+#### Later on 2026-12-13 (02:45 ET): tie vs slur, sized and reproduced (doc section 3.7)
+
+- **Points.** I undid each confusion in the scan readings at gold's places, wrote the pages as assembly does, and ran the headline scorer (cf_ties.py, cf_points.py).
+  - Slurs read as ties (75 places): +0.015 pts pooled [+0.009, +0.022] (Polish +0.011, Spec 5 +0.019). Spread over editions; single notes carry 2/3 of it.
+  - Ties read as slurs (186 places): +0.007 [-0.004, +0.019]. In 149 of them assembly's ties_from_slurs already makes the tie, so the raw 34% overstates the cost.
+- **Synthetic dose, both directions reproduced** (synth_arcs.py: Verovio's arcs redrawn; augmented look, change from control):
+  - Ties at slur height read as slurs 19.7% [14.0, 25.1] (half dose 1.0%).
+  - Slurs at tie height alone read as ties +1.0 point, though they lose 12.5 points of right slurs.
+  - Slur ends moved beside the heads, as a tie's are:
+    - 0.6 il inward and 0.4 il toward the head, height kept: 11.9% read as ties
+    - half that distance, at tie height: 5.1%
+    - full distance, at tie height: 16.9%; 19.2% of adjacent-chord slurs
+  - The slur-to-tie call follows where the arc's ends sit; height adds to it.
+- **White-out on real scans:** paper over the arc's first segment beside the start head turns 8 of 65 tie-read targets right; the mirrored placebo turns 1. The tie disappears in 19 against 1. It also breaks 18 of 113 two-note controls (placebo 3).
+- **The 67 unexplained are knock-on failures** (diverge.py): forcing the clean reading's word at the first divergence, round by round, fixes 63 of 67. In 48 the decisive word is another arc's mark elsewhere (an extra slur stop 13, a missed slur start 12, a tie for a slur 10). In 13 it is a pitch, stem or accidental.
+- **Converter rule "a tie start with no same pitch next in its voice is a slur": not certain** (rule_size.py).
+  - Leaving out system ends, 8.7% of dev gold's tie starts have no such partner (another voice 31, a later event 37, none 6).
+  - Training labels: OLiMPiC 3.2%, GrandStaff 1.7% (my voice parse may overcount).
+  - On dev scans the rule would convert 64 of the reader's ties right and 38 wrong.
+- **Training fix to try:** draw slur ends beside the heads at head level, the way plates and ties place them, for two-note slurs; draw ties at slur height on wide spans. Both are algorithmic changes to the builder's arc geometry.
+- **Not done:** measuring plate arc geometry. Attention places heads only to about 1-2 il.
+- GPU 11 min this round (76 tonight). Peak memory 6.9 GB.
+
+#### Later on 2026-12-13 (03:05 ET): cost by mechanism, stem merge, hand marks, pilot design
+
+- **Cost accounting, measured.** Each of the 249 targets is in one class; knock-ons go to the class of their deciding word. A class is undone by setting the reading's arc marks to gold's at gold's places, then the page is assembled and scored with the headline scorer. Gains are pooled points against cf/base (`cf_classes.py`, `cls_points.py`).
+  - Slur read as a tie (77): +0.016 [+0.009, +0.023], 12% of 0.132
+  - Start lost (78): +0.017 [+0.009, +0.026], 13%
+  - Stop lost (52): +0.007 [+0.004, +0.011], 6%
+  - Op. 67 arc touching the rest (23): +0.003 [+0.000, +0.008], 2%
+  - Pitch, stem or accidental knock-on (13): +0.001, 1%
+  - None found (6): -0.001
+  - All 249: +0.042 [+0.029, +0.058], **32% of 0.132**. Mechanisms with a repro (tie, start, Op. 67) hold +0.036, 27%; with stop (earlier review's synthetic) about 30%. Where the other two thirds of the gap sits is not measured.
+- **Stem/beam merge synthetic** (slur start moved onto the nearest stem tip toward the bulge, 506 systems, vs control):
+  - full merge (f=1): -12.1 pts aug [-15.8, -9.2], clean -10.6
+  - half (f=0.5): -0.9 aug [-2.7, +1.0], clean -1.4
+  - tie reads stay under 1%
+- **Real-scan white-out**, start-class targets (61) with two-note controls (102):
+  - stem-tip patch: right 7 vs placebo 5 (null), controls broken 23 vs 12
+  - arc-start patch: right 7 vs 0, controls broken 25 vs 4
+- **Hand marks** (44 blind plate arcs; `look/marks`):
+  - start end beside the head: tie-read slurs 6/14, right two-note slurs 7/16, ties 11/12
+  - flat: 6/14 vs 3/16; tall: 1/14 vs 6/16
+  - Failing plate slurs are flatter, but their ends are not more often beside the head, so they don't sit at the synthetic end-placement flip by eye. Marks are coarse categories.
+- **Builder-geometry pilot:** designed in the doc (3.9), not run; the user's call.
+- GPU this round 6 min (82 tonight); peak memory 6.9 GB.
+
+#### Later on 2026-12-13 (04:20 ET): where the scan-vs-render slur gap lives (doc section 3.10; corrects the entry above)
+
+- **Correction to the 03:05 entry.** cls_points.py averaged the gains over all 139 dev pages, but the gap is over the 95 faithful pages. On the gap's own pages, undoing all 249 gives +0.061 [+0.041, +0.082] (46%), not +0.042 (32%) (`cls_points2.py`).
+- **The 0.132 is right**: faithful pages, pooled page-mean slur charge after refunds, scan 0.235 minus render 0.103 on 2026-12-12's gold. Today's gold and print fixes give 0.127 [0.084, 0.174] (`run_dump.sh`, `classify_cf.py`, `reconcile.py`).
+- **Measured by the scorer's own charges.** I undid each kind's charges in the MusicXML on the scan and on the render (`undo_xml.py`, headline scorer; the round trip scores all 95 pages the same). Net = scan undo - render undo:
+  - one end on another note: **+0.051 [+0.029, +0.076]**, 40% of the gap
+  - extra (reading slur gold lacks): **+0.034 [+0.013, +0.056]**, 27%
+  - slur/tie confusion: +0.008 [+0.003, +0.014]
+  - missed: **-0.001 [-0.026, +0.025]**. The render misses as much as the scan, so the 249 targets net out.
+  - note-level: 0.015 attributed; not undoable by slur edits (24 of 28 ends unpaired)
+  - all kinds together: +0.104 [+0.067, +0.146], 82%
+- **Wrong ends** (largest; Polish 0.037 of 0.055 attributed; start end off more than stop, +0.034 vs +0.020). By eye on 19:
+  - cut short at a barline: 8
+  - grace-slur end moved: 5
+  - one note off in a run: 4
+  - tuplet bracket: 1
+  - unclear: 1
+  - No margins, white-out or synthetic yet for this class.
+- **Extras: curved tuplet brackets read as slurs**, measured +0.012 [+0.002, +0.026], all Polish. Teacher-forced with gold, the reader wants a slur at 26 of 91 tuplet starts on the curved-bracket Polish pages vs 0 of 91 on their clean render, 0.9% on other Polish pages and 0.4% on Spec 5 (`tuplet_margins.py`). The other extras match the 12-12 by-eye table: printed slurs gold lacks, grace slurs, pieces of long slurs.
+- **Flat + end-in synthetic** (tie height, ends 0.1 / 0.2 / 0.45 il in), change in tie reads: +1.6 / +2.9 / +11.3 pts. The plate's scan-over-render excess is +1.4 (two-chord slurs +2.5), so the combination reaches it at 0.1-0.2 il. But the synthetic then loses 14-18 pts of right slurs, so only a minority of plate slurs can sit there.
+- GPU this round 3 min (85 tonight); peak memory 6.5 GB.
+
+#### Later on 2026-12-13 (04:40 ET): wrong ends split, barline cuts, grace slurs, curved tuplet brackets (doc 3.11)
+
+- **Wrong ends (+0.051) by sub-kind**, measured net as scan undo minus render undo (`sub_points.py`):
+  - an end over a barline from the right one: +0.026 [+0.008, +0.047]
+  - one note off inside the bar: +0.016 [+0.004, +0.028]
+  - a grace-note end: +0.009 [-0.000, +0.019]
+  - other: 0
+- **Slurs cut short at a barline** (23 in the reader's terms: Polish 8, Op. 67 7):
+  - Teacher-forced with gold, the scan's early end would win in 7 of 23 vs 0 on the render; gold's own end still usually wins.
+  - Whiting out the barline under the arc turns 2 of 21 right vs placebo 1, and breaks 4 of 17 controls vs 0. The barline is not the cause, so no synthetic was run.
+  - By eye: 8 plates end the arc at the barline while gold stops on the next downbeat (Op. 67 grace-ornament bars); 13 are faint or thin long arcs. Neither is tested yet.
+- **Grace-note slurs** (21 scan-only, 19 Polish): in 11 of 20 by eye, the plate prints no grace slur that gold has. This is a gold question; no ruling exists and gold is not changed.
+- **Curved tuplet brackets.**
+  - The builder already draws them (`seq.tuplet_svg.as_arc` under `--varied-tuplet-looks`), labels unchanged, but only the tuplet-experiment sets use the flag; none of the default reader's sets do.
+  - Synthetic (`synth_tuplets.py`; shown-number groups, n=127): slur written at the tuplet start, change from the straight control's 0%, aug:
+    - depth 1 (the builder's own arc): +22.0% [8.2, 37.8]
+    - depth 2: +29.1%
+    - depth 3: +37.8% [20.9, 54.3]
+    - Clean: 28-44%. The plate's teacher-forced rate is 28.6%.
+- **Pilot ceiling restated in 3.9.** Its arc-geometry arms reach only +0.008 of the scan-only gap (slur/tie). A curved-tuplet arm adds the reproduced +0.012.
+- GPU this round 4 min (89 tonight); peak memory 5.1 GB.
+
+#### Later on 2026-12-13 (04:50 ET): November tuplet-looks check
+
+The pair:
+- `runs/l_system_tuplet_looks_100k` was trained with `--varied-tuplet-looks`.
+- Its control is `runs/l_system_100k`, seed 0, (l)'s recipe on the same set list without the looks. `_fixed` and `_raw` are the same checkpoint (same md5).
+- I am about 80% sure this is the right control. The plain sets are an earlier build than the arm's v2 sets.
+
+The reads:
+- Curved-bracket synthetic: shown-number tuplets, change from straight brackets.
+- Teacher-forced slur-would-win at tuplet starts on the Polish curved-bracket pages: 91 starts, 31 systems.
+- No gold tokens were dropped for the older vocabularies.
+
+| | Control aug / clean | Arcs-trained aug / clean |
+|---|---|---|
+| Depth 1 | +18.3% / +16.5% | +3.8% / +3.1% |
+| Depth 2 | +24.6% / +30.7% | +8.5% / +9.3% |
+| Depth 3 | +25.4% / +37.0% | +13.4% / +17.7% |
+| Plate scan / render (TF) | 19.8% / 0% | 20.9% / 0% |
+
+Verdict: the builder's arc look removes most of the slur reading on its own synthetic arcs. It does nothing on the real plates: 19 of 91 vs 18 of 91. The plate's arc (continuous and slur-like over a beamed group) is not the builder's arc, so turning the existing flag on is not the fix. A builder change that draws the plate's arc is untested.
+
+GPU 6 min (95 tonight). Peak memory 5.1 GB.
+
+#### Later on 2026-12-13 (05:15 ET): the other extras, one note off inside the bar, summary table (doc 3.12 and top)
+
+- **Summary table at the top of the doc:** every scan-only slur cost class with its measured net, mechanism status and candidate fix.
+- **Extras (+0.034) by sub-kind**, measured net (`extras_kinds.py`, `undo_xml.py extra_*`, `sub_points.py extra`):
+  - curved tuplet bracket: +0.012 [+0.002, +0.026]
+  - free (no gold slur nearby): **+0.012 [+0.006, +0.019]**
+  - grace end: +0.005 [+0.001, +0.010]
+  - overlapping a gold slur: +0.005 [-0.009, +0.019]
+- **Teacher-forced pulls toward the reading's own start**, scan vs render (`extra_margins.py`):
+  - free 15/23 vs 0
+  - grace 8/11 vs 0
+  - overlap 8/55 vs 0, so these mostly follow other slur errors
+- **Free extras by eye, all 23:**
+  - 8 gold ties read as slurs, notes often misread
+  - 4 curved tuplet brackets whose tuplet the reading lost
+  - 4 printed slurs gold lacks
+  - 1 wrong end
+  - 6 unclear
+- **Gold questions** (none ruled in "Gold confirmed by you"): P 057 bar 2 beat 1; P 066 bar 5; P 070 bar 17; P 087 bar 12 (slur or bracket).
+- **Arc white-out not run.** The connected-component arc finder (`whiteout_arcs.py`) failed a check by eye on 5 cases: it misses arcs touching heads and stems, and it erased staff-line and slur fragments. No GPU spent on it.
+- **One note off inside the bar (+0.016):** 44 in the reader's terms (25 short, 19 long, 31 off by one chord; `runcut.py`).
+  - Teacher-forced: the reader's chord would win 22/44 on scan vs 0/44 on render.
+  - Bar density doesn't explain it (`run_density.py`).
+  - By eye on 22: about 5 arc ends between heads nearer the reader's, 4 unprinted grace slurs in gold, 2 tuplet arcs, 2 adjacent slurs merged, 1 slur not visible, 2 no reason, 6 unclear.
+- **Arc-end dose** (`synth_arcs.py ends_*`, `synth_ends_eval.py`, aug, n ≈ 2,350): slurs read a chord short, change from the control's 0.4%:
+  - 0.5 il in: +1.1 [+0.5, +1.7]
+  - 1.0 il in: +5.9 [+4.1, +7.8]
+  - 1.5 il in: +8.1
+  - 1.0 il out: a chord long +4.2 [+2.9, +5.8]
+  - Right slurs fall 6-53 pts. Reproduced. Candidate fix: slur-end jitter along the arc in the builder, labels unchanged. Untested.
+- GPU this round 4 min (99 tonight); peak memory 6.7 GB (scoring under a 6G cap per chain, 2 chains; synthetic render under 10G).
+
+#### Later on 2026-12-13 (05:30 ET): barline cuts vs thin, faint arcs and hairpins (doc 3.13)
+
+**Synthetic** (`synth_long.py`, `synth_long_eval.py`, review synthetic set, against its control). Every slur thin (Verovio midpoint 0.25 il) or hairline (0.2 il, inner curve half way to the outer, stroke halved), or grey (ink 50% / 70% toward paper); or a crescendo hairpin under or over every over-barline slur.
+
+Aug, gold slurs over a barline:
+- Right: thin -17.1 [-22.5, -11.6], hairline **-43.3** [-49.3, -37.1], grey 50% -2.8, grey 70% -8.0, hairpin below -4.2, hairpin above -1.5.
+- Cut short at a barline: control about 2%, every arm within ±0.7 pts.
+- On 2+-barline slurs (n ≈ 58): cut short +1.7 to +5.1, every interval spans 0.
+- Clean: every arm within 5 pts.
+
+**Thin and faint arcs are lost, not cut short.** This doesn't reproduce the plate's cut-short pattern.
+
+**Plates, blind** (`look_blind_long.py`, `look/blind_long/judgments.txt` written before the key). 23 cut-short slurs vs 23 right over-barline slurs from the same pages:
+- thin or hairline: 12 vs 15 (Fisher p 0.55)
+- faint / grey: 5 vs 3 (p 0.70)
+- hairpin within about 2 il: 8 vs 4 (p 0.31)
+
+Cut-short arcs are no thinner or fainter than the right ones on the same pages; these editions draw thin long arcs throughout. No pixel measure: the arc finder isn't reliable on scans.
+
+**Barline class (+0.026) stays unknown; no candidate fix.** Next test, not run: occlusion patches along cut-short vs right arcs.
+
+GPU this round 9 min (108 tonight); peak memory 6.9 GB. Loud: 48 slur paths not in two-curve form left as drawn; 12 systems not drawn.
+
+#### Later on 2026-12-13 (05:35 ET): barline cuts, occlusion and targeted edit; Op. 67 question (doc 3.14)
+
+**Occlusion** (`occ_barcut.py`, `occ_barcut_analyze.py`; 21 cut-short targets and 21 matched right controls from the blind set). Teacher-forced on the scan; decision D = log p(mark at the reader's early chord) - log p(mark at gold's end). Paper patches 1.5 il wide in 0.75 il steps over ±8 il of the barline, above / in / below the slur's staff.
+- Targets: median D0 -0.89; the early end wins in 5. Most are near ties. Controls: median -6.4, never winning.
+- Where the strongest move toward gold sits:
+  - the bar before the barline, 2.75-7.25 il before it: 7
+  - the next bar: 3
+  - the barline itself: 0
+  - no single patch moves it 1 nat: 10
+  - system end: 0
+- Patches that flip the decision: 55 on targets, 6 on controls.
+
+**By eye:** the Op. 67 patches cover the printed arc's end over the grace-ornament 16ths (the plate's arc ends before the barline). In Op. 30 p007 and P 055 they cover the early group's beam and stems; in P 037, a hairpin line beside the arc.
+
+**Targeted edit with placebo** (`occ_barcut_edit.py`), greedy read: the strongest patch makes 5 of 11 targets right vs placebo (other staff) 1. P 003 is fixed by both, leaving 4 specific. Matched controls with the same edit: 10 of 11 stay right (placebo 11). The patch was chosen on the same image, so this confirms the place, not an independent prediction.
+
+**Conclusion:** the decision lives at the end of the bar before the barline, in how the arc ends there. It does not come from the barline, the next bar's first note, or its clef, key or accidentals. About half the cases have no local cause.
+
+**Question put to the user in the doc:** Op. 67 p011 bars 4-5, 16-17, 18-19 and p012 bars 1-4, 44-45, 45-46, 46-47. The print's arc ends before the barline while gold carries the slur to the next downbeat. If the print rules, these are 7 of the 23 cut-short slurs (attributed, not measured). Gold is unchanged.
+
+GPU this round 2 min (110 tonight); peak memory 1.6 GB.
+
+#### Later on 2026-12-13 (06:20 ET): barline cuts, printed tip position and pairwise occlusion (doc 3.15)
+
+**Blind tip marks** (`look_tips.py`; 21 cut-short targets and 21 matched right controls, scan at 2x, from 7 il before the barline to 9 il after it, with an interline ruler). Judged before the key was opened. Controls are all stop ends, so the blind holds for stop ends only.
+
+| Printed tip (stop ends) | Cut short (14) | Right (21) |
+|---|---|---|
+| Before the barline | 0 | 0 |
+| Over it | 1 (unsure) | 0 |
+| Past it, >1 il short of gold's note | 1 | 1 |
+| At gold's note (≤1 il) | 7 | 13 |
+| Runs on toward gold's note | 3 | 7 |
+| Unclear | 2 | 0 |
+
+In the 7 start cuts, the arc crosses the barline unbroken wherever it shows.
+
+**Not the arc-tip mechanism.** The condition for the restricted end-move synthetic wasn't met, so it was not run.
+
+**Op. 67 print-vs-gold question withdrawn.** At full resolution the five Op. 67 stop targets end +1.0 to +2.4 il past the barline, on or just before gold's next-downbeat note. The 05:35 claim that the plate's arc ends before the barline was wrong.
+
+**Pairwise occlusion** (`occ_pairs.py`; the 10 targets with no single patch of 1 nat or more; top 5 singles, 10 pairs, all five at once):
+- additive in 9 of 10: interaction within ±0.07 nat; best pair 0.04-1.5 nat; no flips
+- 1 joint case (`034b` p008 system 2, a start cut, D0 -0.01): the next bar's first chord plus the ink above it give -3.9 nat jointly vs -0.18 summed
+
+**Barline class (+0.026) stays unknown.** About a third of the cases are located in the bar before the barline; the rest are not local to ±8 il of the barline.
+
+GPU this round <1 min (110 tonight); peak memory 1.6 GB.
+
+#### Later on 2026-12-13 (06:30 ET): barline cuts, which earlier word leads the reading off (doc 3.16)
+
+**Method** (`diverge_barcut.py`, `diverge_barcut_analyze.py`; the method of 3.5, with `diverge.py` refactored into `make_items` / `run_rounds`). Each of the 23 cut-short slurs is read greedily on its scan crop. The clean reading's word is forced at the first divergence up to the slur's stop, repeated until the slur is right on gold, for up to 12 forced words.
+
+**Fixes 23 of 23; median 2 forced words.** The deciding word (the last one forced):
+
+| Deciding word | Slurs |
+|---|---|
+| None earlier: the reader writes the cut end early (or drops the mark at gold's note) with every earlier word matching | 10 |
+| A sibling slur's early stop in the same system (Op. 67) | 3 |
+| A tie read as a slur start, or a lost tie mark, re-pairing the ends | 5 |
+| Barline (`backup` for `measure`, P 037, after 5 other forced words) | 1 |
+| Another slur's stop missing | 1 |
+| A note's word (staccato in the bar before; chord in the bar after) | 2 |
+| Free read already right | 1 |
+
+**Bar words only:** before the slur's stop, the `measure` words agree in 21 of 23. Forcing them alone fixes 0.
+
+**Conclusion:** about 13 of 23 are a local decision at the cut, with no earlier word, no tip offset and no single or paired patch. 5 are tie/slur confusions (the 3.4 mechanism). The bar count is not the route.
+
+GPU this round 2 min (112 tonight); peak memory 1.8 GB.
+
+#### Later on 2026-12-13 (10:45 ET): barline cuts and one-note-off ends are not decoder place drift (doc 3.17)
+
+**Bookmark pilots vs controls** (`read_pilots.py`, `pilots_judge.py`). The 53 systems of the 23 barline cut-shorts and 44 one-note-off slurs, read on scan and clean with each checkpoint's own generate (bookmark loader as in other_staff_probes/read_arms.py); all 368 gold slurs judged.
+
+| Arm | Barline targets: same fault | One-note-off targets: same fault | Scan-only barline cuts (368) | Scan-only in-bar ends (368) |
+|---|---|---|---|---|
+| default | 22 | 42 | 22 | 42 |
+| short | 21 | 40 | 22 | 43 |
+| mark | 20 | 37 | 21 | 40 |
+| offset | 18 | 37 | 18 | 40 |
+| long | 19 | 39 | 20 | 40 |
+| mark_long | 19 | 38 | 21 | 39 |
+
+Paired, failures only in the arm vs only in its control:
+
+| Pair | Barline | In bar |
+|---|---|---|
+| offset vs short | 2 vs 7 (p 0.18) | 2 vs 6 |
+| mark vs short | 3 vs 4 | 3 vs 7 |
+| mark_long vs long | 3 vs 2 | 1 vs 1 |
+
+No effect.
+
+**Position in the system** (`position_rates.py`, default reader): barline cuts show no trend with bar index, words so far, share of the system or system length (p 0.23-0.82). One-note-off: bar index p 0.021 (1 of 8 tests), but not words so far (p 0.61), which is what drifts.
+
+**Teacher-forced place head** (`tf_place.py` on mark, offset, mark_long; gold forced, settled bookmarks):
+- Barline targets: the early chord's place is never at gold's end (0-2 of 23, as controls).
+- One-note-off targets: the early chord's place is within 1 il of gold's chord in 57-61% (controls 5-10%), and on the clean render, which the default reads right, also 55% (controls 3-9%). That is geometry (crowded ends, chords about 1 il apart), not drift.
+
+**Conclusion:** not place drift. The one-note-off ends sit between chords about 1 il apart, which fits the 1 il end-move dose (3.12).
+
+GPU this round 6 min (118 tonight); peak memory 2.2 GB.
