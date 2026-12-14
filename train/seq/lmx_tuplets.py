@@ -230,10 +230,15 @@ def measure_spans(tokens: list[str]) -> list[tuple[int, int]]:
     return list(zip(starts, starts[1:] + [len(tokens)]))
 
 
-def bars_in_force(tokens: list[str], carried: Fraction | None, measures: list[list[Voice]]) -> list[Fraction | None]:
+def bars_in_force(tokens: list[str], carried: Fraction | None, measures: list[list[Voice]],
+                  meter_bars: list[Fraction] | None = None) -> list[Fraction | None]:
     """Each measure's bar length: the time signature written in it, else the one before it, else
     carried (in force from earlier systems), else what the system's measures suggest (likely_bar).
-    A meter changed partway through a system holds from its measure on (OLiMPiC 6259566)."""
+    A meter changed partway through a system holds from its measure on (OLiMPiC 6259566).
+    meter_bars: the meter model's bar for each measure (seq.meter_model.page), in place of all of those."""
+    if meter_bars is not None:
+        assert len(meter_bars) == len(measures), "the meter's bars are for another number of measures"
+        return list(meter_bars)
     out, bar = [], carried
     for start, end in measure_spans(tokens):
         bar = written_bar(tokens[start:end]) or bar
@@ -355,13 +360,14 @@ def tuplet_tokens(tokens: list[str], note: Note) -> list[int]:
     return [note.tuplet_at, *brackets]
 
 
-def imply_tuplets(lmx: str, bar: Fraction | None = None, rules: frozenset[PageRule] = ALL_RULES) -> str:
+def imply_tuplets(lmx: str, bar: Fraction | None = None, rules: frozenset[PageRule] = ALL_RULES,
+                  meter_bars: list[Fraction] | None = None) -> str:
     """The LMX with tuplets the bar's arithmetic implies, and wrong tuplet marks cleared (each
     only if in rules). bar is the length in force from earlier systems (bar_at_end of the last);
-    each measure is judged by its own (bars_in_force)."""
+    each measure is judged by its own (bars_in_force; meter_bars as there)."""
     tokens = lmx.split()
     measures = measures_of(tokens)
-    timed = [(m, b) for m, b in zip(measures, bars_in_force(tokens, bar, measures)) if b is not None]
+    timed = [(m, b) for m, b in zip(measures, bars_in_force(tokens, bar, measures, meter_bars)) if b is not None]
     edits = []
     if PageRule.IMPLIED_TUPLETS in rules:
         # Only where another voice fills the bar: one that confirms the meter. Where every voice
@@ -414,13 +420,14 @@ def filled(measure: list[Voice], bar: Fraction) -> bool:
     return any(v.total() == bar for v in measure if v.notes and not v.measure_rest)
 
 
-def dots_mended(lmx: str, bar: Fraction | None = None) -> str:
+def dots_mended(lmx: str, bar: Fraction | None = None, meter_bars: list[Fraction] | None = None) -> str:
     """The LMX with one dot taken away in voices it makes fill the bar exactly, in measures where
     another voice already does: a dot read where there is none (Polish 030 bar 21). bar as for
     imply_tuplets."""
     tokens = lmx.split()
     measures = measures_of(tokens)
-    events = (dot_read_in(voice, tokens, b) for measure, b in zip(measures, bars_in_force(tokens, bar, measures))
+    bars = bars_in_force(tokens, bar, measures, meter_bars)
+    events = (dot_read_in(voice, tokens, b) for measure, b in zip(measures, bars)
               if b is not None and filled(measure, b) for voice in measure)
     for at in sorted((n.duration_at + 1 for event in events if event for n in event), reverse=True):
         del tokens[at]
@@ -487,7 +494,7 @@ def runs_for(voice: Voice, bar: Fraction) -> dict[int, str]:
     return {}
 
 
-def runs_as_tuplets(lmx: str, bar: Fraction | None = None) -> str:
+def runs_as_tuplets(lmx: str, bar: Fraction | None = None, meter_bars: list[Fraction] | None = None) -> str:
     """The LMX with runs of three equal notes read as triplets where that makes an overfull voice
     fill the bar exactly: imply_tuplets' arithmetic without its beam groups, and without a voice that
     fills the bar to confirm it. The model drops hidden-number triplets this way whatever the beaming,
@@ -495,7 +502,7 @@ def runs_as_tuplets(lmx: str, bar: Fraction | None = None) -> str:
     tokens = lmx.split()
     measures = measures_of(tokens)
     edits: dict[int, str] = {}
-    for measure, b in zip(measures, bars_in_force(tokens, bar, measures)):
+    for measure, b in zip(measures, bars_in_force(tokens, bar, measures, meter_bars)):
         if b is not None:
             for voice in measure:
                 edits.update(runs_for(voice, b))
@@ -504,13 +511,15 @@ def runs_as_tuplets(lmx: str, bar: Fraction | None = None) -> str:
     return " ".join(tokens)
 
 
-def with_page_rules(lmx: str, bar: Fraction | None = None, rules: frozenset[PageRule] = ALL_RULES) -> str:
-    """A reading with the page rules in rules applied, in the order they were measured in."""
-    lmx = imply_tuplets(lmx, bar, rules)
+def with_page_rules(lmx: str, bar: Fraction | None = None, rules: frozenset[PageRule] = ALL_RULES,
+                    meter_bars: list[Fraction] | None = None) -> str:
+    """A reading with the page rules in rules applied, in the order they were measured in. meter_bars: as for
+    bars_in_force."""
+    lmx = imply_tuplets(lmx, bar, rules, meter_bars)
     if PageRule.RUNS_OF_THREE in rules:
-        lmx = runs_as_tuplets(lmx, bar)
+        lmx = runs_as_tuplets(lmx, bar, meter_bars)
     if PageRule.DOTS_MENDED in rules:
-        lmx = dots_mended(lmx, bar)
+        lmx = dots_mended(lmx, bar, meter_bars)
     return lmx
 
 

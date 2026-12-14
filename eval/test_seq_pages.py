@@ -1,5 +1,5 @@
-"""Tests for seq_pages' layout handling, the retry of missed bars and the counting page rule. Run from eval/:
-python -m unittest test_seq_pages"""
+"""Tests for seq_pages' layout handling, the retry of missed bars, the counting page rule and the meter model's bars.
+Run from eval/: python -m unittest test_seq_pages"""
 from __future__ import annotations
 
 import unittest
@@ -88,3 +88,24 @@ class CountingOnPages(unittest.TestCase):
                          self.SYSTEMS)
         self.assertEqual(sum(tally.values()), 0)
         self.assertNotIn("<time-modification>", joined_musicxml(self.SYSTEMS, ALL_RULES - {PageRule.COUNTED_TUPLETS}))
+
+    def test_the_meter_models_bars_counted_where_given(self):
+        """The second system given a bar of 3 by the meter model (a 3/4 the reader read as 2/4): its six eighths fill
+        it plain; the first keeps today's bar."""
+        tally = CountingTally()
+        ruled = ruled_systems(self.SYSTEMS, ALL_RULES, None, None, tally, [None, [Fraction(3)]])
+        self.assertEqual([r.split().count("3in2") for r in ruled], [6, 0])
+        self.assertEqual(tally["filled"], 1)
+
+
+class MeterOfAScore(unittest.TestCase):
+    def test_pages_in_order_with_the_bar_carried(self):
+        """Each page of a score is given its own systems and the bar in force from the pages before."""
+        systems = [mock.Mock(page=1), mock.Mock(page=1), mock.Mock(page=2)]
+        lmx = ["measure time beats:3 beat-type:4 clef:G2 staff:1 C4 half dot", "measure C4 half dot",
+               "measure C4 half dot"]
+        meter = mock.Mock()
+        meter.bars.side_effect = lambda page, page_lmx, tally, bar: [None] * len(page_lmx)
+        self.assertEqual(seq_pages.meter_bars_of_score(meter, lmx, systems, seq_pages.MeterTally()), [None] * 3)
+        self.assertEqual([(c.args[0], c.args[1], c.args[3]) for c in meter.bars.call_args_list],
+                         [("1", lmx[:2], None), ("2", lmx[2:], Fraction(3))])

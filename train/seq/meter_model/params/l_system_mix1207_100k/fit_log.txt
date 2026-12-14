@@ -1,0 +1,13 @@
+8892 readings of 521 scores
+voice-bars: {'clean voice-bars': 43727, "clean other: system's bar count differs": 677, 'clean systems': 4446, "clean other: bar's voice count differs": 2090, 'clean other: paired voice on another staff': 51, 'clean other: read voice holds no note or rest': 4, 'aug voice-bars': 43727, "aug other: bar's voice count differs": 2285, 'aug systems': 4446, "aug other: system's bar count differs": 852, 'aug other: paired voice on another staff': 40, 'aug other: read voice holds no note or rest': 2}
+marked unalignable: {'clean other: most of the voice unexplained': 209, 'aug other: most of the voice unexplained': 212}
+ penalties (1e-06, 1e-05): cross-validated log-loss 73108.8
+ penalties (1e-05, 0.0001): cross-validated log-loss 73613.8
+ penalties (0.0001, 0.001): cross-validated log-loss 76015.5
+ penalties (0.001, 0.01): cross-validated log-loss 79666.1
+ penalties (0.01, 0.1): cross-validated log-loss 83418.1
+chosen penalties (1e-06, 1e-05)
+  EM 0: log-likelihood -103622.6, outcome rows 796239
+  EM 1: log-likelihood -65453.3, outcome rows 548833
+  EM 2: log-likelihood -65081.5, outcome rows 526834
+  EM 3: log-likelihood -65047.4, outcome rows 525876

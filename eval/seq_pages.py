@@ -21,6 +21,7 @@ to DIR/results.json for scorecard.py, in the row's own directory:
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import subprocess
 import sys
@@ -56,6 +57,8 @@ from seq.data import collate, scale_to_height, to_tensor  # noqa: E402
 from seq.hidden_counting import CountingTally, Scorer, counted_tuplets  # noqa: E402
 from seq.lmx_tuplets import ALL_RULES, PageRule, bar_at_end, bar_fill, with_page_rules, written_bar  # noqa: E402
 from seq.meter import meter_tokens  # noqa: E402
+from seq.meter_model.page import MeterTally, PagesInOrder  # noqa: E402
+from seq.meter_model.params import MeterParams  # noqa: E402
 from seq.missed_bars import bar_to_check, missed_bars, with_filled_bars  # noqa: E402
 from seq.model import StaffSeq2Seq  # noqa: E402
 from seq.ottava import sounding  # noqa: E402
@@ -377,15 +380,18 @@ class ReadersChoice:
 
 
 def ruled_systems(lmx_of_systems: list[str], rules: frozenset[PageRule] = ALL_RULES, carried: Fraction | None = None,
-                  scorers: list[Scorer | None] | None = None, tally: CountingTally | None = None) -> list[str]:
+                  scorers: list[Scorer | None] | None = None, tally: CountingTally | None = None,
+                  meter_bars: list[list[Fraction] | None] | None = None) -> list[str]:
     """Each system's reading with the page rules in rules applied: with_page_rules, then counting where
     COUNTED_TUPLETS is in rules (scorers: each system's reader's choice, or None). carried: the bar in force before
-    the first system. tally: counts counting's outcomes."""
+    the first system. tally: counts counting's outcomes. meter_bars: each system's bars from the meter model, or None
+    where it keeps today's (seq.meter_model.page)."""
     ruled, bar = [], carried
     for k, lmx in enumerate(lmx_of_systems):
-        ruled_lmx = with_page_rules(lmx, bar, rules)
+        given = meter_bars[k] if meter_bars else None
+        ruled_lmx = with_page_rules(lmx, bar, rules, given)
         if PageRule.COUNTED_TUPLETS in rules:
-            ruled_lmx = counted_tuplets(ruled_lmx, bar, scorers[k] if scorers else None, tally)
+            ruled_lmx = counted_tuplets(ruled_lmx, bar, scorers[k] if scorers else None, tally, given)
         ruled.append(ruled_lmx)
         bar = bar_at_end(lmx.split(), bar)
     return ruled
@@ -433,35 +439,64 @@ def rules_from_arguments(args) -> frozenset[PageRule]:
 
 
 def written_page(read: PageReadings, rules: frozenset[PageRule], choice: ReadersChoice | None,
-                 tally: CountingTally) -> tuple[str, int]:
-    """A page's MusicXML and its mended beams, counting's choices asked of the reader where it can be."""
+                 tally: CountingTally, meter_bars: list[list[Fraction] | None] | None = None) -> tuple[str, int]:
+    """A page's MusicXML and its mended beams, counting's choices asked of the reader where it can be, and the bars
+    the meter model gives counting (ruled_systems)."""
     scorers = [choice.scorer(crops) for crops in read.crops] if choice else None
-    ruled = ruled_systems(read.lmx, rules, None, scorers, tally)
+    ruled = ruled_systems(read.lmx, rules, None, scorers, tally, meter_bars)
     return joined_musicxml(ruled, frozenset()), mended_beams(ruled, frozenset())
+
+
+def meter_from_arguments(args) -> PagesInOrder | None:
+    """The meter model fitted for the checkpoint (scripts/fit_meter.sh puts it beside it, in meter/) or --meter's,
+    over pages read in order; None with --no-meter."""
+    if args.no_meter:
+        return None
+    folder = args.meter or args.checkpoint.parent / "meter"
+    if not folder.is_dir():
+        raise SystemExit(f"no meter model in {folder}: scripts/fit_meter.sh fits one; --no-meter reads without it")
+    return PagesInOrder(MeterParams.load(folder))
+
+
+def meter_bars_of_score(meter: PagesInOrder, lmx_of_systems: list[str], systems: list[SystemCrop],
+                        tally: MeterTally) -> list[list[Fraction] | None]:
+    """The meter's bars for each system of a score, page by page, each page told the bar in force from the pages
+    before, as counting carries it."""
+    out, bar = [], None
+    for page, numbers in itertools.groupby(range(len(systems)), key=lambda k: systems[k].page):
+        page_lmx = [lmx_of_systems[k] for k in numbers]
+        out += meter.bars(str(page), page_lmx, tally, bar)
+        for lmx in page_lmx:
+            bar = bar_at_end(lmx.split(), bar)
+    return out
 
 
 def transcribe_pages(args, model, vocab, device, cropping) -> None:
     """<page>.musicxml for each image of a directory, for a scorer outside this environment, and
     <page>.lmx.json, each system's reading before the page rules (seq_predict.delinearize), so a
-    rule can be judged on the CPU without reading the page again."""
+    rule can be judged on the CPU without reading the page again. Pages are read in name order, each starting from
+    the meter the page before ended on where it follows that page in the same source (seq.meter_model.page)."""
     args.out.mkdir(parents=True, exist_ok=True)
     rules = rules_from_arguments(args)
     choice = ReadersChoice(model, vocab, device) if PageRule.COUNTED_TUPLETS in rules and ReadersChoice.available(model) else None
+    meter = meter_from_arguments(args)
     for image in sorted(args.pages.glob("*.png")):
         layout, pages = layout_of(args, [image], args.out / "work" / image.stem)
         systems = piano_systems(layout, page_scales(layout))
         read = page_readings(model, vocab, pages, systems, lambda _: True, device, args.batch, cropping,
                              decoding.from_arguments(args))
-        tally = CountingTally()
+        tally, meter_tally = CountingTally(), MeterTally()
         seconds = choice.seconds if choice else 0.0
-        musicxml, mended = written_page(read, rules, choice, tally)
+        meter_bars = meter.bars(image.stem, read.lmx, meter_tally) if meter else None
+        musicxml, mended = written_page(read, rules, choice, tally, meter_bars)
         (args.out / f"{image.stem}.lmx.json").write_text(json.dumps(read.lmx))
         (args.out / f"{image.stem}.musicxml").write_text(musicxml)
         (args.out / f"{image.stem}.counting.json").write_text(json.dumps(tally))
         spent = f", reader's choice {choice.seconds - seconds:.1f} s" if choice else ""
         unsettled = f", {model.bookmark.unsettled} unsettled bookmarks so far" if model.bookmark else ""
-        print(image.stem, f"{len(systems)} systems, {retried(read)}, {mended} beams mended, {tally.line()}{spent}{unsettled}",
-              flush=True)
+        metered = f", {meter_tally.line()}" if meter else ""
+        print(image.stem, f"{len(systems)} systems, {retried(read)}, {mended} beams mended, {tally.line()}{metered}{spent}"
+              f"{unsettled}", flush=True)
 
 
 def transcribe_score(args, model, vocab, device, cropping) -> None:
@@ -474,10 +509,13 @@ def transcribe_score(args, model, vocab, device, cropping) -> None:
                              decoding.from_arguments(args))
     rules = rules_from_arguments(args)
     choice = ReadersChoice(model, vocab, device) if PageRule.COUNTED_TUPLETS in rules and ReadersChoice.available(model) else None
-    tally = CountingTally()
-    musicxml, mended = written_page(read, rules, choice, tally)
+    meter = meter_from_arguments(args)
+    tally, meter_tally = CountingTally(), MeterTally()
+    meter_bars = meter_bars_of_score(meter, read.lmx, systems, meter_tally) if meter else None
+    musicxml, mended = written_page(read, rules, choice, tally, meter_bars)
     args.out.write_text(musicxml)
-    print(f"{len(systems)} systems, {retried(read)}, {mended} beams mended, {tally.line()}: {args.out}")
+    metered = f", {meter_tally.line()}" if meter else ""
+    print(f"{len(systems)} systems, {retried(read)}, {mended} beams mended, {tally.line()}{metered}: {args.out}")
 
 
 def layout_of(args, inputs: list[Path], work: Path) -> tuple[dict, list[np.ndarray]]:
@@ -611,6 +649,10 @@ def main() -> None:
     add_give_back_argument(ap)
     ap.add_argument("--no-counting", action="store_true",
                     help="pages, score, olimpic-pages: leave overfull voices as read (seq.hidden_counting, on by default since 2026-12-04)")
+    ap.add_argument("--meter", type=Path,
+                    help="pages, score: the meter model's parameters (seq.meter_model; default: meter/ beside the checkpoint)")
+    ap.add_argument("--no-meter", action="store_true",
+                    help="pages, score: counting without the meter model's bars (on by default since 2026-12-13)")
     decoding.add_arguments(ap)
     args = ap.parse_args()
     device = torch.device("cuda")

@@ -1,0 +1,85 @@
+{
+ "counts": {
+  "clean voice-bars": 43727,
+  "clean other: system's bar count differs": 677,
+  "clean systems": 4446,
+  "clean other: bar's voice count differs": 2090,
+  "clean other: paired voice on another staff": 51,
+  "clean other: read voice holds no note or rest": 4,
+  "aug voice-bars": 43727,
+  "aug other: bar's voice count differs": 2285,
+  "aug systems": 4446,
+  "aug other: system's bar count differs": 852,
+  "aug other: paired voice on another staff": 40,
+  "aug other: read voice holds no note or rest": 2,
+  "clean other: most of the voice unexplained": 209,
+  "aug other: most of the voice unexplained": 212
+ },
+ "cross-validated log-loss": {
+  "(1e-06, 1e-05)": 73108.82683792213,
+  "(1e-05, 0.0001)": 73613.8395873339,
+  "(0.0001, 0.001)": 76015.51523298031,
+  "(0.001, 0.01)": 79666.13151303596,
+  "(0.01, 0.1)": 83418.13588254873
+ },
+ "penalties": [
+  1e-06,
+  1e-05
+ ],
+ "gap": {
+  "share": 0.002179502877433574,
+  "left_out": 0.3333333333333333,
+  "aligned": 0.7083333333333334
+ },
+ "drops": {
+  "beamed": {
+   "much shorter": 0.0032560502982246367,
+   "-2": 0.004070062872780796,
+   "-1": 0.04561571417798515,
+   "0": 0.7426324814274727,
+   "1": 0.12888532430472519,
+   "2": 0.05926011542768839,
+   "much longer": 0.016280251491123183
+  },
+  "plain": {
+   "much shorter": 0.017103920037705746,
+   "-2": 0.07022437054561487,
+   "-1": 0.24972846665233492,
+   "0": 0.5233595275141021,
+   "1": 0.11048739150793829,
+   "2": 0.012582194050726067,
+   "much longer": 0.016514129691577964
+  }
+ },
+ "signature error": 0.009519492293744334,
+ "prior": {
+  "pi_unseen": 2.7792137048586214e-06,
+  "group member kinds": {
+   "note": 3856,
+   "rest": 50
+  },
+  "group share p0": 0.006981384826604857,
+  "group share alpha": 5.090575902036685,
+  "scores holding a group": 61,
+  "scores": 517,
+  "partial": {
+   "first": 0.023262238921427782,
+   "inner": 0.013239127452325422,
+   "last": 0.02020941229452826
+  },
+  "voices by position": {
+   "first": 9048,
+   "inner": 21866,
+   "last": 8881
+  },
+  "short by position": {
+   "first": 210,
+   "inner": 289,
+   "last": 179
+  },
+  "units": 179907,
+  "counts": {
+   "voice-bars before any signature (left out)": 499
+  }
+ }
+}

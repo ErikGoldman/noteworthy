@@ -196,6 +196,12 @@ F_CLEF, SHARP, NATURAL = "#E062", "#E262", "#E261"  # SMuFL; Verovio appends a p
 OCTAVE_UNITS = 3.5 * SVG_UNITS_PER_INTERLINE
 
 
+# Printed systems are stretched to the page's width; ours are drawn as tight as they go. A share is
+# spread out instead, by laying the system out on a page this much wider than it needs.
+JUSTIFIED = 0.6
+JUSTIFIED_STRETCH = (1.05, 1.35)
+
+
 @dataclass(frozen=True)
 class Style:
     """Departures from Verovio's engraving, for hands it does not draw."""
@@ -214,6 +220,9 @@ class Style:
     print_strokes: bool = False  # on a share of systems, staccatissimo drawn as a plate's short stroke (seq.staccatissimo)
     headless_stems_shown: bool = False  # head-none notes Verovio hid shown with their stems (seq.shared_heads)
     cross_staff_rests: bool = False  # cross-staff voices' rests drawn on their neighbour's staff (seq.cross_staff_rests)
+    justified: float = JUSTIFIED  # share of systems laid out on a wider page (justify)
+    justified_stretch: tuple[float, float] = JUSTIFIED_STRETCH  # how much wider, drawn uniformly
+    last_line_justified: float | None = None  # Verovio's minLastJustification (None: its default)
 
 
 @dataclass(frozen=True)
@@ -773,12 +782,6 @@ def only_line(svg: bytes, line: int) -> bytes:
     return etree.tostring(root)
 
 
-# Printed systems are stretched to the page's width; ours are drawn as tight as they go. A share is
-# spread out instead, by laying the system out on a page this much wider than it needs.
-JUSTIFIED = 0.6
-JUSTIFIED_STRETCH = (1.05, 1.35)
-
-
 def justify(tk: verovio.toolkit, musicxml: str, options: dict, stretch: float) -> None:
     """Lays the loaded score out again, its lines spread over a page `stretch` times their natural
     width (in Verovio's units, the width of the page it drew). Verovio justifies a lone line only
@@ -848,6 +851,8 @@ def drawn_system(tk: verovio.toolkit, musicxml: str, rng: random.Random, style: 
                  ) -> DrawnSystem | None:
     """render_system's drawing, with the SVG and the crop's place in its raster."""
     options = engraving_options(rng, style.wide_staff_gaps)
+    if style.last_line_justified is not None:
+        options["minLastJustification"] = style.last_line_justified
     if style.marks:
         options |= ottava_options(rng)
     if line is not None:
@@ -855,8 +860,8 @@ def drawn_system(tk: verovio.toolkit, musicxml: str, rng: random.Random, style: 
     tk.setOptions(options)
     if not tk.loadData(musicxml) or tk.getPageCount() != 1:
         return None
-    if rng.random() < JUSTIFIED:
-        justify(tk, musicxml, options, rng.uniform(*JUSTIFIED_STRETCH))
+    if rng.random() < style.justified:
+        justify(tk, musicxml, options, rng.uniform(*style.justified_stretch))
         if tk.getPageCount() != 1:
             return None
     interline = rng.uniform(*INTERLINE_PX)

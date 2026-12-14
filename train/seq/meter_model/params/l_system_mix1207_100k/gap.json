@@ -1,0 +1,15 @@
+{
+ "share": 0.002179502877433574,
+ "left_out": 0.3333333333333333,
+ "aligned": 0.7083333333333334,
+ "counts": {
+  "label voices": 81670,
+  "label voices with a gap": 178,
+  "one gap": 142,
+  "one gap, aligned": 101,
+  "one gap, same drawn rhythms": 52,
+  "one gap, same drawn rhythms: kept": 12,
+  "one gap, same drawn rhythms: other timing": 23,
+  "one gap, same drawn rhythms: left out": 17
+ }
+}

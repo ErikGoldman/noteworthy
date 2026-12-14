@@ -141,16 +141,17 @@ class Overfull:
 
 
 def counted_tuplets(lmx: str, bar: Fraction | None = None, score: Scorer | None = None,
-                    tally: CountingTally | None = None) -> str:
+                    tally: CountingTally | None = None, meter_bars: list[Fraction] | None = None) -> str:
     """The reading with hidden tuplets restored where counting fills an overfull voice exactly (see the module
     docstring). bar: the bar in force from earlier systems, as for the other page rules. score: the reader's own
-    scorer, for voices with several fillings. tally: counts every voice's outcome."""
+    scorer, for voices with several fillings. tally: counts every voice's outcome. meter_bars: the meter model's bar
+    for each measure, as for lmx_tuplets.bars_in_force."""
     tally = CountingTally() if tally is None else tally
     tokens = lmx.split()
     measures = measures_of(tokens)
     inserts: list[tuple[int, str]] = []
     undecided: list[Overfull] = []
-    for measure, b in zip(measures, bars_in_force(tokens, bar, measures)):
+    for measure, b in zip(measures, bars_in_force(tokens, bar, measures, meter_bars)):
         for voice in measure if b is not None else []:
             if not voice.notes or voice.total() <= b:
                 continue

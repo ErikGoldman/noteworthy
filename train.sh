@@ -5,7 +5,8 @@
 #
 # Stages (each in scripts/): Python environments, training data download, training pages and
 # crops, the segmentation network (finds staves and systems), the system-crop model (chooses each
-# system's crop rows), the C++ recognizer, the sequence model (reads each system). Each stage skips
+# system's crop rows), the C++ recognizer, the sequence model (reads each system), the meter model (the bars
+# counting is given where the meter of a page is sure, fitted on the sequence model's readings). Each stage skips
 # what is already done, so the command can be rerun at any time (after an interruption, or after a
 # change) without downloading or recomputing finished parts; reproduce.sh runs it first, so a
 # reproduction redoes none of it.
@@ -23,3 +24,4 @@ scripts="$(cd "$(dirname "$0")" && pwd)/scripts"
 "$scripts/build_cpp.sh"
 "$scripts/build_seq_data.sh"
 "$scripts/train_seq.sh"
+"$scripts/fit_meter.sh"
