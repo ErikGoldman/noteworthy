@@ -12352,3 +12352,62 @@ Doc: https://claude.ai/artifact/3toa7mxo27wD8X23Zv6wd1. Folder: `scratch/2026-12
 - **Training:** graces stemmed against their voice are 0.29% of graces, flagged multi-grace runs 1.9% of runs, and beamed 32nd triples 1.5%.
 - **Recommendation:** an against-voice grace set alone, with its figure re-placed before a main note of a beside voice and re-checked on held-out systems. Pilot it inside the shown-tuplets pilot, with its plain twin in that pilot's control. Expected −0.010 [0, −0.020] pooled. Pass marks are per cell. Waiting for the user's go.
 - GPU 8.5 min held; peak memory 2.6 GB (reads), 1.2 GB (builds).
+
+## 2026-12-15 Solution Review: knock-on errors after an early mistake (exposure bias; no training)
+
+Doc: https://claude.ai/artifact/FBhLp8Dr6BQgCoAXgTXaUj (phase 1 08:39 ET; phase 2 12:44 ET, before the user's phase-1
+review). Problem Review: https://claude.ai/artifact/82kJFrA3AxVuED5Ltaph1d (cause 3.4, widened to all classes; linked back
+under 3.4). Folder scratch/2026-12-15_sr_knock_on/. Code frozen at 6f7cd71; default reader l_system_mix1207_100k. No repo
+change. GPU 43 min held; peak memory 4.7 GB (scoring).
+
+- **Method.** The 93 dev pages with gold cut into scan systems (496 systems, 479 read). A word-for-word gold prefix is
+  off the reader's spelling, so the reader is steered (kn_guided.py): the first-mistake acceptor judges each word as
+  music and the likeliest accepted word is fed in the reader's spelling. A hidden tuplet's ratio is taken silently
+  (feeding `3in2` switched the reader to shown-tuplet spelling and cost up to 3 points a system). Rounds k = 0..3 put the
+  first k mistakes of each system right, the reader free after. Assembled with page rules, meter and counting, scored
+  with the cost map's recipe, pooled page bootstrap. Round 0 scores 2.412 against 2.426 for the stored reads.
+- **Q1 ceiling.** First three mistakes put right: 2.412 → 2.196, **0.216 [0.006, 0.414]** pooled, the mistakes
+  themselves included. First mistake only: 0.110 [−0.061, 0.276]. Gains in missed notes 0.076, missed voices 0.074,
+  chord heads 0.052, pitch 0.031; bar −0.088 worse; slurs 0 (marks are free in the acceptor, so slur knock-ons are not
+  measured). All of it in systems with 1-3 mistakes; 102 systems stuck (kept free). Of the 254 systems whose first
+  mistake was put right, 138 cost less and 82 more. A "local" reading (the reader's word kept at each mistake, gold
+  around it) scored 3.41 and is not usable: a word in place of `measure` or `staff:2` merges bars or moves staves.
+- **Q2 reach.** 0.191 [0.038, 0.338] of the 0.216 lies in the first mistake's bar, 0.044 in later bars (no interval
+  excludes 0). Readings agree again within the bar in 57% of systems, by the next in 11%, never in 7%.
+- **Q3 kinds.** 81% substitutions, 14% drops, 5% inserts. Pitch 82, length 37, grace dropped 16, pitch for a gap 14,
+  `measure` for `backup` 12. Points removed: lengths 0.071, graces 0.049, early `measure` 0.030; pitch −0.018.
+- **Q4 readout** (teacher-forced, one corrupted word, flips per 100 later words right under the clean prefix): synthetic
+  0.59 [0.55, 0.64], the reader's own mistakes 0.94 [0.78, 1.14]; about 2-3 per 100 in the bar, 0.2-0.5 per later bar.
+- **Q5.** (n) − (m) scheduled sampling: own mistakes −0.16 [−0.29, −0.04] (replaced words 0.92 → 0.54), synthetic −0.02,
+  yet (n) lost on dev in 2026-11. Bookmark (mark_long − long, two seeds): −0.03/−0.04 synthetic, about one seed gap.
+  Seed pairs: ≤ 0.03.
+- **Recommendation: no knock-on training change.** Expected gain of 2.2/2.4 ≈ 0.2-0.4 × at most 0.2 → under ~0.04
+  pooled, below pilot seed noise (0.15). Keep the next run as approved (bookmark in). Next: the first mistakes
+  themselves (lengths, dropped graces, a bar closed before the second voice). Parked prototype: proto/prefix_noise.py
+  (corrupted prefixes with aligned targets, 7 tests).
+- **Guardrail for the next run:** `kn_gpu.py corrupt` readout, own mistakes ≤ 1.10 and synthetic ≤ 0.65 per 100.
+
+## 2026-12-15 Final run prep: l_system_mix1215_100k (recipe, `_stems` sets, rehearsal; not launched)
+
+Folder scratch/2026-12-15_final_run/. Recipe as approved (TODO.md "Next training run", FINAL RUN): the 24 `_arcs2` sets,
+UnevenBeamInk 0.25, fingering beside heads 0.25, A1 (pdmx_cross_staff_chords_v2) 0.4, the four turn-form sets, the
+bookmark (e972b28) with long systems (827278b, pdmx_long_systems_arcs2) and offset numbers. Left out: shown tuplets,
+graces against the voice, print naturals, staff gap. Launch is the user's (launch.sh OFFER_ID COMMIT). GPU 30 min held;
+peak memory 7.5 GB (rehearsal), 2.5 GB (builds), 2.0 GB (tests).
+
+- **Shared-beams label fix (`_stems`).** seq.shared_beams.across no longer strips the moved notes' `<stem>`, so the label's
+  stem word is the one Verovio is told to draw. The four shared-beam sets rebuilt as `*_shared_beams_full_stems` (replacing
+  the `_arcs2` ones; same options). They differ from `_arcs2` in only 22-40 samples a set. Redrawn moved notes drawn against
+  their label: pdmx 0.58% → 0.17%, beams 0.47 → 0.16, round 0.51 → 0.13, marks 0.44 → 0.15 (kept notes stay 0.2-0.26%);
+  wrong stem words 244 → 119. **Finding:** the rest is Verovio overriding given stems where one beam holds staff-1 notes up
+  and staff-2 notes down; an exact fix (read stems back from the SVG) is parked. Eye check, 20 per set: 45 better, 26 same,
+  5 worse, 4 the redraw could not match; every label agrees with its drawing beyond the redraw's list. Kept (user).
+- **Mix.** Long systems at weight 2 = 4.9% of items (user; the taught place share is 14.9%). Turn sets weighted to the
+  pilot's item counts: 25,500 / 27,110 / 24,260 / 23,126 over 2,552 / 5,485 / 5,214 / 11,572 → 10 / 5 / 5 / 2, shares
+  5.01 / 5.38 / 5.12 / 4.54% (pilot 5.02 / 5.34 / 4.78 / 4.56). Turn positions equal the pilot's byte for byte.
+- **Rehearsal** (RTX 5080, exact command): from scratch 500 steps, 25-26 samples/s, loss 29.9 → 8.7, GPU 12.5 GB. Fine-tune
+  of l_system_mix1207_100k 500 steps: dev SER 0.0153 (12-12: 0.0161), place loss 0.23 → 0.06; whole pages (3 Polish + 3
+  Spec 5) 0 unsettled bookmarks, bars equal to 12-12.
+- **R2:** the 8 new sets and their positions pushed (17 shards); the 20 held `_arcs2` sets were already up.
+- **Tests:** 701 OK, after passing the `form` argument in test_builder_arcs's lone-rests call (broken since 6f7cd71).
+- **Cost:** about 250 steps/min on a 5090 → 100k steps in 8.5-9 h, $6-8.

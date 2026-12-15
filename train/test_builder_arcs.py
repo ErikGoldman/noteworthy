@@ -96,7 +96,7 @@ class SystemDrawingBuildersTest(unittest.TestCase):
     drawn_arcs can find them (an untagged note's marks are kept, counted loudly)."""
     BUILDERS = {
         "lone rests": (build_lone_rest_crops, lambda m, source, out: m.draw_systems(
-            1, source, 2, B.Style(), random.Random(1), out, Counter())),
+            1, source, 2, B.Style(), "lone", random.Random(1), out, Counter())),
         "slurred graces": (build_slurred_grace_crops, lambda m, source, out: m.draw_systems(
             1, source, 2, B.Style(), random.Random(1), out, Counter())),
         "cross-staff rests": (build_cross_staff_rest_crops, lambda m, source, out: m.draw_systems(

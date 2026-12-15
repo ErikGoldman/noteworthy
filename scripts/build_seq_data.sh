@@ -67,11 +67,14 @@ build_crops_and_arcs pdmx_long_accents --long-accents --tuplet-hiding often
 build_crops_and_arcs beams_long_accents --systems-per-score 2 --thick-beams --long-accents --tuplet-hiding often
 build_crops_and_arcs pdmx_v_accents_dotted_rows --systems-per-score 10 --v-accents dotted-rows --tuplet-hiding often
 # Sixteenth runs shared across the hands or between two voices of a staff (seq.shared_beams; MULTI_VOICE.md, 2026-12-02),
-# in Q13's pilot styles. "_full": the pilot's sets, on scores 1-16,000, hold the plain names.
-build_crops_and_arcs pdmx_shared_beams_full --shared-beams
-build_crops_and_arcs beams_shared_beams_full --systems-per-score 2 --thick-beams --shared-beams
-build_crops_and_arcs round_shared_beams_full --systems-per-score 2 --thick-beams --round-heads --shared-beams
-build_crops_and_arcs marks_shared_beams_full --systems-per-score 2 --thick-beams --marks --shared-beams
+# in Q13's pilot styles. "_full": the pilot's sets, on scores 1-16,000, hold the plain names. "_stems": drawn as "_arcs2"
+# is, and with the notes a run moves to the other staff keeping their stems (seq.shared_beams.across, 2026-12-15): the
+# sets before it, the plain names and "_arcs2" (this script's history), left those stems to Verovio, which drew 0.5% of
+# them against their labels (keeping them, 0.15%: Verovio still settles a group whose stems conflict).
+build_crops pdmx_shared_beams_full_stems --shared-beams
+build_crops beams_shared_beams_full_stems --systems-per-score 2 --thick-beams --shared-beams
+build_crops round_shared_beams_full_stems --systems-per-score 2 --thick-beams --round-heads --shared-beams
+build_crops marks_shared_beams_full_stems --systems-per-score 2 --thick-beams --marks --shared-beams
 # One printed notehead serving two voices of different lengths, drawn as one open head in both stem layouts
 # (seq.shared_heads; option 2.8, MULTI_VOICE.md 2026-12-04 13:45 and 2026-12-05). Its own builder: Q14's pilot drew
 # every system that holds such a head, twice, and the set reproduces it. Each of the own builders' sets below is also
@@ -166,8 +169,8 @@ done
   "$crops/musescore:train" "$crops/unmarked:train" "$crops/smashcima:train" "$data/musicorpus:train" \
   "$crops/pdmx_broken_beams:train" "$crops/beams_broken_beams:train" "$crops/pdmx_long_accents:train" \
   "$crops/beams_long_accents:train" "$crops/pdmx_v_accents_dotted_rows:train" \
-  "$crops/pdmx_shared_beams_full:train" "$crops/beams_shared_beams_full:train" \
-  "$crops/round_shared_beams_full:train" "$crops/marks_shared_beams_full:train" "$crops/pdmx_shared_heads:train" \
+  "$crops/pdmx_shared_beams_full_stems:train" "$crops/beams_shared_beams_full_stems:train" \
+  "$crops/round_shared_beams_full_stems:train" "$crops/marks_shared_beams_full_stems:train" "$crops/pdmx_shared_heads:train" \
   "$crops/pdmx_beamed_graces:train" "$crops/beams_beamed_graces:train" "$crops/pdmx_xs_rests:train" \
   "$crops/beams_xs_rests:train" "$crops/round_xs_rests:train" "$crops/marks_xs_rests:train" \
   "$crops/pdmx_slurred_graces:train" "$crops/beams_slurred_graces:train" "$crops/pdmx_cross_staff_rests:train" \
@@ -176,8 +179,7 @@ done
   "$crops/beams_xs_rests_arcs2:train" "$crops/round_xs_rests_arcs2:train" "$crops/marks_xs_rests_arcs2:train" \
   "$crops/unmarked_arcs2:train" "$crops/pdmx_broken_beams_arcs2:train" "$crops/beams_broken_beams_arcs2:train" \
   "$crops/pdmx_long_accents_arcs2:train" "$crops/beams_long_accents_arcs2:train" "$crops/pdmx_v_accents_dotted_rows_arcs2:train" \
-  "$crops/pdmx_shared_beams_full_arcs2:train" "$crops/beams_shared_beams_full_arcs2:train" "$crops/round_shared_beams_full_arcs2:train" \
-  "$crops/marks_shared_beams_full_arcs2:train" "$crops/pdmx_shared_heads_arcs2:train" "$crops/pdmx_beamed_graces_arcs2:train" \
+  "$crops/pdmx_shared_heads_arcs2:train" "$crops/pdmx_beamed_graces_arcs2:train" \
   "$crops/beams_beamed_graces_arcs2:train" "$crops/pdmx_slurred_graces_arcs2:train" "$crops/beams_slurred_graces_arcs2:train" \
   "$crops/pdmx_cross_staff_rests_arcs2:train" "$crops/beams_cross_staff_rests_arcs2:train" \
   "$crops/pdmx_cross_staff_chords_v2_arcs2:train" "$crops/pdmx_lone_rests_arcs2:train" \

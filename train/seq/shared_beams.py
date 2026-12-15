@@ -92,11 +92,12 @@ def across(measure: ET.Element, clefs: Clefs, index: int) -> bool:
     if neighbours and not (max(moved) < min(map(midi, neighbours)) or min(moved) > max(map(midi, neighbours))):
         return False  # the moved notes would sit among the other staff's own
     unbeam_run_neighbours(measure, run)
+    # A moved note keeps its <stem>, so the label's stem word is the one Verovio is told to draw. Left to the engraver
+    # (until 2026-12-15), 0.5% of moved notes were drawn against the stem word their label inherited from the run note
+    # before them (EXPERIMENTS.md 2026-12-14, "Shared-beams cross-staff stem labels"); kept, 0.15%: where a group's
+    # stems cannot all be drawn as given about one beam, Verovio still settles them (scratch/2026-12-15_final_run).
     for p in moving:
         p.note.find("staff").text = target
-        stem = p.note.find("stem")
-        if stem is not None:
-            p.note.remove(stem)  # the engraver settles a cross-staff stem
     sixteenth = int(run[0].note.findtext("duration"))
     beamed_by_beat([p.note for p in run], [p.onset for p in run], 4 * sixteenth)
     with_second_beam_level(measure, run[0].note.findtext("voice", "1"))

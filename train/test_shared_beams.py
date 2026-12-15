@@ -33,6 +33,11 @@ class AcrossTest(unittest.TestCase):
         self.assertEqual(beams(m, "1")[:4], [["1:begin", "2:begin"], ["1:continue", "2:continue"],
                                              ["1:continue", "2:continue"], ["1:end", "2:end"]])
 
+    def test_moved_notes_keep_their_stems(self):
+        m = measure(RUN + REST_OF_BAR)
+        self.assertTrue(across(m, part_of(m), 0))
+        self.assertEqual([n.findtext("stem") for n in m.findall("note")][:4], ["up"] * 4)
+
 
 class SameStaffTest(unittest.TestCase):
     def test_new_voice_runs_to_both_barlines(self):
