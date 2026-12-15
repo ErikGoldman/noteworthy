@@ -5,6 +5,11 @@ beats, the segmenter pipeline's item list) were cleared on 2026-11-27 (the user)
 before). Results and evidence: `EXPERIMENTS.md` (the reader), `SEGMENTER.md` (the detector pipeline), `MULTI_VOICE.md`, `MARKS.md`.
 The standing rules, decisions and held items below are unchanged.
 
+## Next training run (the user, 2026-12-14 22:10 ET)
+
+- Recipe approved: the current mix with the 24 `_arcs2` sets (build_seq_data.sh, from 0080f2a's builders) in place of `_arcs`, UnevenBeamInk kept (0.25), and the shared_beams `<stem>`-in-`across` label fix folded into the rebuild.
+- The turn-forms builder additions (Solution Review https://claude.ai/artifact/97P7u5Bpf1MKgeyVUVDT1y, phase 1 approved the same day) and the silent-voices option (https://claude.ai/artifact/6C3ekCuZX9EnjAfc8HRKTy, un-parked) are piloted on top of it once their designs are approved.
+
 ## Open questions (the user, 2026-11-27)
 
 The pipeline (seg9, grouper12) is at OMR-NED 6.54 on all OLiMPiC dev renders, the reader 4.23; one-voice systems 4.80 against 3.22
