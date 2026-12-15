@@ -10378,3 +10378,1677 @@ Mark 4 after the fixes: A→B natural 17/6; B→A natural 15/2 and misread 92/2.
 - **Narrow A→B:** the one break is 011207/0/1/1, a value /2 undone at p 0.79.
 - **Narrow on B:** natural is 2/1 at every threshold; the break is 016648/22, through the wrong meter.
 - **Cost:** 0.33–0.92 CPU s per system.
+
+Correction (12:50 ET): 016648 is not a reader failure. Its label has hidden 16th triplets in 4/4, read as plain 16ths, which add up like 6/8 (Problem Review cause 1). On 011207/8, the bar's notes fill 4 quarters under a carried 2/4 signature, so the label may be stale.
+
+### 2026-12-13 — Hidden-tuplet decider: beam rule re-measured with counting; a learned decider loses to today's rules
+
+Solution Review: https://claude.ai/artifact/SHaH3mkkudgvg8ZAgtQZsv (child of the hidden-tuplet Problem Review,
+https://claude.ai/artifact/2Z5gTvYS9jQE6vWCwZrCtB). Work in scratch/2026-12-13_tuplet_decider/. CPU only, no repo changes.
+
+**Step 1: the beam-group page rule (PageRule.IMPLIED_TUPLETS) re-measured with counting on.**
+Dev: the default dev reads (2026-12-08 new.E) replayed with the rule off and on, with counting and the reader's stored
+choices (rule_ablation.py), scored with the headline scorer under score.lock (score_dev_arms.sh, dev_report.py).
+The arms differ on 15 pages. 2 pages need a reader's choice the stored page never made (GPU) and are left out of
+both arms: Op. 38 SIBLEY p020 (off arm only) and Heller p038. 17 on-arm pages differ from the stored new.E page through
+code drift since 12-08; both arms run the same current code.
+
+| Set | Rule off minus on (OMR-NED) | 95% range | Pages better / worse / same with the rule off |
+|---|---|---|---|
+| Polish (49) | +0.008 | [-0.014, +0.035] | 1 / 2 / 2 |
+| Spec 5 (90) | -0.001 | [-0.007, +0.003] | 2 / 2 / 6 |
+| Pooled | +0.003 | [-0.007, +0.017] | 3 / 4 / 8 |
+
+Tuplet charges, rule off minus on (pooled page points): hidden extra -0.005, hidden missed +0.001, number shown vs
+hidden -0.001, shown missed +0.006 (Polish 087), shown grouping +0.002.
+Held-out renders (clean reads; render_ablation.py), tuplet voice-bars right with the rule on / off: A natural 269/263,
+A hidden 260/247, B natural 296/294, B hidden 277/270. Bars without tuplets: off fixes 3 and breaks 0 (A), and changes
+nothing (B). Verdict: keep the rule. It helps a little on renders and is a wash on dev.
+
+**Step 2-3: the decider (decider.py, crossfit.py).**
+Per voice-bar, the candidates are the reader's marked runs (cut at brackets), beam groups of 3/5/6 equal notes and
+counting's runs. The options are every set of candidates that makes the voice add up, plus the reading as is. A
+conditional logit over the options ranks them. Its features are the options' groups' features summed (meter, signature
+printed, the reader's log-prob margin for the tuplet word, overfill, fillings, another voice filling the bar, beamed as
+a unit, page evidence, today's rule verdicts) plus whether the option adds up, is the reading, clears or adds groups.
+The pass marks were fixed in the review before any fit. The cross-fit fits on one half (clean and augmented looks, plus
+half the OLiMPiC scans) and judges the other half's augmented look against today (page rules then counting, without the
+reader's choice).
+
+| Judged | Set | Tuplet voice-bars | Right today | Right decider | Fixed | Broken | No-tuplet voice-bars | Fixed | Broken |
+|---|---|---|---|---|---|---|---|---|---|
+| B | natural | 216 | 166 | 155 | 1 | 12 | 10,778 | 27 | 2 |
+| B | hidden | 210 | 153 | 140 | 1 | 14 | 1,825 | 0 | 0 |
+| B | triplets invented | 0 | - | - | 0 | 0 | 437 | 0 | 0 |
+| B | scans | 277 | 260 | 154 | 0 | 106 | 2,663 | 0 | 0 |
+| A | natural | 167 | 133 | 124 | 0 | 9 | 9,912 | 11 | 3 |
+| A | hidden | 164 | 125 | 115 | 0 | 10 | 1,834 | 3 | 0 |
+| A | triplets invented | 0 | - | - | 0 | 0 | 109 | 0 | 0 |
+| A | scans | 184 | 122 | 120 | 18 | 20 | 2,811 | 0 | 0 |
+
+It fails the pass marks on every set with enough changes. Scan sample 4985990 gives 105 of the 106 B scan breaks (2/4,
+all triplet eighth chords; where no voice fills the bar, counting's single filling is right and the decider keeps the
+reading). Candidate recall is 78-97%, so the candidate set is not the limit. There are too few hard cases: only 304-745
+voice-bars per half have more than one option and a known right answer, and the two halves' weights disagree. Four
+designs were tried in turn (per-group logistic with a bar search; plus a misfit rate; plus today's verdicts as
+features; a voice-option conditional logit), all on the same pass marks; none passed (out/v2-v8, v8 = final code).
+
+Reads: render and scan reads carry per-token log-probs and top-5 alternatives; the stored dev reads do not, so a dev
+look would need a ~20 GPU min re-read with scores. Not run, and not recommended given the render result.
+Peak memory: 4.4 GB (scoring), 1.7 GB (cross-fit).
+
+## 2026-12-13 Mid-bar silence pilot: real training systems with a voice silent mid-bar (dose test fixed; OLiMPiC and dev unchanged)
+
+**Question.** Do partial voices that fall silent mid-bar get miscounted because training almost never shows undrawn mid-bar time?
+This is mechanism (b) in Problem Review 6.12.
+
+**Count** (count_gaps.py). A mid-bar silence is a voice silent between two of its drawn events.
+
+| Set | Staff-bars with a mid-bar silence | Silences per 100 bars |
+|---|---|---|
+| Dev gold P+V | 7.26% | 27.2 |
+| Training, mix-weighted | 1.20% | 9.3 |
+| Training without the shared-beams sets | 0.64% | 1.8 |
+| OLiMPiC synthetic dev | 1.24% | 2.7 |
+
+- Training's silences are 82% 16ths, which are the shared-beams sets' fillers.
+- Silences of a quarter or longer: dev 2.7 per 100 bars, training 0.6.
+
+**Arms.** Built by build_gap.py, modelled on build_woven.py, from the training scores (no benchmark pieces).
+- gap: up to 6 systems per score that hold a mid-bar silence, drawn as written.
+- plain: a same-score system with no mid-bar silence, closest in label length, same style.
+- 1,716 matched pairs (fit_sets.py), each set about a fifth of the mix (repeat 38).
+- The label keeps the score's own spelling: 64% hidden rests, 36% forwards.
+- Fine-tune from runs/l_system_mix1207_100k/average_100000.pt: 3,000 steps, lr 3e-5, warmup 400, seed 0, frozen code tree.
+- 40 crops checked by eye: 0 mismatches.
+
+**Results.** Marks were fixed before training. Shown as averaged weights (raw weights).
+
+| Mark | Result |
+|---|---|
+| 1. Dose test, bars right, gap - plain >= +15 pt, CI > 0 (480 bars each) | middle/1 31.7 -> 64.0% (+32.3, CI [+25.0, +40.0]); middle/2 61.5 -> 86.0% (+24.6) (raw +41.9, +39.0): PASS |
+| 2. OLiMPiC partial-voice timing-only <= 2/3 of plain, CI < 0 | 9.78 -> 9.66% (raw 9.51 -> 9.00%): FAIL |
+| 3. Whole-bar timing-only within +0.5 pt | -0.07 pt (raw +0.07): PASS |
+| 4. Dev gap - plain <= +0.15 pooled and per set | Polish 2.834 -> 2.908 (+0.074); Spec 5 3.117 -> 3.185 (+0.068); pooled +0.071 [-0.062, +0.217]: PASS |
+
+Raw dev: pooled +0.007, Polish -0.137, Spec 5 +0.151. Not clean: another agent edited repo reader files during the raw reads.
+
+**Why marks 1 and 2 split.**
+- OLiMPiC's 89 staff-bars that hold a mid-bar silence: drawn otherwise 64.0% -> 60.7%; timing-only 16.9% in both arms.
+  - In the gap reading only 15 of the 89 are timing-only; 39 have notes that differ.
+- Dev's 351 such staff-bars: drawn otherwise 67.0 -> 71.2% (CI [-1.8, +10.6]); timing-only about 6%.
+- Mark 2 is mostly start/end partial voices (701 of 790), which the arm did not target.
+
+**Conclusion.**
+- The coverage gap is real and fixable: the dose test's mid-bar failure comes from training rarely showing undrawn mid-bar time.
+- It is not what costs OMR-NED on OLiMPiC or dev, where those bars fail mostly for other reasons.
+- Do not adopt as is.
+
+**Caveats.**
+- Single seed.
+- The dose test is the arm's closest match, with quarter-note gaps in simple music.
+- Two dev V reads took 18 and 15 min.
+
+**Cost.** GPU 169 min. Peaks: training 8.7 GB, scoring 5.0 GB, build 3.1 GB.
+
+**Files.** scratch/2026-12-13_gap_pilot/: count_gaps.txt, judge_avg.txt, judge_raw.txt, diag.txt, dev_gap*.txt, compare_*.txt, look/.
+
+### Addendum 2026-12-13 15:20 ET: the dev look at stages 1+2 (user-approved, one look)
+
+Settings were frozen before the run in the Solution Review (2026-12-13 13:35 ET): evidence power 0.2 and threshold
+0.9999. The model, drops, gap, per-half prior and signature channel were all refit on all 521 held-out scores
+(out/all521). The page carry runs only between following pages of the same source. Stage 3 is off. Output is
+written by rewrite.py with stored reader choices replayed (no page needed the GPU), and scored with the headline
+scorer under score.lock with 4 jobs. Result in out/dev12b (meter minus today, negative = better):
+
+| Set | Pages changed | Mean | 95% CI |
+|---|---|---|---|
+| Polish | 2 | -0.082 | [-0.249, +0.003] |
+| Spec 5 | 4 | -0.047 | [-0.108, -0.0005] |
+| Pooled | 6 | **-0.064** | **[-0.168, -0.005]** |
+
+**This passes the adoption rule:** the pooled CI excludes 0 and neither set is worse.
+
+- **Systems changed:** 7 of 768 were replaced, 6 fixed and 1 broken. The broken one is Czerny p046 sys 5 (4 → 9/2), and it still scored -0.043.
+- **Cause-1 pages:** the four the meter touched equal the oracle's gold-bar re-reads exactly.
+  - Polish 096: -4.065
+  - Heller p037: -1.846
+  - Op.85 p002: -1.407
+  - Op.38 p006: -0.897
+- **Cause-1 pages left alone:**
+  - Heller p038: the right bar scored p 0.50, so it was kept.
+  - Op.85 p010: today's bar was already right.
+- **Ceiling:** the meter takes 0.064 of the 0.065.
+- **Hidden-tuplet charges:** "hidden tuplet missed" moved by -0.060 pooled. The other tuplet kinds moved by about 0.
+- **Only page worse:** Polish 069, +0.047, the same as the oracle. The bar is right (13/8 → 3/2, gold). The reader's
+  duration error in m.26-27 is re-spelled from an extra duration to a missing dot.
+
+**A first run (out/dev12) had a bug in the writing arm and is superseded.** Systems the meter did not replace were written as
+lists of nulls, which rewrite.py reads as "no bar", so they lost today's bars. That run gave pooled -0.004
+[-0.094, +0.072], with Op.38 p006 at +4.31. The fix is a single null per system, meaning "today's bars"
+(dev12.py, rewrite.py, pick_pages.py; backups in backups/2026-12-13/dev12_fix). No setting changed.
+
+**Peak memory:** fit 6.0 GB, meter pass 334 MiB, scoring 2.8 GB.
+
+### 2026-12-13 — counting++ (one probabilistic hidden-tuplet decision per voice-bar): Q1's ceiling 0.011 pooled, stopped at the gate
+
+Solution Review: https://claude.ai/artifact/L8vkdr1SpwgpD4uimvSaFW (child of the hidden-tuplet Problem Review,
+https://claude.ai/artifact/2Z5gTvYS9jQE6vWCwZrCtB; linked under causes 2, 3, 5, 6, 7). Work in scratch/2026-12-13_counting_pp/.
+No repo changes. GPU 8.2 min under the shared lock (gpu_minutes.log, one 99 s run crashed on a sequence past the
+decoder's 1,023 positions and was rerun). Peak memory 3.8 GB.
+
+**Design under test (the user's, 2026-12-13):** per voice-bar, candidates from every hidden-tuplet step (reading as is,
+counting's fillings, beam-group rule, the reader's hidden marks undone, value x2/÷2, dot +/-, today's output), scored by
+the reader's teacher-forced likelihood of the whole system (the eye) + the meter model's bar + a small prior. Gate fixed
+before any scoring: stop if Q1's ceiling on dev is under about 0.02 pooled.
+
+**Today with the meter bar:** page rules, then counting with the reader's choice replayed from stored pages, the meter
+model's bars (meter_stage1 dev12b/bars.json). In-scope hidden-tuplet cost (the Problem Review's per-edit dump, the
+meter's 6 changed pages from its stage-1 arm, shown-vs-hidden numbers left out): **0.182 pooled** (Polish 0.060,
+Spec 5 0.304); shown vs hidden 0.042 more.
+
+**Q1 (dev_q1.py, tf_score.py, q1_report.py):** gold's rhythm transplanted onto each charged staff-bar's paired voices
+(same events, rests in place, gold's pitch on half the notes), written in the reader's form, teacher-forced against
+today on the system's crop (the height where the raw reading scores best).
+
+| Charged staff-bars | Pooled |
+|---|---|
+| Gold transplantable by rhythm alone | 0.052 |
+| … reader prefers gold over today (margin > 0) | **0.011** (6 bars) |
+| … gold within 4 / 8 nats | 0.011 / 0.016 |
+| No voice pairs with gold (voice or note counts differ) | 0.061 |
+| Some voice unpaired, paired ones match gold | 0.059 |
+| All paired and matching (alignment, respelling) | 0.010 |
+| Past the decoder's 1,023 positions | 0.003 |
+
+Examples: Polish 012 b5 (cause 3) gold +7.1 nats over counting's wrong single filling; Polish 093 b17 +12.3; Op. 53 FE
+p007 b15-17 (cause 5, two-tone beams) gold 46-73 nats behind the 16ths the reader sees.
+
+**Q2/Q3/Q6 (dev_cands.py, cand_report.py, q6_sweep.py; diagnostic, nothing fitted on dev):** 3,473 dev voice-bars
+with something to decide, 37,689 candidates; 2,954 pair with gold (today right 2,825, wrong 129). Gold is a candidate
+on 100 of the 129 (78%, 0.021 of their 0.042 points); sources proposing gold: value ÷2 34, value x2 30, counting 21,
+dot + 17, undo 5, beam rule 3, dot - 2. Eye-only choice with a fit bonus B: B=0 fixes 4 / breaks 87; B=5 38/46;
+B=10 56 (0.013 pooled) / 50; hard 64 (0.012) / 48. The raw reading is the reader's own greedy output, so pure
+likelihood almost always keeps it; with the bar, breaks are 0.8-0.9 of fixes (the pass mark allows a third).
+27 short and 3 overfull right voices do not end on the meter's bar (hard constraint breaks them).
+
+**Q5:** 56 passes per system with candidates, about 210 passes/s, 1.3 GPU s per dev page (about 15% on a dev read).
+**Q8:** the reader scores today's rhythm higher in its own form (brackets on counting's groups) on all 85 systems
+where the forms differ, median +35 nats per system: candidates must all be in the reader's form, as the reader's choice
+already does. Q4 (renders, scans) and Q7 (meter posterior: 38 of 768 systems under 0.9999) not run, by the gate.
+
+**Verdict:** do not build counting++; keep today's rules with the meter bar. The remaining hidden-tuplet cost is mostly
+upstream of any decision (voices or notes that do not pair with gold, 0.12 pooled; misreads the reader is sure of),
+so the next lever is the reader. Side note: seq_pages.ReadersChoice has no guard for a sequence past the decoder's
+1,023 positions (the reader's form of one Czerny p055 system is 1,064 tokens); unlikely in production, which adds words
+to one voice of a raw reading.
+
+Files: rhythm.py (a voice's rhythm read and written in the reader's form; test_rhythm.py round-trips all 8,987
+modelled dev voices), candidates.py, gold_events.py (gold per voice, musicdiff venv), dev_today.py, dev_q1.py,
+dev_cands.py, tf_score.py (GPU teacher forcing, dev crops cached in out/dev_crops), q1_report.py, cand_report.py,
+q6_sweep.py, q6_ends.py, unpaired.py; out/q1_report.json, out/cand_report.json.
+
+### 2026-12-13 — Partial-voice timing sizing: what mis-timed partial voices cost (CPU oracle, no fix)
+
+Question: how many OMR-NED points the default reader loses because a voice silent for part of the bar is timed otherwise
+than gold, per kind: late start, early end, mid-bar silence. Problem Review "the other staff misleads the reader", §6.13.
+
+Method (scratch/2026-12-13_timing_sizing/: timing_fix.py, sizing.py):
+- Inputs: the stored default dev reads (2026-12-08 new.E lmx.json) and the default reader's OLiMPiC synthetic dev reads.
+- For each gold partial voice, take the reading's voice with the same drawn note groups. It is given gold's timing:
+  hidden rests and forwards, start in the bar (backups rewritten, other voices unmoved), and drawn lengths.
+- Pitches, marks, graces, voice numbers and other voices are untouched. Voices whose notes differ are left alone and counted.
+- Pages are rebuilt as seq_pages writes them (page rules and counting, without the reader's choice). The base is rebuilt
+  the same way: Polish 2.778 and Spec 5 3.321, against stored 2.82 and 3.32.
+- Scored with the headline scorer (pinned, --whole-page-alignment, voicing, slurs by note, print fixes), paired page
+  bootstrap.
+
+| corrected | Polish | Spec 5 | pooled [95% CI] | pooled w/o largest page per set | voices corrected | bars P/V |
+|---|---|---|---|---|---|---|
+| start | −0.106 | −0.001 | −0.053 [−0.151, −0.001] | −0.006 | 64 | 30/30 |
+| end | −0.004 | −0.005 | −0.004 [−0.022, +0.010] | +0.003 | 43 | 8/31 |
+| middle | −0.088 | −0.023 | −0.056 [−0.150, −0.002] | −0.005 | 38 | 6/28 |
+| all three | −0.107 | −0.014 | −0.060 [−0.163, +0.001] | −0.007 | 116 | 35/69 |
+| all, onsets/silences only (drawn lengths as read) | −0.018 | −0.010 | −0.014 [−0.027, −0.003] | – | 88 | 28/50 |
+
+- **Concentration.** The start/middle points are almost all on two pages: Polish 096 (12.19 → 7.62) and Spec 5 Czerny
+  Op. 821 page 046 (−1.22). On both, a partial voice's hidden-tuplet notes are written as plain values (`forward` +
+  quarters instead of a hidden triplet eighth + `quarter 3in2`). That is counting's ground, and the reader's choice was
+  not in this rebuild.
+- **Lengths.** 28 corrected voices had drawn lengths changed: 12 differ only in the tuplet ratio, 16 in the values.
+- **Coverage on dev.** Of 1,228 gold partial voices:
+  - 26% are already right;
+  - 9% were corrected;
+  - 31% are on a staff with the same notes but grouped into other voices (220 regrouped, 166 merged);
+  - 33% are on a staff whose notes differ.
+- **Dev partial staff-bars.** Drawn otherwise 52.9% → 48.1% (all); timing-only 8.5% → 5.0%.
+- **OLiMPiC synthetic dev.** 966 partial voices: 55% already right, 10% corrected, 12% grouped otherwise, 23% notes differ.
+  - Token SER: 5.796% → 5.780 (start), 5.732 (end), 5.714 (middle), 5.701 (all), 5.710 (all onsets).
+  - Partial staff-bars drawn otherwise: 36.6% → 28.5% (all).
+  - Timing-only: 14.2% → 10.3 / 10.6 / 9.9 / 6.3% (start / end / middle / all).
+- **Oracle artifact.** One Spec 5 page (Mendelssohn Op. 19b, page 013) gets worse, by +0.44 to +1.15. The oracle keeps a
+  grace note with its note, while gold writes it before a hidden rest.
+
+Verdict:
+- Mis-timing alone costs about 0.01 pooled on dev, spread over the three kinds; no kind deserves its own root-cause look.
+- The larger apparent cost is hidden tuplets inside partial voices on two pages, which belongs to counting.
+- Most partial voices are blocked earlier, by grouping (31%) or notes (33%).
+
+CPU only, 16:10–18:02 ET. Peaks: rebuild 0.7 GB, scoring 4.7–5.2 GB.
+
+### Addendum 2026-12-13 16:10 ET: landing stages 1+2 paused before any repo change (scoping)
+
+The user approved landing the meter. I stopped before touching the repo because making the fit reproducible from a
+fresh clone hits a design question. The fit's inputs are GPU reads (stage 0: scratch/2026-12-12_stage0_slips) of
+held-out renders:
+- **Augmented reads are a budget cut.** Clean reads cover all 521 drawn scores (8 shards, 4,446 crops). Augmented
+  reads cover only shards 0–4 of 8 (2,780 crops), because the GPU step limit stopped the rest. Reproducing dev12b's
+  parameters exactly means encoding that cut. Reading all 8 shards gives different parameters, which dev has not seen.
+- **The render layout is drawn from dev measurements in other scratch folders.** These are 2026-12-11_render_vs_scan's
+  render_pages P.json/V.json (bars per system and scan widths) and stage 0's dev_aspects.json (crop aspect ratios
+  from 2026-12-10_pr_repetition/dev_all).
+- **Size of the port:**
+  - pool, draw, read, slip fit, drop fit, gap fit, rhythm prior, signature channel and the chain/page model: about
+    2,500 lines out of scratch.
+  - Proving that the same parameters come back costs about 90 GPU minutes plus a few CPU hours.
+  - bf16 GPU reads may not repeat bit for bit on another GPU.
+- **The fitted parameters are small:** about 60 KB (model.npz, background/drops/gap json, prior.json, signature
+  channel).
+
+Options went back to the coordinator. Nothing in the repo was changed.
+
+### Addendum 2026-12-13 20:20 ET: option 2 (full-data refit) passed; the meter model is landed (uncommitted)
+
+**The refit.** I read augmented shards 5–7 with the same reader and code (3 GPU minutes, peak 3.3 GB). I refit on all
+8 clean and 8 augmented shards of all 521 scores with the frozen settings (power 0.2, threshold 0.9999, stage 3 off).
+The refit is out/all8; the fit peaked at 7.1 GB.
+- prior.json is byte-identical. The signature error moved from 0.00922 to 0.00952.
+- 0.9999 is still the lowest threshold with 0 systems broken on the renders (29 fixed), so nothing needed re-tuning.
+
+**The dev check (out/dev_all8).** It ran exactly as dev12b, with the single-null path, after a pre-run statement in
+the Solution Review.
+- It replaced the same 7 systems, and every page scored the same as dev12b:
+  - pooled -0.064 [-0.168, -0.005]
+  - Polish -0.082 [-0.249, +0.003]
+  - Spec 5 -0.047 [-0.108, -0.0005]
+  - per page: P 069 +0.047, P 096 -4.065, Czerny p046 -0.043, Op.38 p006 -0.897, Op.85 p002 -1.407, Heller p037 -1.846
+- The only other change across all 768 systems: a kept chain on Czerny p025 systems 0–1 moved from 3 to 15/4 (still
+  kept). It passed the adoption rule.
+
+**Landing.**
+- `train.sh` → `scripts/fit_meter.sh`:
+  - eval/meter_renders.py draws (seeded) into $NW_DATA/meter_renders.
+  - eval/meter_reads.py reads 8+8 shards on the GPU (cached greedy decoding, bf16; train/seq/cached_greedy.py).
+  - `python -m seq.meter_model.fit` fits into $NW_RUNS/$NW_SEQ_RUN/meter.
+- eval/meter_render_layout.json holds the dev layout inputs, with derivation notes.
+- The runtime is train/seq/meter_model/page.py (PagesInOrder, page_decision). It is wired into eval/seq_pages.py
+  transcribe_pages and transcribe_score as a plain `meter_bars` argument down to counting (lmx_tuplets.bars_in_force).
+  - The default is `--meter` beside the checkpoint; `--no-meter` turns it off.
+  - The summary line reads "meter: N systems replaced, M kept below the threshold, K pages failed". A failed page
+    prints a LOUD line.
+- The parameters (76 KB) are committed in train/seq/meter_model/params/l_system_mix1207_100k/, with a README noting
+  that bf16 reads can differ between GPUs.
+
+**Reproduction.** The whole landed chain (draw → reads → fit) was run in scratch/2026-12-13_land_meter. Replaying the
+stored dev readings through the landed runtime with its parameters gave the same 7 systems replaced, and 6 of 6
+changed pages byte-identical to out/dev_all8. The same holds with the scratch parameters and with the landed fit on
+the scratch reads.
+- A redraw is byte-identical (114/114 files).
+- Against stage 0's draw, 239 of 13,338 files differ, all from today's committed arc-labelling builder changes.
+
+**Peak memory:** reads 3.0–3.3 GB, fit 6.6–7.1 GB, draw under a 6 GB cap, dev replay 330 MiB.
+
+**Tests:** train 688 OK (test_meter_model 11 and test_cached_greedy 2 among them), eval 182 (.venv) + 125
+(.venv-musicdiff) OK.
+
+Committed as 450db04 (2026-12-13 ~20:25 ET).
+
+## 2026-12-13 Problem Review: dev error on clean renders, by root cause (conditions, not symptoms)
+
+**Question.** On clean renders of dev gold, the reader pipeline loses 1.60 OMR-NED per page (95 faithful pages), against 0.55 per training-style crop. Which conditions on the page produce the reader's first mistakes, and is the pipeline (crop, page rules) to blame?
+
+**Method.**
+- **First mistakes.** A guided greedy decode on each system's pipeline crop forces the likeliest gold-consistent word wherever the reader would leave gold (the first-mistake acceptor), so every forced place is a first mistake in right context. Knock-on bars go to the nearest earlier forced place.
+- **Weights.** Every headline charge is placed on a gold bar; the placed charges add up to the headline. What the label itself is charged there is subtracted (the render/gold artifact).
+- **Classes.** Ordered written rules (classes.py) name each first mistake by its condition. A mistake with no condition is "unknown cause - symptom X".
+- **Confirmation.** Edit tests on 45 pages (hidden rests drawn; one voice per staff; a placebo re-render). Pipeline arms: P, P-R, G (gold-cut crops), G+R. Undo per class. Label counts against training. A density split.
+- **Renders.** The old renders were used, so slurs across system breaks (0.027) are left out of the class rows.
+
+**Results** (pooled, CI = page bootstrap within each set; total 1.572 + 0.027 = 1.599):
+
+| Root cause (condition) | Polish | Spec 5 | Pooled [95% CI] | Share | Undo check | Status | Symptoms of its first mistakes | Explains most of (share of kind) |
+|---|---|---|---|---|---|---|---|---|
+| partial voices (invisible gaps) | 0.273 | 0.563 | 0.418 [0.218, 0.666] | 27% | 0.403 [0.208, 0.675] | partly confirmed (edit test) | voice split 0.335, rest 0.030, voice left out 0.028, voice timing (gap) 0.017, mark 0.006 | voice 59%, rest missed/extra 47%, space 45% |
+| voices on a staff | 0.415 | 0.230 | 0.323 [0.183, 0.484] | 21% | 0.321 [0.181, 0.497] | confirmed (edit test) | duration 0.155, voice split 0.102, chord note 0.023, pitch 0.021, mark 0.012, voice left out 0.004, rest 0.004 | chord note 59%, shown tuplet missed 49%, beam 41% |
+| render/gold artifact | 0.158 | 0.305 | 0.232 [0.150, 0.322] | 15% |  | measured (label floor) |  | duration 71%, tie 59%, clef/key/time/ottava/other 52% |
+| unknown cause - symptom pitch | 0.068 | 0.157 | 0.112 [0.027, 0.219] | 7% |  | unknown | pitch 0.112 | hidden tuplet missed 15%, note missed/extra 13%, beam 13% |
+| notes between the staves | 0.111 | 0.105 | 0.108 [0.026, 0.220] | 7% | 0.103 [0.023, 0.211] | by eye | staff 0.108 | bar missed/extra 48%, rest missed/extra 27% |
+| unknown cause - symptom marks in right bars | 0.102 | 0.097 | 0.100 [0.077, 0.124] | 6% |  | unknown |  | articulation 43%, slur 36%, tie 21% |
+| grace notes | 0.046 | 0.124 | 0.085 [0.015, 0.197] | 5% | 0.080 [0.012, 0.183] | by eye | grace 0.069, voice split 0.008, pitch 0.008 | grace note missed/extra 73%, beam 15%, shown tuplet missed 12% |
+| clef change in the bar | 0.063 | 0.044 | 0.054 [0.008, 0.113] | 3% |  | by eye | pitch 0.054 | space 11% |
+| unknown cause - symptom staff | 0.042 | 0.020 | 0.031 [0.005, 0.065] | 2% |  | unknown | staff 0.031 | rest missed/extra 11% |
+| unknown cause - symptom bar lost (system read with another bar count) | 0.033 | 0.025 | 0.029 [0.000, 0.072] | 2% |  | unknown |  | bar missed/extra 35% |
+| unknown cause - wrong only after counting or page rules | 0.000 | 0.057 | 0.028 [0.001, 0.064] | 2% |  | unknown |  0.028 |  |
+| unknown cause - symptom tuplet ratio | 0.040 | 0.000 | 0.020 [0.000, 0.060] | 1% |  | unknown | tuplet ratio 0.020 | hidden tuplet extra 32% |
+| empty staff (nothing drawn) | 0.023 | 0.000 | 0.012 [0.000, 0.033] | 1% |  | by eye | rest 0.012 |  |
+| hidden tuplet numbers | 0.007 | 0.008 | 0.007 [0.000, 0.017] | 0% | 0.006 [0.000, 0.016] | by eye; prior review | tuplet ratio 0.007 |  |
+| ottava sign | 0.000 | 0.007 | 0.004 [0.000, 0.011] | 0% |  | by eye |  |  |
+| unknown cause - symptom rest | 0.006 | 0.000 | 0.003 [0.000, 0.009] | 0% |  | unknown |  |  |
+| unknown cause - symptom duration | 0.003 | 0.002 | 0.002 [0.000, 0.006] | 0% |  | unknown |  |  |
+| tremolo | 0.000 | 0.005 | 0.002 [0.000, 0.007] | 0% |  | by eye |  |  |
+| unknown cause - symptom voice split | 0.000 | 0.004 | 0.002 [0.000, 0.006] | 0% |  | unknown |  |  |
+| unknown cause - symptom mark | 0.001 | 0.000 | 0.001 [0.000, 0.002] | 0% |  | unknown |  |  |
+| unknown cause - symptom notes missed (bar ended) | 0.001 | 0.000 | 0.001 [0.000, 0.002] | 0% |  | unknown |  |  |
+| slurs across a system break (left out: the old renders do not draw them) | | | 0.027 | | | measured | | |
+| **total** | 1.392 | 1.753 | **1.572** + 0.027 = 1.599 headline | 100% | | | | |
+
+**Edit tests** (class bars, all wrong before; bars right after):
+
+| Arm | partial voices | voices on a staff | other wrong bars | controls |
+|---|---|---|---|---|
+| placebo re-render | 5% | 20% | 7% | 94% |
+| hidden rests drawn | 30% | 16% | 26% | 95% |
+| one voice per staff | 60% | 86% | 45% | 94% |
+
+**Undo** (class bars replaced by the label, pages rebuilt with page rules; the rebuild alone reproduces the stored pages to -0.001):
+
+| Undo: class bars replaced by the label (base minus undo) | Polish | Spec 5 | pooled [95%] |
+|---|---|---|---|
+| partial voices (invisible gaps) | 0.252 | 0.554 | 0.403 [0.208, 0.675] |
+| voices on a staff | 0.414 | 0.228 | 0.321 [0.181, 0.497] |
+| notes between the staves | 0.099 | 0.106 | 0.103 [0.023, 0.211] |
+| grace notes | 0.044 | 0.116 | 0.080 [0.012, 0.183] |
+| hidden tuplet numbers | 0.007 | 0.006 | 0.006 [0.000, 0.016] |
+| every class | 1.085 | 1.251 | 1.168 [0.787, 1.582] |
+
+**Pipeline vs reader.** The pipeline is not to blame.
+- P 1.599, P-R 1.890, G (gold-cut crops) 2.009, G+R 1.664.
+- Gold-cut crops are no better than the pipeline's: -0.118 [-0.327, +0.095] without rules. Bars right: Polish 648 against 648, Spec 5 1,421 against 1,410.
+- The page rules and counting take off 0.291 [0.137, 0.473].
+- So the gap from 0.55 per training crop to 1.60 per page is the dev music, not the crop or the page step.
+
+**Findings.**
+- **Voices on a staff** (two or more full voices) is a confirmed root cause: removing the second voice makes 86% of its bars right (placebo 20%, other wrong bars 45%). Drawing hidden rests does not help it.
+- **Partial voices** (a voice with invisible gaps) is the largest class and is partly confirmed. Drawn rests fix 30% (placebo 5%, but other wrong bars 26%); one voice fixes 60%. The 37 bars still wrong with one voice sit on Mendelssohn Op.38 (the beamed cross-staff figure), Czerny and Musorgsky, and 21 of the 37 hold hidden tuplets.
+- **Dense notes are not a cause on their own.** Single-voice bars stay at about 2% wrong at every density. Multi-voice bars get worse with more notes (9.6 / 13.8 / 30.3% by tercile), not with crowding (15.2 / 17.2 / 16.4% by notes per interline).
+- **Training is thin where dev is thick.** Partial voices are in 2.1% of PDMX staff-bars and 8.3% of OLiMPiC, against 8.9% (Polish) and 11.7% (Spec 5) of dev. Two or more voices: 15.5% and 27.7% against 29.9% and 39.0%.
+- **Small conditions:** notes between the staves, grace notes, clef change in the bar, empty staff, ottava sign, tremolo. All are by eye; the largest is about 0.11.
+- **Unknown causes:** pitch 0.11; marks in right bars 0.10; staff 0.03; bar lost 0.03 (2 systems); wrong only after counting or page rules 0.03.
+- **Timing of partial voices** is worth only about 0.014 (timing sizing). The lever is grouping.
+
+**Recommendation.** Two child Problem Reviews: partial voices (sub-mechanisms: beamed cross-staff figures, interleaved voices, hidden tuplets inside a partial voice), and voices on a staff (training share against length reading in two voices).
+
+**Cost.** GPU 56 min. Peak memory 4.9 GB (scoring, capped 8G); GPU steps 2.2 GB host; CPU analysis about 2.5 GB.
+
+**Files.** scratch/2026-12-13_pr_render_root_causes/: doc.md and doc/index.html (the review), logs/analyze.log (all tables), logs/judge_edit.log, results.py, top_table.py, classes.py (class rules), gpu.py (guided decode), edit_render.py, look/fig/. Review: https://claude.ai/artifact/NmvbUPGnF2Lm1oqo6H1X4g
+
+### 2026-12-13 22:40: engraving vs music, every charge kind undone on the scan and on a clean render (Problem Review; no training)
+
+Times US Eastern. Work: scratch/2026-12-13_pr_engraving_vs_music/ (README.md, tables.md). Review:
+https://claude.ai/artifact/2LFxBp1UsNYLLtju3CgQA6 (predecessor: the 2026-12-11 review, P55F1Si9nWgP4mEzR4oHeS).
+
+**Looks.**
+- scan: the stored default dev reads with today's counting (2026-12-08_sr_hidden_tuplets/out/start0_nc). They were not re-read,
+  for the GPU budget. They lack only bd9c9c4, the slur-stop assembly fix (about 0.005 pooled).
+- render: each page's gold, drawn as training draws and laid out as printed, at HEAD 0080f2a (slurs over a system break drawn).
+  Read by today's seq_pages with the default reader, crop model, counting and the reader's choice, with --no-meter (the meter
+  model landed at 20:19, after the first reads).
+- Renderer fix (scratch only): gold_xml.py now sets the print fixes that change the drawing (whole_bar_rest, strong_accent,
+  hide_accidental, slur) before drawing. The 37 faithful pages with such fixes were drawn and read again.
+- Found by eye: Spec 5 BSG 008 drew gold's dotted-half rest where the print has a whole-bar rest. On the bars named by those
+  fixes, the render was charged 0.136 against the scan's 0.093, mostly as duration.
+
+**Method.**
+- undo_kinds.py applies the scorer's own edit script, one charge kind at a time (23 kinds), to the reading's annotated score
+  and rescores the page. Gain = headline score minus the undone score.
+- Checks: arm none = score_dev's score and arm all = 0 on all 278 page reads (0 loud lines).
+- Engraving = scan gain - render gain. Music = render gain. The interactions make the parts add up exactly to the scan total.
+- 95% paired page bootstrap. Faithful pages = no cross-staff beam print fix (36 + 59, as on 12-11).
+
+| Pages | | Polish | Spec 5 | pooled [95%] |
+|---|---|---|---|---|
+| faithful (36 + 59) | scan | 1.978 | 2.947 | 2.463 |
+| | **music** (render) | 1.305 | 1.732 | **1.518** [1.112, 1.962], 62% |
+| | **engraving** (scan - render) | 0.673 | 1.215 | **0.944** [0.548, 1.416], 38% |
+| all (49 + 90) | scan | 2.783 | 3.270 | 3.027 |
+| | music | 1.967 | 3.037 | 2.502 [1.978, 3.047] |
+| | engraving | 0.816 | 0.234 | 0.525 [0.106, 0.940] |
+
+**Engraving by kind** (faithful, pooled, clear of 0 unless marked):
+- slur +0.150
+- chord note +0.118 (Spec 5 +0.208, Polish +0.029)
+- articulation +0.097
+- pitch +0.073
+- grace notes +0.070 (CI spans 0) and grace value/slash +0.046
+- beam +0.051
+- tuplet number shown vs hidden +0.036 and shown tuplet +0.021
+- clef/key/time +0.021, other marks +0.019, ottava +0.017, expression +0.016
+- interaction -0.026
+
+These twelve kinds sum to 0.67. Notes, voices, hidden tuplets, bars, rests, durations and hidden rests: 1.21 on the scan,
+0.99 on the render, every interval spanning 0.
+
+**Changes from 12-11** (renders 1.60 -> 1.52 faithful): durations, rests and ties go from -0.038 to +0.034. That was the
+render drawing gold, not the print. The rest is within 0.02 of 12-11's cause table.
+
+**Reading.** About three fifths of the dev error is the music, read wrong on a clean drawing of the printed layout. The two
+fifths that are engraving are marks and glyphs: slurs, chord heads, graces, articulations, fingering read as accidentals or
+tuplet numbers, signs. The music review (scratch/2026-12-13_pr_render_root_causes) takes the render reads, the per-page
+music table (music_per_page.csv) and the undo lines (out/undo/*.jsonl) from here.
+
+**Cost.**
+- GPU: 61 minutes (renders 13 + 35, re-reads 3 + 9, about 1 for a read stopped when the meter model was found on).
+- Peak memory: 6.4 GB (undo of scan V), scoring 5.0 GB, reads 1.8 GB, renders 2.6 GB.
+
+### 2026-12-13 23:10: the gold rulings of 2026-12-13 landed; both dev readings rescored
+
+Times US Eastern, bars from 0 unless said. The user approved all 27 rulings of the doc "Gold rulings: pending questions
+(dev pages)" at about 22:20. Work: scratch/2026-12-13_gold_rulings_apply/ (land.py made the edits; golddiff_trial.txt is
+every parsed note, rest and slur that changed; sheets/ and row*.png render each ruled bar before and after beside the
+print). No scorer change, no GPU. Uncommitted.
+
+- **Gold.** Polish rebuilt into runs/analysis_2026-12-13/gold_rulings/gold_polish_print (scripts/score_dev.sh's new
+  default; the 2026-12-11 build is reproduced byte for byte from the old overrides). 9 kern pages differ (018, 022, 055,
+  057, 066, 070, 083, 087, 110); 026, 096 and 103 change through print fixes only. Spec 5 unchanged.
+  - eval/polish_overrides.jsonl: 22 added, 15 removed. eval/polish_print_fixes.jsonl: 6 added.
+  - A1-A4: 4 printed slurs added (A3 and A4 at the recommended ends).
+  - B1, B3: one slur from the grace F4 to the next bar's B4; the short grace slur removed. Gold's B4 already closed an
+    open slur from an earlier C5 half (022 b12, 055 b1), which the doc did not see; a second stop keeps that pairing as it
+    was, so no unruled slur moves.
+  - B2, B4, B5, B7 (second only), B8: the grace slurs (earlier overrides of 2026-11-22) removed. B6, B9-B11, C4: no change.
+  - C1, C2: grace slurs and the G5 start added. C3, the new convention (two arcs on a chord pair = two slurs, top to top
+    and bottom to bottom): a second slur as a print fix in 018 b24, 026 b7, 096 b5 and b6, 103 b5.
+  - D1-D8: the octave on one stem is one chord in the voice of the later stems-up quarters; the stems-down half alone in
+    the other voice after a hidden quarter rest (D1: E2 with E4 and D#4). Three earlier overrides folded into the new lines
+    (022 b7's hidden rest, 110 b7's two shown flats). D8: of the two printed arcs into the octave, D3-C#3 stays in kern and
+    D2-C#2 becomes a print fix (kern keeps one slur per chord), so both stay.
+  - Parsed diff: only the ruled bars change (plus the D8 arc's start in 083 b19).
+- **Scores** (same readings, today's scorer, page bootstrap, 10,000 draws):
+
+| | gold before | gold now | change [95%] | pages better / worse |
+|---|---|---|---|---|
+| default (1207), Polish | 2.777 | 2.736 | -0.041 [-0.077, -0.013] | 11 / 1 |
+| default (1207), Spec 5 | 3.312 | 3.312 | 0 | 0 / 0 |
+| default (1207), pooled | 3.045 | 3.024 | -0.021 [-0.038, -0.007] | |
+| meter model, Polish | 2.695 | 2.654 | -0.041 [-0.077, -0.013] | 11 / 1 |
+| meter model, Spec 5 | 3.260 | 3.260 | 0 | 0 / 0 |
+| meter model, pooled | 2.978 | 2.957 | -0.021 [-0.038, -0.007] | |
+
+  The meter-model reading is the default's dev reads with the 6 pages the meter model changed
+  (scratch/2026-12-12_meter_stage1/out/dev_all8/stage1). The one page worse is Polish 096 (+0.06): C3's second slur, which
+  the readings do not write there.
+- Each reader gains 0.021 pooled (0.041 Polish) from the gold alone; compare later runs only on this gold. The cases came
+  from places where a reading disagreed with gold, so a drop was expected; it is not a reader gain.
+- Before-gold scores here (default Polish 2.777) differ from the 2026-12-11 entry's 2.783 on the same gold (that entry
+  scored another store of the default's reads, or the scorer has moved since; not checked). Both columns above are
+  scored now, with the same code, so the change is the gold's alone.
+- Peak memory 2.2 GB RSS (largest scoring process; 8 GB cap, 4 jobs, about 10 min a reading). Tests: test_gold_overrides
+  and test_omr_ned, 109 OK.
+
+### 2026-12-13 Problem Review: partial voices on clean renders (child of the clean-render root-cause review)
+
+Doc: https://claude.ai/artifact/3VwognxLc9AHW6j6zNAYd6. Work: scratch/2026-12-13_pr_partial_voices. Code frozen at 450db04. Default reader, reads with `--no-meter`. Base: the parent's old renders; checked against the engraving-vs-music redraws (91/93 class bars still wrong there).
+
+- **Class:** 93 bars, 0.418 pooled [0.224, 0.672]; Polish 0.273, Spec 5 0.563.
+- **Ablation ("partial voices taken off"):** fixes 79/93 class bars, worth 0.369 of the 0.418. Comparisons:
+  - placebo re-render: 5/92;
+  - wrong bars on the same pages with no partial voice: 2/30;
+  - right bars on the same pages that stay right: 495/505.
+- **Causes, by first matching condition (pooled):**
+  - a figure across the staves written as two partial voices that take turns: 0.123. Ablation confirms partial voices; why is unknown. Rests drawn fix 3/22, one voice 4/22.
+  - a late start beside a full voice: 0.096. Confirmed: one voice fixes 20/21, rests drawn 11/21.
+  - a partial voice in a bar with hidden tuplets: 0.090. Showing the tuplet numbers fixes 1/19, so the tuplets are not the cause.
+  - one line written as two voices on one staff: 0.065, all on Czerny p046.
+  - an early end beside a full voice: 0.033. One voice fixes 11/13, rests drawn 1/13.
+  - a mid-bar gap: 0.009.
+- **Scarcity is not the main cause.** Partial-voice bars are about 4× as error-prone as other multi-voice bars in every source:
+
+  | Bars wrong | held-out PDMX (in-distribution) | OLiMPiC synthetic dev | dev clean |
+  |---|---|---|---|
+  | with a partial voice | 70% | 47% | 44% |
+  | 2+ voices, none partial | 17% | 11% | 11% |
+
+- **GPU:** 21 minutes. **Peak memory:** 2.6 GB (render).
+
+### 2026-12-14 Why partial-voice bars are 70% wrong in-distribution (held-out PDMX): follow-up to the partial-voices review
+
+Doc: https://claude.ai/artifact/3VwognxLc9AHW6j6zNAYd6, section 5. Work: scratch/2026-12-14_partial_voice_mechanism. Frozen code 450db04, default reader. Held-out reads are greedy, clean look, with no counting or page rules. The base is 544 held-out PDMX partial-voice bars, 381 of them wrong.
+
+**The judge and the steps after the reader are not the cause.**
+- The acceptor forgives the label's spelling choices:
+  - voice order swapped: 569/574 accepted;
+  - hidden rest ↔ forward: 313/313 and 319/321;
+  - trailing gap dropped: 319/321.
+- Nothing after the reader mangles partial voices (dev clean):
+  - the rules turn 0 right bars wrong and fix 17;
+  - gold's own export costs 0.011 page-points per partial bar against 0.010 for other bars.
+
+**Training spelling.** Invisible voice openings are 0.6% of voices in PDMX xs_rests and 3.5% in OLiMPiC written_v2. Drawn-rest openings are 10.6% and 12.1%.
+
+**Failure mix differs from dev.** Held-out has fewer regroupings and more wrong or added pitches:
+
+| Wrong bars | held-out PDMX | dev |
+|---|---|---|
+| other timing | 41% | 52% |
+| notes left out | 22% | 20% |
+| notes differ or added | 21% | 4% |
+| regrouped | 8% | 22% |
+
+- 3+ voices on a staff: 99% wrong, 24% of the failures. The reader can write 3 voices: it does on 290 of the 434 bars whose gold has 3 or more.
+
+**Edit test on held-out.**
+- The redraw is pixel-identical without an edit: 326/326 systems.
+- Drawing every invisible stretch (678 hidden rests drawn, 460 forwards drawn as rests, 35 left LOUD) fixes **41/357** wrong partial bars and breaks 54/161 right ones.
+- So invisibility, and with it the scarcity of invisible gaps, is not the in-distribution cause. On dev, the same edit fixed 11/21 late starts.
+
+**Status: unknown cause, symptom other timing and notes left out**, concentrated in:
+- 3+ voices on a staff;
+- staggered entries (83% vs 62% wrong; correlation, held-out only);
+- unisons.
+
+**Next.**
+- "Partial voices taken off" read: [see the doc's Updates].
+- A proposed controlled test needs approval: fine-tune with PDMX partial-voice systems oversampled 4× against a plain fine-tune of the same length.
+
+**Resources.** GPU: see the final report. Peak memory: 1.7 GB for the renders (memory.log).
+
+**Update, 2026-12-14 01:30 ET: "partial voices taken off" on held-out.**
+- Fixes 127/375 wrong partial-voice bars (34%). On dev the same edit fixed 79/93.
+- Controls hold: 156/162 right partial bars and 636/654 bars without a partial voice stay right.
+- Two thirds of the held-out bars stay wrong without the partial voice. The in-distribution 70% is mostly the dense polyphony these bars sit in.
+- GPU total: 2 minutes.
+
+## 2026-12-14 Problem Review: two or more full voices on a staff (child of the clean-render root-cause review)
+
+Doc: https://claude.ai/artifact/VdQVFa26bqWjQUb3hiZ6Ly · folder scratch/2026-12-13_pr_multi_voice_staff/
+
+**Question.** Why does the reader get lengths and voice grouping wrong on staves with 2+ full voices? The parent's class "voices on a staff" holds 0.323 of the 1.599 pooled OMR-NED on 95 faithful clean-render dev pages.
+
+**Method.**
+- The parent's guided first mistakes and per-bar points were used again; its 0.323 reproduces bar for bar.
+- **Edit tests:** the gold was redrawn with one condition changed, read by l_system_mix1207_100k with crop_model_own (frozen 450db04, seq_pages `--no-meter`), and each bar judged against its own edited label. The arms:
+  - null (same draws, no edit), the control;
+  - apart (shared heads moved a third);
+  - twovoices (each staff cut to two voices);
+  - unbeam (beams off on multi-voice staves);
+  - restfirst / restlater (one voice's note at an onset with different lengths drawn as a rest of the same length);
+  - uncross (crossings moved apart by octaves).
+- **Populations:** held-out PDMX (land_meter renders, 100k, greedy) and dev clean reads, judged by first mistake (mechanisms.py).
+
+**Results** (pooled [95% page bootstrap], Polish / Spec 5):
+
+| root cause | bars | pooled | P / V | status |
+|---|---|---|---|---|
+| capture: another voice's symbol at the same onset written into the voice being read (borrowed length 11, head 2, chord 1) | 14 | 0.105 [0.052, 0.165] | 0.158 / 0.051 | partly confirmed |
+| three or more voices on the staff | 5 | 0.046 [0.000, 0.128] | 0.077 / 0.014 | partly confirmed (twovoices +26.2% [+11.9, +47.1] on all 3+ voice bars) |
+| not the voice condition (16th stub in a triplet group; 15 32nds; other) | 13 | 0.103 | | by eye / unknown |
+| two voices, mechanism not found | 12 | 0.032 [0.007, 0.068] | 0.039 / 0.025 | onevoice fixes; unknown |
+| unsteady under re-rendering | 10 | 0.019 | | |
+| shared notehead | 4 | 0.011 | | confirmed for these 4 |
+| not tested | 4 | 0.007 | | |
+| total | 62 | 0.323 [0.187, 0.483] | 0.415 / 0.230 | |
+
+- **Borrowed lengths** (bars wrong in null): onevoice fixes 13/13; apart 0/12; unbeam 0/13; the other voice's note drawn as a rest 0/11; uncross 0/13.
+  - In 5 of 13 bars the mistake *follows the edited symbol*: the reader writes the moved head, the rest, or the other voice's head into the voice being read. That is 10 of 15 edited readings of those bars.
+  - Rejected as the condition: the beam, the shared head, and the other note itself.
+- **Populations:**
+  - A borrowed length is about 1% of eligible 2-voice bars: held-out 0.5%, dev 1.2%.
+  - Bars where voices start notes of different lengths together are not wrong more often: 20.9% against 20.0% held-out, 17.8% against 17.4% dev.
+  - About half of the first wrong pitches on 2-voice staves are another voice's head: held-out 181/376, dev 50/91. Misread heads are 19% and 3%.
+- **3+ voices:** 81% wrong on held-out, 33/42 wrong on dev. In 58–64% of wrong bars the reader writes fewer voices than gold. When the first mistake is a pitch, it is another voice's head in 83/107 (held-out) and 24/25 (dev).
+  - The training share (0.9–1.5%) is no lower than dev's.
+  - Error does not move from 20k to 100k steps.
+- **Crossing is ruled out:** uncross gives −5.8% [−17.6, +5.8] on crossing bars.
+- **Chord or second voice:** merges happen only where voices start together with equal lengths (held-out 26/491 against 1/1963). This is an association, not an edit test.
+- **Also ruled out:**
+  - scarcity of training data;
+  - the print-fix artifact (no duration bar in the class has a print fix);
+  - beams: unbeam lowers bars where voices start notes of different lengths from 278/359 to 193/359 right.
+
+**Next.** Run a Solution Review for voice assignment (capture), with 3+ voices folded in. First, one edit test with `<stem>` added to the gold, to see whether stem direction alone keeps the voices apart. No data pilot: more multi-voice data, 4x weighting, beam fixes and shared-head fixes are all ruled out.
+
+GPU 71 min (53 + 18 in the deep dive). Peak memory 5.3 GB (dose read; renders 2.6 GB, reads 1.9 GB).
+
+## 2026-12-14 Partial-voice pilot: partial-voice systems drawn 4× as often (single seed; fails)
+
+Approved by the user on 2026-12-14 at about 01:45 ET. The design and pass marks were written before training: Problem Review "partial voices", section 6. Folder: scratch/2026-12-14_partial_voice_pilot.
+
+- **Arm (partial4x).** The plain fine-tune recipe exactly:
+  - frozen code scratch/2026-12-13_stem_pilot/code/train, with the hash check passed;
+  - init l_system_mix1207_100k; 3,000 steps, lr 3e-5, batch 10, seed 0;
+  - the same sets in the same order;
+  - plus one pool set (weight 3) per PDMX-drawn set, listing the 23,867 training samples with a partial-voice bar.
+
+  The pool was built by build_pool.py, which is deterministic. It holds 0 held-out-score samples; 72 dev-work samples were left out. No new renders and no label changes. I checked 20 seeded pool crops by eye and all matched their labels.
+- **Controls.** The stem pilot's runs/plain (seed 0) and the slur pilots' runs/plain_s1 (seed 1).
+- **Held-out reads.** 326 systems with partial bars plus 400 seeded multi-voice systems, read greedy with the clean look (meter_reads.py, frozen 450db04).
+
+| held-out wrong rate | arm | plain | plain_s1 |
+|---|---|---|---|
+| partial-voice bars (574) | 69.3% | 69.2% | 71.4% |
+| common base (527, as the review's 544) | 67.0% | 67.2% | 68.9% |
+| multi-voice bars without a partial voice (1,437) | 19.3% | 19.6% | 20.0% |
+| unison (159) / late start (322) / turns (81) / 3+ voices (97) | 75.5 / 80.1 / 91.4 / 99.0% | 73.0 / 80.1 / 91.4 / 99.0% | 76.1 / 82.6 / 93.8 / 99.0% |
+
+- **(a) FAIL:** +0.2 pt, where a fall of more than 5 pt and more than the 2.3-pt seed spread was required.
+- **(b) PASS:** −0.2 pt against a 0.4-pt spread.
+- **(c) PASS:** dev pooled arm − plain = +0.019 [−0.127, +0.167].
+  - Read with the slur pilots' reader_frozen and dev.sh; scored on the pinned 12-11 gold (2026-12-11_sr_skipped_bars) with print fixes.
+  - Arm: Polish 2.810, Spec 5 3.187. Plain: 2.776, 3.183.
+- **Dev class (93 bars):** the arm reads 1 right, plain 0.
+
+**Verdict.** Exposure is not the lever for partial-voice bars. The arm moves reads about as much as a seed change, but not these bars. Do not oversample further. The condition to change is in the drawing or the target (review sections 5.3–5.5).
+
+**Cost.** 49 GPU minutes. Peak memory 8.3 GB (training).
+
+### 2026-12-14: Pitch errors by root cause (Problem Review, no training)
+
+Doc: https://claude.ai/artifact/7AiHuVoUR7BBFLAWF7bCcb. Folder scratch/2026-12-14_pr_pitch/ (code frozen at f6bc9e4 in code/). Gold f6bc9e4 (Polish gold_rulings 2026-12-13, Spec 5 spec5_dev_gold). Scan reads: stored new.E (default reader, before the meter model, i.e. --no-meter). Render reads: engraving review's render.E (--no-meter). Scorer score_dev.sh (Voicing, whole-page alignment). 95 faithful pages.
+
+- Pitch charge: scan 0.199 [0.150, 0.254] pooled of 2.464; render 0.134 [0.077, 0.204] of 1.526. Undo equals the per-edit sum (0.199 vs 0.200).
+- By axis, scan / render: grouping (mis-paired notes charged as pitch) 0.055 / 0.069; state (clef, ottava; no key errors) 0.012 / 0.036; name 0.046 / 0.016; accidental 0.087 / 0.012.
+- Scan print look: 82% of the scan's pitch charge (0.164) is on heads the clean render of the same gold, same layout, reads right (look_split.py). A sign read as another (26 of 37 a natural as a sharp) 0.040, one step off 0.038. Synthetic repro failed: a third of the resolution + blur, and the same with ink spread, kept 78/82 and 79/82 target heads right. So the mechanism is not resolution, blur or ink spread; still unknown.
+- Render: ottava not restated after a system break is a render artifact (0.033, 120 of 128 charges, heads read at the right sound). Mis-paired notes 0.069, in 2+ voice bars.
+- Clef change inside a system: scan 0.010, render 0.003. Edit test (later clefs removed): 10/10 render heads right, placebo 1/10. Confirmed.
+- Grace heads: scan rate 6.8% vs 1.0% (excess 0.017, part of the look); full-size graces fixed 2/8 render heads, placebo the same 2: no effect shown.
+- Recommendation: one child review on the scan print look (0.164, mechanism unknown). No training pilot until the mechanism is found. Renderer should restate carried ottavas.
+- GPU 11 min (646 s, 11 read steps), peak memory 6.8 GB (pitch_charges render V).
+
+### Addendum 2026-12-14 ~04:00 ET: the stem cue, where capture happens, and partial voices as capture (doc section 11)
+
+- **Stem arms** on the 20 pages holding the capture, "mechanism not found" and 3+ voice bars. Each writes an explicit `<stem>` on multi-voice staves:
+  - samestem: all stems up;
+  - flipstem: each voice reversed;
+  - pitchstem: the highest voice up, the others down.
+- **samestem** breaks 2-voice bars that read right: 214/284 → 131/284 (−29.2% [−43.7, −14.5]). It fixes 0 of 14 capture bars. **The reader uses stem direction to separate voices.**
+- **The render artifact.** The gold has no `<stem>`, so the renders go by voice-number parity: odd voices up, even down.
+  - In 70 of 263 multi-voice bars this draws the highest voice's stems down ("inverted").
+  - The reader gets inverted bars right 40% of the time, against 83% for conventional ones.
+  - **pitchstem** lifts inverted bars to 59% and leaves conventional ones at 83%. It is +6.7% [+2.2, +11.7] on bars where two voices start notes of different lengths, and +23.8% on other 2-voice bars.
+  - pitchstem fixes 14 class bars: 0.061 pooled [0.024, 0.105].
+  - 31 of the class's 62 bars are inverted (0.187 pooled), including all 5 bars with 3+ voices.
+  - So part of "voices on a staff" on clean renders is a render/gold artifact. Clean renders should draw stems as the print does before more review work on them.
+- **Not run:**
+  - stems as the print draws them: there are no print stem data, and a detector would break the single-reader rule;
+  - an exaggerated stem cue: Verovio has no MusicXML control for it;
+  - crop occlusion: it needs each head's pixel position.
+- **Capture position** (held-out PDMX at 100k, and dev):
+  - Captures right after a backup: 18% and 11%, against chance rates of 15.6% and 14.4%.
+  - 46% of held-out captures come before any backup.
+  - At a shared onset, the captured head is the other voice's head nearest in pitch: 33/40 and 21/22.
+  - So capture is not a token-format or backup problem.
+- **Partial voices are mostly capture with a gap.**
+  - In wrong held-out partial-voice bars, 49% of first mistakes are captures (dev 40%). In bars without a partial voice it is 28% (dev 20%).
+  - 90 of the 169 held-out captures fall exactly where gold wants a hidden gap.
+  - The shared-beams turn-taking labelling is rare among captures (6/322 held-out, 7/87 dev) and absent from the class.
+- GPU 7 min this round, 78 min in total. Peak memory unchanged at 5.3 GB; renders 2.6 GB, reads 1.9 GB.
+
+### Addendum 2026-12-14 ~04:40 ET: training stems, stem-fixed renders, capture on scans (review section 12)
+
+Frozen code 450db04 (`code/`), `--no-meter`, default reader + crop model, the parent's pinned scorer. GPU 26 min (104 in total); peak memory 4.8 GB.
+- **Training:** the voice-number default inverts only 2.4% of the 2+ voice staff-bars in 600 raw PDMX training scores. Most sources carry `<stem>`, and their own stems put the highest voice down in 14.1%. Per set, by the labels: 8–10% (pdmx/beams/round/marks_xs_rests, musescore), 12% (olimpic_written_v2), 17% (pdmx_shared_heads), 24% (pdmx_shared_beams_full), 29% (pdmx_cross_staff_rests). Labels agree with drawings. On held-out PDMX, inverted bars are wrong 48.1% vs 25.4%, with capture 19.5% vs 8.3%: the case is hard for the reader even in distribution.
+- **Stem-fixed diagnostic renders** (stems by pitch, 95 faithful pages, paired with the same pages drawn with stems by voice number):
+
+  | | was | stems by pitch |
+  |---|---|---|
+  | render total | 1.518 | 1.400 (paired +0.118 [−0.180, +0.361]; one Czerny page +10.8; ~0.21 without it) |
+  | engraving / music split | 0.944 / 1.518 | 1.063 / 1.400 |
+  | "voices on a staff" class | 0.336 | 0.175 [0.083, 0.300] |
+  | its capture row | 0.103 | 0.051 |
+
+- **Capture on scans:** 8.9% of 2+ voice bars [5.7, 12.7] (render 6.6%, stem-fixed render 4.8%). A by-eye sheet of 20 scan capture bars: all 20 print conventional stems. Capture survives conventional stems and is a real scan failure.
+
+### 2026-12-14: Pitch misreads on scans that a clean drawing reads right (child Problem Review, no training)
+
+Doc: https://claude.ai/artifact/DSzj4gSdJw5ZBY6bq6QMMp (child of https://claude.ai/artifact/7AiHuVoUR7BBFLAWF7bCcb). Folder scratch/2026-12-14_pr_scan_pitch/ (code frozen at f6bc9e4). Gold f6bc9e4; scan new.E reads (--no-meter); render.E; reads of edited pages with the default reader + crop_model_own, --no-meter. 30 test pages hold 0.133 of the 0.164.
+
+- Method: page images edited and reread; each head judged by sounding pitch at its staff, bar and onset; every arm against a reread of the same page list (a Spec 5 page's reading depends on the page before it: 7 of 17 differ from the full-run reads; Polish identical).
+- Sign beside the head (accidental zone): render zone pasted on scan fixed 11/15 targets; scan zone pasted on render broke 11/16 (10 as the scan read them); controls 69/73. Confirmed both ways. By eye: faint stroke-less naturals read as sharps (Polish 055/087/095/022/049), fingerings and marks beside heads (Spec 5 p195 '1' -> sharp), print conventions renders never draw (natural-flat pair, old double sharp, spaced double flat). Ruled out: thin strokes removed on the render (0/15), white paper (3/28).
+- Head's own ink (one step off, 0.038): render head on scan fixed 13/21 (12/21 at the scan head's own height); scan head on render broke 6/21. Binarizing the page fixed 24/42 (controls -1.9%, naturals -17%); white paper only 8/44. Ruled out: head height, staff lines (regularised lines no gain), grey+blur render (0/44).
+- Scan-only mis-pairing 0.031: 0.021 is gold's pitch read at its onset in another voice or chord (voice assignment).
+- Recommendation: no further child review; Solution Review / pilot: print-like signs and heads in training (algorithmic), binarization probe.
+- GPU 42.6 min (24 read steps), peak memory 1.8 GB.
+
+### Addendum 2026-12-14 ~05:20 ET: what condition makes capture happen (review section 13)
+
+`probe.py`: greedy reads at one crop setting (frozen 450db04, default reader, no reader's choice, rereads or page rules), plus a teacher-forced pass keeping top-5 log-probs. Arms are paired bar by bar with their control and a placebo. GPU 17 min (121 in total); peak 4.3 GB.
+- **Resolution is not the cause.** At the default crop the model sees 16 px per interline (8 px per step). On 42 scan pages, capture is 16.4% (control), 16.1% (placebo, 2.10 padding), 15.7% (no padding, larger heads) and 18.2% (3.0, smaller heads; general damage: 46% of right bars turn wrong). Larger heads fix 12 of 124 capture bars, against 6 for the placebo. Held-out crops in training's tight format: 8.4% against 8.7%.
+- **Context is not the cause.** Stem-fixed renders redrawn with at most 2 bars per system: capture 5.3% against 5.1%; 54 of 68 capture bars stay captured. Scans show no trend with system length either.
+- **Captures are confident.** The margin of the read word over the best allowed word is under 0.5 nats in only 5–9% of captures, over 2 nats in 70–80%, and over 5 nats in 31–48%. This is at least as confident as other first mistakes. Right decisions: 91–97% over 5 nats.
+- **Pitch distance.** On held-out PDMX, bars whose voices meet at a unison or second capture at 15.6% and 15.1%, against 6–9% for wider gaps. On scans: unison 12.2%, third 11.4%, wider 5–7%. Captured heads are mostly 1–3 steps away, with an octave peak.
+- Reading: capture is a confident, learned voice assignment, more likely when voices are close. Next: label consistency of voice splits for such configurations, and voice order after `backup`.
+
+### Addendum 2026-12-14 ~05:50 ET: is capture a learned label convention? (review section 14)
+
+`voice_conventions.py`, CPU only (no GPU). At each staff-onset with 2+ heads: the drawn configuration (relative pitches, stem as drawn, type, dots) and the label's split into chord or voices. Training: 3,000 labels per builder set, 361,901 onsets.
+- **Training labels are consistent.** The entropy of the split given the drawing is 0.033 bits, with the most common split at 99.3%. In the stems-alike families (where the drawing does not show the split) it is 97.6–99.4%. Per set: 0.013–0.069 bits.
+- **No convention link.** At held-out capture onsets, gold's split is training's most common in 98.4% (right bars 98.2%). Dev gold agrees with training at 4,608 of 4,609 onsets (one P 055 fourth, listed, not flagged). Nothing for the user to rule on.
+- **Voice order.** Training writes the highest voice first in 92.5% of staff-bars, gold in 91–93%. Lower-first bars capture 3.5× as often on held-out (24.6% vs 7.0%), mostly through partial voices. Without a partial voice: 4.4% vs 10.1% (scans 4.8% vs 15.6%). A partial voice multiplies capture 4–7× (held-out 4.4% → 32.1%).
+- Reading: capture is not a label convention. The strongest condition is a partial voice in the bar (capture with a gap); a lower voice written first and voices a unison or second apart each roughly double it.
+
+### Addendum 2026-12-14 ~06:00 ET: localising capture inside the reader (review section 15)
+
+`gap_probe.py`: greedy reading plus teacher-forced passes over it and over gold, keeping top-5 log-probs and decoder layer 1's cross-attention peak column. Layer 1 was the most spatial of six on a smoke check; its columns agree with the gold pass for right heads in 99% (held-out) and 90% (renders) of cases; its y is too coarse to use. GPU 20 min (141 in total); peak 4.9 GB.
+- **Gold prefix at gaps** (forward, hidden rest, voice ending early). In bars the free reading captured, silence is the top word at only 60% (held-out) and 52% (renders) of gaps, with P(silence) ≈ 0.5. In right bars: 92% / 87%, P 0.79 / 0.74. About half of capture is intrinsic: the reader does not firmly represent a silent voice.
+  - Where gold's prefix gives silence, the free reading's first departure is in an earlier bar in 102 of 146 cases (held-out). It is usually itself a voice/gap error (a head written for a hidden rest, `backup` for a hidden rest). This is exposure bias.
+  - Hidden rests and gaps of an eighth or less fare worst.
+- **Attention.** Where the two places differ, the reader looks at the onset gold wanted more often than at the captured head (38 vs 22 held-out, 14 vs 2 renders): the right place, the wrong voice assignment.
+- **Elapsed time.** No in-bar slip precedes a first mistake (by construction). Wrong bars follow wrong bars for captures and other mistakes alike: previous bar wrong 59% / 52% / 8% for capture / other / right on held-out, 65% / 56% / 16% on scans.
+- Pointers for a Solution Review: teach silence explicitly (varied partial-voice gaps, hidden rests especially), and the exposure half (own-reading training; `own_readings` is 0 in this model).
+
+#### Addendum 2026-12-14 06:40 ET: synthetic repros, round 3 (no training)
+
+Same doc, section 5. repro.py draws arms on the clean render from parameters alone, with no scan ink. Each arm is judged head by head against render_base on the 30 test pages, with controls.
+
+- **Naturals read as sharps: reproduced.**
+  - nat_blobs_soft draws each natural as two thick crossbars (0.45 interline) with a steep rise (0.4), stubs of 0.2, no verticals between them, and a 0.3-interline edge ramp.
+  - Result: 11 of 12 targets read as sharps, exactly as on the scan, and 23 of 39 control naturals read as sharps.
+  - Ablations:
+    - crisp: 8 of 12 targets, 13 of 39 controls;
+    - the render's rise of 0.25 with short, thick, gapped bars: 1 of 12 and 3 of 39;
+    - short verticals, thick bars or a soft edge alone: 0 to 2 of 51;
+    - placebo redraw: 0 of 51.
+- **Heads one step off: not reproduced.**
+  - Measured at page scale: the failing scan heads have a 10-90% edge ramp of 7.5 px (0.37 interline) and a dark core of 0.57 of the width. Scan heads read right have 5.3 px and 0.68. Render heads have 1 px and 0.93.
+  - Heads drawn from their own mask with that ramp and core: 0 of 22 targets changed, and 0 of 906 controls.
+  - The other arms reached at most 1 of 22 targets: a stronger ramp, grey at the scan's contrast, taller, tilted 20°, and all ledger lines removed.
+  - Grey, tilt and missing ledgers do break controls: 67 and 29 of 906, and 25 of 235 ledger notes. These are other failures, not this one.
+  - One-step targets are enriched in ledger notes (29 of 76, against 22% of controls) and in seconds (9 of 76, against 3%).
+  - Next test: a split head transplant, the scan head's own ink mask against the scan box around the head.
+- **Cross-page state: none with --no-meter.**
+  - The reader's LMX is byte-identical between the stored full run and the reread on all 30 pages. Three pages reread in another order and list give identical MusicXML.
+  - The 7 Spec 5 pages differ because new.E's MusicXML was written by 3df8159's writer. bd9c9c4 (slur stop vs later start) explains p195 and Sibley 008 and 009. 2f9f99d (hidden counting from the measure's start) is the only counting commit in range for 853965 p014 and the reader's-choice pages Mendelssohn Op.53 005, 006 and 007 and Gurlitt 023.
+  - Not a bug; it was a confound in round 2, and the round-2 arms are unaffected.
+  - Effect on targets: at most about 0.0002 of the 0.164.
+- GPU: 47.0 min over 33 read steps, 2 min over the 45-minute budget. Peak memory 1.8 GB.
+
+### 2026-12-14: Chord-note and grace-note misreads on scans that a clean drawing reads right (child Problem Review, no training)
+
+Doc: https://claude.ai/artifact/KMWHLNtrV6Exa4VhxnUjwY (child of the engraving-vs-music review https://claude.ai/artifact/2LFxBp1UsNYLLtju3CgQA6). Folder scratch/2026-12-14_pr_chords_graces/ (code frozen at f6bc9e4 by git archive). Gold f6bc9e4; scan new.E reads (--no-meter); engraving review's render.E; OMR-NED Voicing, --whole-page-alignment, headline options. 95 faithful pages; 30 test pages hold 0.127 of the 0.150 chord targets and 0.150 of the 0.153 grace targets.
+
+- Targets (scan charges the render does not make, gross): chord notes 0.150 pooled (Polish 0.059, Spec 5 0.240); graces 0.153 (missed 0.079, extra 0.018, value 0.046, slash 0.010). Spec 5's chord charge is two-thirds voice assignment (head read, written in the wrong voice or chord).
+- Method: page images edited and reread with the frozen pipeline; each gold chord judged at staff, bar and onset (exactly gold's pitches = right); controls = chords both looks read right; every arm against a reread of the unedited pages in the same list (rereads equalled the stored reads on every judged note).
+- Two voices printed as one chord column (0.087 pooled, Spec 5 0.162; about 0.072 estimated): whole-column transplant render->scan fixed 46/53, scan->render broke 48/53 (39 as the scan). Split both ways:
+  - second voice drawn on the chord's stem (reading adds the other voice's head; p191): column less heads fixed 12/13 and broke 11/11 (9 as scan); heads alone 1/13, 0/11.
+  - voices' heads fused or shared (reading writes gold's head in the other voice; Sibley 034b, Songs w/o Words op.38 shared unison heads): heads only fixed 20/27, broke 22/27 (19 as scan); rest alone 1/27, 8/27.
+  - dense clusters (Sibley 034b pp. 8-9, head moved across voices, 0.049): needs both (whole column 11/13 and 13/13; halves about 6/13 each).
+  - controls: heads-only 3/215 and 1/102 broken; column and column-less-heads 29-37/215 and 8/102.
+- Dropped chord heads (0.039): in the column both ways (22/47 fixed, 30/46 broken), no part alone (heads 8/47, rest 17/47). Unknown condition; data: Spec 5 heads a second from another head of their chord missed 9.4% vs 0.9% (render 0.4% vs 0.2%).
+- Graces: unknown. Grace-zone transplants fixed 7/17 but broke 12/32 controls; scan->render broke 2/9 (0 as scan). Binarize 3/48.
+- Ruled out: soft ink (binarize: 0/81 voice chords, 4/88 dropped; controls -4.5%), ledger lines (1.2% vs 1.5%), arpeggios (2 target heads), equal lengths as a requirement for merges (Spec 5 voice rows 83 units equal, 119 unequal).
+- Recommendation: 1 child review (graces). P1 pilot (not run): print-style two-voice columns in training (shared stem, unison head printed once, touching cluster heads), decided together with the multi-voice capture Solution Review. P2 test: seconds with the displaced head on the printed side.
+- GPU 39.5 min (21 read steps), peak memory 6.2 GB (scoring the scan's Spec 5 pages, 4 jobs).
+
+#### Addendum 2026-12-14 07:25 ET: the head transplant split, and a partial repro, round 4 (no training)
+
+Same doc, section 6. Arms are judged head by head: split arms against base, render arms against render_base.
+
+- **Split transplant on the scan.** Same 21 one-step targets and 27 controls as round 2's head_r2s. The render is scaled to the scan's interline and centred head on head; a head taken away is bridged row by row.
+  - Render head ink only: 15 of 21 fixed.
+  - Whole box: 13 of 21.
+  - Render surroundings only, scan head kept: 4 of 21.
+  - Placebo: 1 of 21.
+  - Controls: 1 to 3 of 27 broken.
+  - The failure is in the scan head's own ink, not the lines, ledgers or paper around it.
+- **Where the ink sits** (centroid against gold's row, paired scan − render): failing scan heads sit +0.40 half-space toward the misread at the median (65% above +0.25), against 0.00 for controls (12%).
+  - Round 2's "head height ruled out" is withdrawn. It used box centres, and locate.py only finds heads within 0.25 interline of gold's row (26 of 76 one-step targets located).
+- **Synthesis on the render** (lone heads only; 8 targets and 503 controls judged):
+  - moved 0.4 half-space, crisp: 1 of 8 targets, 3% of controls a step off;
+  - soft alone (round 3): 0;
+  - **moved 0.4 and soft (ramp 0.37, core 0.57): 3 of 8 targets and 11% of controls**;
+  - softer (0.55, 0.45): 3 of 8 and 15%;
+  - 0.25 and soft: 1 of 8 and 2%.
+  - Partly reproduced: displacement and softness interact. Still missing: outline, chord heads, and heads printed further off.
+- By-eye sheet of 20 one-step targets (scan, render, gold's row ticked, reading): figs/one_step_sheet.png.
+- GPU 24.8 min over 18 read steps (budget 30). Peak memory 1.8 GB.
+
+### 2026-12-14: P2, seconds drawn the print's way round (test for dropped chord heads, no training)
+
+Doc: section 3.2 of https://claude.ai/artifact/KMWHLNtrV6Exa4VhxnUjwY. Folder scratch/2026-12-14_pr_chords_graces/ (seconds.py, redraw.py, p2_table.py). The 7 Spec 5 pages with dropped-second targets (Mendelssohn op. 53 FE pp. 5-7 hold 65 of 70 of them).
+- Measured on both looks: Verovio always draws the upper head of a second right of the stem. The op. 53 print puts the lower head right on 19 of 40 located targets and on 0 of 9 located controls.
+- Repro: the render drawn again with every lone second flipped (MEI @ho on the two notes; stem and spacing unchanged), judged against the same drawing through MEI with no offset (the placebo: 2/108 targets and 2/681 controls changed against the stored render).
+- Result: the 19 targets whose print uses the flipped arrangement read right on the flipped render 18 times (1 reproduced). Ruled out as the cause of the dropped heads.
+- Side finding: the flip loses a head of the second on 17 of 98 chords holding a second that read right on the placebo (controls 5/16). That is a weakness training never exercises, since Verovio never draws seconds that way. No dev charge is known to depend on it.
+- The second's offset head alone was not transplanted: per-head masks for touching cluster heads needed open-ended rules. The earlier heads-only transplant (8/47) bounds it.
+- GPU 3 min (2 read steps); peak memory 1.8 GB (reads). The renders ran under an 8G cap; their peak was not logged.
+
+### 2026-12-14: Grace-note misreads on scans that a clean drawing reads right (child Problem Review, no training)
+
+Doc: https://claude.ai/artifact/J9cQJRhDXNYJ3Q1axY3ywB (child of https://claude.ai/artifact/KMWHLNtrV6Exa4VhxnUjwY). Folder scratch/2026-12-14_pr_chords_graces/ (redraw.py, grace_places.py, grace_masks.py, grace_glyphs.py, reads_batch.sh). 21 pages holding the grace targets (0.154 pooled: Polish 0.084, Spec 5 0.070); 58 target and 144 control groups.
+- Gold: f6bc9e4 (12-13 rulings). The stored render was drawn from 12-11 gold, so every grace arm is drawn again from f6bc9e4's gold through an MEI placebo (g_mei: 0 of 202 judged groups changed against the stored render). The scan reread equals the stored reads (1 of 135 controls changed).
+- Exact render glyphs come from grey-coloured redraws (colour keeps the layout; hiding stems does not, since Verovio spaces flags), each system aligned to the pixel. Groups are placed on the scan by bar columns and staff lines, then moved along the row to the print's grace heads: 26 targets and 114 controls placed.
+- Grace stems turned down (0.048: Polish 042 0.025, IMSLP853965 p14 0.022): the prints draw them down, Verovio up. Render redrawn with grace stems down reproduces 14 of 15 groups there (as the scan); it also breaks 68 of 144 controls and 25 of 51 targets elsewhere, where the prints draw stems up. Fix direction not isolated (p14 groups not placed). Gold records no grace stem direction; the training share of down-stem graces is not counted.
+- The print's acciaccatura slash and flag (~0.023): zone less heads, render->scan fixed 9/14 slash targets (15/26 all), scan->render broke 8/12 (4 as the scan); controls broken 20/109 and 34/103. Heads alone weaker: fixed 7/24, broke 5/26; controls 26/98 and 40/114.
+- Ruled out (repros on the render): graceFactor 0.6 (2/51 targets, 0/144 controls) and 0.5 (4/51, 5/144); faint graces at 45% (2/35, 1/124).
+- Unknown, ~0.08: heads dropped from grace triples (Polish 091, 103), Sibley p8 pairs, Czerny p38.
+- Recommendation: a builder option to draw a share of grace groups stems down (count the training share first). A slash pilot needs a cleaner repro first. No further child review.
+- GPU 27.7 min (6 batch read steps); peak memory 4.0 GB (grace_masks.py).
+
+- 2026-12-14 follow-up (graces): training draws grace groups stems down in 0.8% of 88,714 groups (dedicated grace sets 0.1–0.2%); held-out PDMX has 1 of 784. The reader breaks 68/144 right dev grace groups when drawn stems down, so a builder option drawing a share of grace groups stems down is the likely lever (scratch/2026-12-14_pr_chords_graces/grace_stems.py; graces doc §3.1).
+
+### 2026-12-14: Beam errors on scans that a clean drawing reads right (child Problem Review, no training)
+
+Doc: https://claude.ai/artifact/Gt1wHBtrTnA1ZVCSJoZXYe (child of the engraving-vs-music review https://claude.ai/artifact/2LFxBp1UsNYLLtju3CgQA6). Folder scratch/2026-12-14_pr_beams/ (code frozen at f6bc9e4 by git archive). Gold f6bc9e4; scan new.E reads (--no-meter); engraving review's render.E; OMR-NED Voicing, --whole-page-alignment, headline options; beam charges = the scorer's insbeam/delbeam/editbeam on paired notes. 95 faithful pages; 15 test pages hold 0.087 of the 0.110 targets.
+
+- Check: scan beam charge 0.117 pooled, render 0.064 (parent's 0.117 / 0.064). Targets (scan charges the render does not make, gross): 241 notes, 0.110 pooled (Polish 0.123, Spec 5 0.096).
+- By what the reading did: one beam level gained on a main note (eighth as 16th, 16th as 32nd) 0.037 (Spec 5 0.061; Heller op.45 Lemoine p22, Mendelssohn op.53 FE pp.5-7, IMSLP853965 p14); graces read in or out of a beamed group 0.026 (Polish 017, 065, 091, p14); grouping 0.019; other values 0.012; grace notes' own beams 0.011; level lost 0.005.
+- Level gained, located partly: the printed beam ink is necessary, not sufficient (about 0.030 estimated).
+  - Four beam-only scan edits fix it (base reread charges all 126): thin to render thickness 104/126, painted solid 95, beams-only binarize 107, page binarize 115. Controls (2,456 beamed gold notes) break 1.6-5.8%.
+  - Not reproduced on the render: thickened to the scan's thickness 6/126, plus greys and blur 6, speckled 0, thickened and speckled 9 (142 controls broke).
+  - The scan's own beams pasted on the render (greys mapped to black on white; placebo 0 changes) break 8 of 62 reached, all p14. Whole beamed-group zones break 8 of 69. Heller p22: 35 of 35 reached, 0 broke.
+  - Data: eighth beams on target bars 0.82 interline thick vs 0.67 on bars read right (render 0.51), but 20% of right eighth bars are ≥0.8. Hollow share equal (0.04).
+  - Scan pitch review's reads: flatten (paper only) fixed 13/75 level-up, binarize 74/75.
+- Graces in beamed groups (0.026): unknown. Beams-only binarize fixed 13/26 (065, 091). The graces review's grace-stems-down repro reproduces 1/22. A grace opened or closed inside a group leaks beam levels into the next group.
+- Grouping (0.019) and the rest: unknown. Scan thin fixed 8/17 grouping (Polish 087).
+- Brief's candidates sized: cross-staff 0 (none in gold), group open across bar or system 0.006, rest in group 0.009, stubs or partials in group 0.029 (overlaps), feathered none, slurs or ledger lines not measured.
+- Recommendation: 0 child reviews. Graces-in-groups goes to the graces review.
+  - Next tests: render beams onto the scan (reverse transplant); scan beams on the render in the scan's greys and paper; single beam properties on the render.
+  - P1 (not run): beam-ink augmentation in the builder, only once a repro exists.
+  - P2 (not run): beams-only binarize at read time, to score dev-wide. On test pages the beam charge goes 0.089 → 0.074, but 2.6% of controls break.
+- GPU 40.8 min (10 batch reads), peak memory 5.8 GB (scoring the scan's Spec 5 pages, 4 jobs).
+
+### 2026-12-14: Beam review round 2: what besides the beam ink (no training)
+
+Doc: section 3.1.1 of https://claude.ai/artifact/Gt1wHBtrTnA1ZVCSJoZXYe. Folder scratch/2026-12-14_pr_beams/ (round 2: beam_transplant.py reverse/raw, beam_props.py, system_swap.py, seq_pages_rows.py, crop_compare.py, per_page.py). 5 pages holding 111 of the 126 level-up targets (Heller p22, op.53 FE pp.5-7, IMSLP853965 p14); same base rereads; controls 994 beamed gold notes.
+
+- The render's beams pasted onto the scan fix 60 of 68 reached targets. Thinning fixes 100/111. So the beam is the part that varies.
+- The scan's beams pasted onto the render:
+  - in the scan's own greys and paper patch: 22/111 broken (20 as the scan), 22 of 68 reached;
+  - with the beam–stem junctions: 25;
+  - mapped to black on white (round 1): 8.
+- Single properties drawn on the render at the scan's measured values (soft edge about 3 px, far edge band, long streaks) break 0/0/0. After thickening they break 6/6/6, the same as thickness alone.
+- System swap:
+  - The scan's strip of the most-targeted system in the render page breaks 56/111, all as the scan. That is 55 of 56 on op.53 and p14, and 0 of 29 on Heller.
+  - The render's strip in the scan page fixes 92/111 (79 of 79 reached).
+  - So on op.53 and p14 the condition lives in the system's own print, not in the rest of the page.
+- Ruled out:
+  - Crop: the scan read with the render's crop margins fixes 7; the render with the scan's breaks 0; `--crop emptiest` fixes 5. The default reader scales the whole crop to 512 rows, 14.4-22.1 px per interline, and this does not track the failures.
+  - Batch: `--batch 1` changes no reading.
+- Heller p22 is a knife edge:
+  - System 3 reads right once resampled into the render page, and system 4 once its neighbour is swapped, under no clean condition.
+  - On op.53 the print's lower-staff beams lie above the staff while the render's lie below (gold has no stem directions), so the beam transplants matched about half the beams.
+- Next tests (not run): T4, render gold with the print's stem side; T5, bisect the scan system strip (heads, staff lines, paper).
+- GPU 18.3 min (4 batch reads; total 59.1), peak memory 2.2 GB in round 2 (5.8 GB overall).
+
+### Addendum 2026-12-14 ~11:00 ET: why the reader breaks (review section 16)
+
+No training. Default reader, frozen 450db04. GPU 3 min (144 in total); peak 2.2 GB.
+- **Stem, beam and length on captured heads** (`capture_stems.py`). Where the two voices' stems differ, the stem the reader gives the captured head is the captured head's voice's in 68.5% [52, 81] of held-out cases, 83.3% on stem-fixed renders and 56% on scans. Where it writes a stem word on that head: 91% / 97% / 77%. Its length is the captured head's in 70% / 95% where they differ. The baseline (right bars' stems as drawn) is 97% / 94% / 87%. The reader reads the other voice's note intact and assigns it to the wrong voice: assignment, not perception.
+- **Overlap across readers** (`model_overlap.py`, scan reads of 95 dev pages, 8 readers). Jaccard of capture bars: 0.78–0.87 among the default and its fine-tunes (seed pairs 0.82–0.83), and 0.45–0.59 for separately trained readers. Chance is 0.05. Other mistakes: 0.80–0.86 and 0.56–0.60. 67 bars are captured by all 8. Capture is driven by the input, not an arbitrary habit.
+- **Scan captures without silence** (`scan_conventional.py`): 58 bars; the stem-fixed render reads 43 right. A by-eye sample of 20 shows no single condition:
+  - 7 are inner heads of dense two-voice clusters, given to the other voice or dropped;
+  - 5 are grace notes;
+  - 3 are on Spec 5 31761040752289 p195, where gold's bars do not line up with the print (not flagged; no ruling exists);
+  - 5 are other errors.
+  - Binarizing the scans leaves 87% of captures in place, so the cause is not texture.
+- **Silence factors** (`silence_factors.py`, gold-prefix gaps). P(silence) is 0.5–0.7 almost everywhere. A near other-voice head (0–1 steps) lowers it on renders (59% top vs 78–85%), but not on held-out PDMX. Short gaps with a near head are worst (42% / 61%). No single cue dominates.
+- **Image vs prefix** (`swap.py`). With the capturing reading's own prefix held fixed, the stem-fixed render's image removes the capture in 81% of inverted-render bars (17/21) and 90% of scan bars (28/31); the binarized scan in 13%. Capture follows the image.
+- Reading: capture is an image-conditioned voice assignment of a correctly perceived head. The drawing's configuration tips it: inverted stems, cluster inner heads, print engraving. A fix belongs in training images (engraving and cluster variety), alongside round 6's silence pointers.
+- Correction: round 6's render intervals were bootstrapped over the two sets, not pages; points unchanged.
+
+
+### 2026-12-14: Beam review round 3: stem side (T4) and the system strip bisected (T5) (no training)
+
+Doc: section 3.1.2 of https://claude.ai/artifact/Gt1wHBtrTnA1ZVCSJoZXYe. Folder scratch/2026-12-14_pr_beams/ (render_edit.py, voice_edits.py copied from the multi-voice review, stem_sides.py, strip_bisect.py). Same 5 pages (111 level-up targets), base rereads, 994 controls.
+
+- T4, stem side:
+  - Gold redrawn with the print's stem side (stems_forced "bypitch" on 2+ voice staves; 1,246 stems; stem_sides.py confirms op.53's lower-staff beams now lie above as printed) breaks 0/111 against its placebo redraw (which breaks 0 vs the stored render).
+  - The stem-side cue does not drive the gained beam level. Noted for the capture work's round 7.
+- T5, the scan's system strip in the render page (55 of 56 broken on op.53/p14):
+  - paper flattened (greys stretched to black/white, paper white): 55 → 3;
+  - clean staff lines at the print's rows: 56;
+  - heads redrawn as black ellipses where found: 41.
+- The same flattening over the whole scan (scan_contrast) fixes 97/111 (Heller 35/35, op.53 p7 21/30), with 9 of 994 controls broken. Heller's paper is already white, so there the grey ink stretched to black is the change.
+- Neither half reproduces the failure:
+  - Grey alone: the render in the scan's greys breaks 0; plus the scan's raw beams it breaks 20, against 22 on white.
+  - Shape alone: the scan's beams in black on white break 8; the flattened strip breaks 4.
+  - So the condition is the print's own shapes in grey, low-contrast ink (paper 205-217, ink 85-132 on op.53/p14) over the system, showing at the beams (render beams on the scan fix 60/68 reached).
+- Next: T6, a render repro (print-look beams and heads plus the scan's contrast), before P1 (low-contrast print augmentation). P2b candidate (read-time contrast stretch) to score dev-wide on every charge.
+- GPU 6.2 min (2 batch reads; total 65.3); peak memory 2.2 GB this round (5.8 GB overall).
+
+### Addendum 2026-12-14 ~11:30 ET: is it the stems, and which ones? (review section 17)
+
+No training. Default reader, frozen 450db04. GPU 4 min (148 in total); peak 2.4 GB.
+- **Grouping by drawn stems** (`grouping.py`; staff-onsets where two voices both have heads). When the stems differ conventionally, the reader puts 98.5% / 98.2% / 97.1% of heads in the right voice (held-out / stem-fixed renders / scans). Only 2.3% / 3.1% / 5.7% of such onsets have a head in a wrong voice. Inverted stems give 7.6% wrong-voice onsets on held-out (9.5% where a voice is inverted over the bar). Voices crossing inside a bar with conventional stems give 30% on renders. Stems alike: 7.3% held-out.
+- **Minimal flip** (`flip_render.py`, `flip_probe.py`; 14 inverted-render capture bars). Under the capture prefix, giving only the captured head the convention's stem removes 10 of 14 captures; the capturing voice's head 6 of 10; both 13 of 14. Correcting every other note of the bar, with both heads left inverted, removes 9 of 14. Back from the stem-fixed render, removing both heads' stems restores capture in 5 of 6 that changed, and the whole bar's in 13 of 14. Verovio respaces the system, so the edits are minimal in the music, not in pixels.
+- **Head paste into scans** (`paste.py`; 24 scan captures that reproduce). The render's band around the captured head (attention-located, ±1–2 interlines, staff-aligned) leaves 63–71% captured, against a placebo paste's 58–79%.
+- **Pitch rank** (`pitch_rank.py`). Only 8–9% of captures take a head that pitch rank would give to the writing voice (baseline 2–3%). Not the main mechanism.
+- **Interleaving** (observed): bars whose voices interleave at an onset capture 23.5% on renders and 15.9% on scans, against 3.7% and 8.5% for voices apart; held-out shows no difference (7.4% vs 6.1%). **Synthetic** (`synth_interleave.py`; 102 dev render bars, the lower voice moved gap+1 steps up into the upper voice, or the same distance down as a control, stems kept): capture 10.8% vs 1.0%, paired +9.8 points [+3.2, +16.5]; other bars unchanged.
+- **p195:** gold matches the print bar for bar. The print's systems hold 10/7/7/6/8/10; the reader read 47 bars, and the parent's "spread" cut put gold's extra bar in system 0, so systems 1–5 are compared one bar late. The same cut was used on 3 other faithful pages (BSG 8NOR p016, Czerny Op. 821 p038 and p055), unchecked. This is not a gold error; it is a dev system-cut issue for the user.
+- Reading: the reader groups by stems. Capture follows the bar's stem pattern where stem and pitch disagree (inversions, crossings, interleaving), and it can be reproduced synthetically. Training data with crossing and interleaving voices whose stems are kept per voice is the candidate fix.
+
+
+### 2026-12-14 — Capture: the easy case (no training)
+
+Question (user, ~11:30 ET): if a bar is neatly sorted by stem direction, why can't we group voices properly? Doc: https://claude.ai/artifact/JaA5y7bUq2H8VgG8uzxvvh. Folder: scratch/2026-12-14_capture_easy_case/ (frozen f6bc9e4). Reader l_system_mix1207_100k/average_100000.pt, greedy, single reader.
+
+- **Easy case** = staff-bar with exactly 2 voices, both sounding all bar (no rests, no hidden gaps), conventional stems, no unison/second/crossing, no grace/tuplet/cross-staff, upper voice written first, not both on whole notes at one onset. Grouping judged per staff-bar (a gold head in the read voice paired with the other gold voice).
+- **Easy case grouped wrong:** held-out PDMX 0.2% (2/847); dev stem-fixed renders 0/338; dev scans 4.3% (14/327). All 14 scan bars read right on the render. 10 are the inner head of a column stacked in thirds that both stems touch (SIBLEY p008/p009, p191, Mendelssohn).
+- **Ladder (exactly one rule broken), grouped wrong:** partial voice 14.5% / 6.8% / 14.0% (held-out / renders / scans); 3+ voices 36–56%; crossing 7–13% (few bars); inverted 2.5% (3/122 held-out); rest, unison, second, grace, tuplet, lower-first 0–3%. 228 of 286 held-out grouping errors break 2+ rules (inverted+partial 26%, 3+ voices+partial 27%).
+- **Synthetic grid** (32 cells × 200 systems, training builder, held-out crop handling): with staff lines ≥ 10 px apart in the input, **1 of 23,930** staff-bars grouped wrong across rhythm, gap, notes, beams, dots, position, clef, bars per system, inverted stems, second, unison, crossing, rest, partial, lower-first and stacked-third clusters. Under 10 px (wide systems padded to a dev aspect), 31/1,660, worst for crossing 8/36, SIBLEY's figure 12/80 and seconds 5/36.
+- **Probe of the synthetic failures:** near-ties (median margin 0.94 nats), mostly a pitch one step off or half for quarter; attention on the right column 27/27; gold's prefix fixes 3/27. Perception at small scale, not the confident capture of the review.
+- **Conclusion:** the basic stem-sorted grouping is learned. Capture comes from the conditions around it (a silent voice, 3+ voices, combinations), and on scans from print clusters that Verovio does not draw.
+- **Next:** synthetic combinations (partial + inverted / unison), and a print-like stacked cluster.
+- GPU 11 min; peak memory 3.7 GB (probe).
+
+### 2026-12-14: Beam review round 4: T6, a render repro by parameters (no training)
+
+**Round 4 addendum (2026-12-14 11:55 ET; T6; no training; 32.9 GPU min, 2.9 over the 30 asked; peak 2.4 GB):**
+- T6 is a grid on the 5 V pages of round 2 (111 level-up targets, 994 controls). Each arm is the render changed by parameters alone (t6.py):
+  - thickness 0/1/1.5x the page's scan-render gap;
+  - contrast: white; the scan's beam ink; Otsu ink and paper; or lighter still;
+  - look: plain; print (measured edge, streaks, 1.2 px blur); or two-tone (training's UnevenBeamInk at its midpoints).
+  - The placebo is byte-identical to the render.
+- Without two tones, at most 14/111 break. Contrast alone breaks 0. The print look adds nothing over plain.
+- Two tones on thickened beams break: 34 (k10, white), 44 (k10, scan greys), 78 (k15, scan greys; Heller 33/35), almost all as the scan read them.
+- Two tones on the render's thin beams break 0.
+- Not specific: the two-tone arms break 18-42% of controls, since every beam on the page is drawn heavy.
+- Minimal set: beam >= ~0.9 interline + two tones; grey levels add to it.
+- Training's capture_degradation draws ink U(0,70) and paper U(170,255), so contrast 0.39-1.0. The pages' paper (205-255) and contrast (0.54-0.92) lie inside that range. Their Otsu ink (85-132) lies above it, but so does the ink of pages with few targets.
+- The default reader (mix1207) was trained without UnevenBeamInk. 1210 has it at 0.25 (plus one-stem chords 0.4). Its stored dev reads fix 102/111 targets and break 3/994 controls; the default's stored reads fix 0. Not isolated from the other recipe change (same seed 0 in both runs; corrected in round 5).
+- Next, not run:
+  - T7: two tones only on heavy beams (specificity).
+  - T8: the T6 arms on 1210 (~10 GPU min).
+
+### 2026-12-14: Beam review round 5: T8 (the 1210 reader) and T7 (specificity) (no training)
+
+**Round 5 addendum (2026-12-14 12:37 ET; T8 then T7; no training; 29.9 GPU min; peak 2.4 GB):**
+- **T8:** the same edited images were read by l_system_mix1210_100k (--no-meter; judged against its own rereads), on the 5 V pages, 111 level-up targets and 994 controls.
+  - Unedited scan: 1210 charges 9/111 (op. 53 p7 6, p6 3); the default charges 111.
+  - T6 otsu/k15/twotone: 1210 breaks 8 targets and 15 controls; the default 78 and 420.
+  - The other two-tone arms: 1210 breaks 2-8 targets, against 0-44 for the default.
+  - The scan's system strip in the render page: 1210 breaks 1; the default 56.
+  - The scan's raw beams on the render: 1210 breaks 8 (5 on grey); the default 22 (20).
+  - 1210 resists both the parametric repro and the print. The one-stem-chords change trained in the same run is not excluded.
+- **T7:** T6's repro was pasted only into the render bars whose scan beams are measured heavy (>= 0.75 il; 97 of 230 bar-staves) or two-toned (stem-side band paler by >= 0.05; 25 bar-staves). No reading was used to choose them.
+  - Default reader, heavy: 59/111 targets broken, 166/994 controls (17%). Two-toned: 17 targets, 65 controls (6.5%).
+  - 1210, heavy and two-toned: 8 targets each, 12 and 6 controls.
+  - Not specific: on these pages the print's clean bars are as heavy (median 0.88 il, against 0.82 for target bars) and as two-toned as the target bars.
+  - Which systems fail for the default reader is not explained by any per-bar beam measurement.
+- Code: lib.sh READER overridable; reader-tagged arms <arm>__m1210 (judge_beam.base_of); bar_tone.py; t7.py.
+
+### 2026-12-14: Capture: the easy case, round 2 (no training)
+
+
+Same frozen code (f6bc9e4), the same reader, no training. GPU 8 min; peak 2.6 GB. Doc sections 8–11: https://claude.ai/artifact/JaA5y7bUq2H8VgG8uzxvvh
+
+- **Dev scale.** Every synthetic system is padded to staff lines 14–18 px apart in the 512-row input (median 15.9). There are 800 staff-bars a cell.
+  - Every single two-voice condition is grouped wrong in 0 bars: partial (hidden half-bar rest), inverted, unison, second, crossing, rest, lower-first and stacked thirds. Round 1's small-scale failures vanish at this scale.
+  - **3 voices** alone: 28.5% [25.0, 32.1].
+- **Combinations do more than multiply.**
+  - partial + inverted: **10.8%** [7.0, 14.5], from 0% and 0%;
+  - 3 voices + partial: **97.5%**;
+  - 3 voices + rest: 66.2%;
+  - partial + unison, partial + second and partial + lower-first: 0.
+- **Confident capture** (more than 2 nats, head copied intact) appears first with combinations:
+  - partial + inverted: 31 of 80 probed first mistakes;
+  - 3 voices + partial: 90 of 117 (median margin 4.9);
+  - 3 voices alone: 3 of 47 (median 0.8, near-ties).
+- **Shared trait.** The reader writes a silent voice *before another voice of the same staff*, then fills the silent half with that voice's heads. A silent voice written last is never filled.
+  - Training labels (data/seq2/pdmx): of 216,981 multi-voice bars, only 497 (0.23%) have an early-ending voice followed by another voice of its staff; 13,961 have it last.
+  - With gold's voice order forced, every pitch of the bar is top in 53 of 80 partial + inverted bars.
+  - This is a lead, not a tested cause.
+- **SIBLEY p008/p009** (10 scan-captured bars):
+  - The scan draws stacked thirds as one straight-sided solid column. Verovio's slanted heads leave notches between heads. Strokes are 1.5 times as thick; stems and spacing match.
+  - Render toward scan: heads grown into a solid column switch 3 of 10 bars to capture (mean forced margin −6.1 → −2.1). Hull-filling breaks 9 of 10 but mostly into other mistakes. Stroke weight does nothing.
+  - Scan toward render: thinning, smaller heads and carved notches remove **0 of 10** captures; margin about +5.
+  - The minimal switch is one-way: the column drawing partly creates the capture on Verovio, but the scan's capture also depends on something beyond the column.
+- **Files:** scratch/2026-12-14_capture_easy_case/: logs/synth_analysis_dev_scale.log, logs/synth_failures_dev_scale.log, logs/partial_counts.log, logs/cluster_report.log.
+
+### 2026-12-14: Capture: the easy case, round 3 (no training)
+
+
+No training. GPU 5 min (order_force, peak 4.8 GB). Doc section 12: https://claude.ai/artifact/JaA5y7bUq2H8VgG8uzxvvh
+
+- **Prevalence.** The pattern is a voice silent for part of the bar in gold, which the reader writes before another voice of its staff, with the capture filling the silence. Over the review's settled captures it fits:
+  - held-out **7.8%** [3.6, 12.0] (14/179);
+  - renders **29.2%** [7.9, 48.9] (14/48);
+  - scans **26.5%** [6.5, 46.5] (9/34).
+
+  3+ voices on the staff: 27.9% / 31.2% / 26.5%. The pattern or 3+ voices: 34% / 50% / 50%.
+- **Order conventions.** Training labels (22 sets of mix1207, unweighted) write the stem-up voice first: 94.3% overall, and in stem/pitch conflicts 80% (pdmx 96%). The reader follows the stem in 93% of conflicts on held-out.
+  - Dev gold writes a silent voice first in 24.2% of one-silent-voice staff-bars, against 7.5% in training.
+  - In real pattern captures, the reader's first voice is gold's own first voice in 32 of 37.
+- **Forcing only the voice order.** Gold's first word is given at the reader's first voice on the staff; the controls reproduce 96–99% of captures.
+  - Synthetic partial + inverted: **86/86 right**.
+  - Real captures: 70% already happen in gold's order. Where the order differs, forcing fixes 2/53 held-out, 3/15 renders and 0/9 scans.
+  - So **order is not the lever for real captures**. The reader fills a hidden rest with the next voice's heads even in gold's order.
+- **Size of the lead.** These are per staff-bar shares of a silent voice written before another voice of its staff.
+  - 2 voices, silence running to the bar's end: 1.0% in pdmx, beams, round, marks, musescore and smashcima; **30–33% in the four shared-beams sets**; 3.7% over all sets. Silence anywhere: 6.5%. 3 voices: 10.9% / 17.1%.
+  - **Correction to round 2's "0.23%":** that figure was per multi-stretch bar in one set.
+  - Dev gold: 2.4% (at end) / 7.0% (anywhere). The reader's own output on dev scans: 9.1% / 9.6%. This includes voices the reader leaves short.
+- **Files:** scratch/2026-12-14_capture_easy_case/: voice_order.py, real_captures.py, order_counts.py, forced_greedy.py, order_force.py; logs/real_captures.log, logs/order_counts.log, logs/order_force.log.
+
+### 2026-12-14: Capture: the easy case, round 4 (no training)
+
+
+No training. GPU 5 min (silence_read, interleave_read; peak 1.7 GB). Doc section 13: https://claude.ai/artifact/JaA5y7bUq2H8VgG8uzxvvh
+
+- **Hidden rest drawn** (stem-fixed renders; round 3 pattern captures in gold's order). The cases are 7 bars with a hidden rest in the capturing voice; the 5 Mendelssohn Op.19b p013 bars have none to draw, because gold writes voice 1 as two stretches of stacked lengths.
+  - Bar-local redraw with the review's render functions. Null is pixel-identical to the stored render.
+  - Free capture: null 7/7, placebo 5/7, **shown 3/7** (2 right, 2 move to the next voice's own hidden rest).
+  - Forced with the capturing prefix: the captured word is top 7/7 on null; `rest` is top 4/7 when shown (P 0.87–0.90).
+  - Of the 3 that persist, the rest sits far above the staff in one, and P(captured) falls to about 0.5 in two.
+  - The attention column is unchanged. **Unseen silence is causal for the pattern.**
+- **The other captures** (neither the pattern nor 3+ voices: 118 / 24 / 17), by rule in order:
+  - interleaved: held-out 9%, renders **46%**, scans **29%**;
+  - clustered: 11 / 8 / 18%;
+  - partial, not the pattern: **31%** / 4 / 6%;
+  - another onset: **28%** / 25 / 18%;
+  - chord member: 4 / 4 / 0%;
+  - other: 16 / 13 / 29%.
+
+  The previous bar is wrong in 43% of the held-out ones. By eye, the scan "other" captures are register slips in chords.
+- **Interleaving on/off** (11 render captures):
+  - null: capture 10/11;
+  - lower voice down an octave (no longer interleaved): **3/11**;
+  - both voices down an octave (interleave kept): 7/11.
+  - The apart bars mostly go wrong another way (7/11), not examined.
+- **Files:** silence_render.py, silence_read.py, capture_classes.py, class_sheet.py, interleave_render.py, interleave_read.py; logs/capture_classes.log, logs/interleave_read.log, logs/silence_read.log.
+
+### 2026-12-14: Capture: the easy case, round 5 (no training)
+
+
+No training. GPU 10 min (two synthetic reads, three_read, three_force; peak 2.8 GB). Doc section 14 and a cause table at the top: https://claude.ai/artifact/JaA5y7bUq2H8VgG8uzxvvh
+
+- **3 voices on one staff** (synthetic, dev scale, about 800 staff-bars a cell). Grouped wrong:
+  - three_voices 28.5%;
+  - inner voice stems down 12.6%;
+  - inner and lower moved apart 53.5%;
+  - inner in quarters 38.5%;
+  - inner in its own rhythm 17.7%;
+  - **inner heads drawn as chords of the lower voice 0/800**.
+- **The failure is a voice read twice, not a head taken.** In 98–100% of wrong bars the reader writes three voices, repeats one and leaves a gold voice out.
+  - It happens when the reader writes the stems-up inner voice second. Its third stretch then repeats a voice in 55–81% of bars, against 6–9% when the lower voice is second.
+  - The wrong bars write stems up/up/up (139); the right ones write up/down/up (528).
+- **Training labels** (data only): 6.4% of multi-voice staff-bars have 3 voices. In written order their stems go up/down/up 41.0% and up/down/(none) 29.2%. Up/up/down, the synthetic gold's order, is only 3.4%.
+- **Forcing** the left-out voice's first head at the third stretch makes **756 of 853** repeat bars right (89%). The control (own word) reproduces 852 of 853 as captures and 1 as other. The reader can read the third voice; it picks the wrong start.
+- **Real 3+ voice captures** (50 / 15 / 9):
+  - The inner voice is in the pair in 78–100%; the two voices share a stem direction in 33–60%.
+  - The synthetic repeat is only 7 / 1 / 1. The rest spread over the usual classes, so 3+ voices is a setting, not a cause.
+  - Render edits (10 cases): flipping the inner stems frees 4 of 7 visible (2 right); moving the partner an octave outward frees 3 of 9 (0 right); merging is visible in 2 only.
+- **Head from another onset** (exclusive class: 49 / 9 / 5):
+  - **Not a timing slip.** The bar matches gold up to the departure, so no earlier duration in the bar is wrong. The captured head is earlier, not later, in 65% / 8 of 9 / 5 of 5. The previous bar is wrong in 45% of held-out ones, against 47% of all captures.
+  - Mechanisms, held-out: rest-led 15 (the stretch opens with another voice's drawn rest; 11 of the 15 from piece 007583), own voice silent 8, own earlier head 6, own later head 4, one step off 2, another voice only 14.
+  - For rest-led, round 3's forcing of gold's first word removes the capture in 11 of 12 but leaves another mistake.
+  - No single on/off condition.
+- **Cause table** (exclusive; held-out / renders / scans):
+  - pattern 7.8 / 29.2 / 26.5%;
+  - a voice read twice 14.5 / 6.2 / 11.8%;
+  - interleaved 5.6 / 29.2 / 23.5%;
+  - clustered 8.4 / 2.1 / 5.9%;
+  - partial, not the pattern 23.5 / 2.1 / 2.9%;
+  - another onset 27.4 / 18.8 / 14.7%;
+  - chord member 3.4 / 2.1 / 0%;
+  - other 9.5 / 10.4 / 14.7%.
+- **Files:** synth_scores.py (5 cells), three_voices.py, three_counts.py, three_render.py, three_read.py, three_force.py, causes.py; logs/three_voices.log, logs/three_counts.log, logs/three_read.log, logs/three_force.log, logs/causes.log.
+
+### 2026-12-14: Capture: the easy case, round 6 (no training)
+
+
+No training. GPU 10 min (synthetic read, held-out silence reads, scan-look reads; peak 3.0 GB, the held-out redraw). Doc section 15: https://claude.ai/artifact/JaA5y7bUq2H8VgG8uzxvvh
+
+- **"Partial voice, not the pattern"** (held-out, 42 captures):
+  - Where the silence sits: the capture fills the voice's silent span in 29, a span running to the bar's end in 26; the voice never starts the bar silent.
+  - The capturing stretch is the last on its staff in 35 of 42, so its silence waits on no later voice.
+  - **31 of 42 are read with fewer voices on the staff: two voices merged.** 11 are an exact hocket (each voice sounds only in the other's silence).
+  - 23 of the 42 are from two pieces, 011232 and 011207.
+- **Synthetic, dev scale (800 staff-bars each):**
+  - **hocket, silences hidden: 67.9% grouped wrong, all of them merged**;
+  - the same with the lower voice written first: 65.4%;
+  - the voices overlapping by a quarter: 11.9%;
+  - **the silences drawn as rests: 0.0%**;
+  - a voice silent at the start while the other sounds throughout: 25.9%, none merged (the pattern);
+  - round 2's step_partial: 0%.
+- **Held-out with silences drawn** (each system redrawn as land_meter drew it; null pixel-identical on 42 of 42):
+  - capturing voice's silences drawn: 28 visible, 23 still captured, 5 other;
+  - every voice's silences drawn: 36 visible, 22 captured, 10 other, **4 right**.
+  - So 14 of 36 freed. Verovio's rests collide with the notes they interrupt. In 011232 the print is one line; the voice split is encoding only.
+- **Scan interleave** (8 captures):
+  - 4 are the stem-fixed render's own interleave capture (same cause, no scan look needed);
+  - 2 are wrong on the render in another way;
+  - 2 read right on the render (P 066, Rimsky p012). On those, adding thick strokes, bigger heads, solid columns, grey levels with blur, or all together leaves P(captured) under the scan's prefix at 0.00–0.09, against 0.85–0.88 on the scan.
+  - No tested scan-look property brings it back.
+- **Files:** synth_scores.py (5 cells), heldout_silence.py, heldout_silence_read.py, scanlook_edits.py, scanlook_read.py; logs/heldout_silence.log, logs/heldout_silence_read.log, logs/scanlook_read.log, logs/synth_analysis_dev_scale.log.
+
+### 2026-12-14: Capture: the easy case, round 7 (no training)
+
+
+No training. GPU 2 min (stem_split_read 78 s, scan_paste_read 55 s; peak 1.7 GB). Doc section 16: https://claude.ai/artifact/JaA5y7bUq2H8VgG8uzxvvh
+
+- **By-eye sheets** of every dev case: look/dev/{render,scan}_{elsewhere,other}/.
+- **Rule sub-classes**, another onset (renders 9 / scans 5):
+  - rest-led 2 / 0;
+  - own voice silent 2 / 2;
+  - own voice's head 0 / 2;
+  - same stem 2 / 1;
+  - unnamed 3 / 0.
+- **Rule sub-classes**, other (5 / 5): same stem 3 / 1; unnamed 2 / 4 (P 022 voice swap, Heller p022, Gurlitt p023 ×2).
+- **Other facts:** none is cross-staff or has an open beam; one has a grace note.
+- **"Same stem"** (the captured head's stem points the way the writing voice's do) holds in 6 of 14 render and 3 of 10 scan captures, all on staves with 3+ voices.
+- **On/off, 6 same-stem render captures** (null pixel-identical):
+  - turning the captured voice's stems in that bar: **1 capture**, 3 other, 2 right;
+  - turning the writing voice's own stems: 6 captures.
+  - The reader follows the other voice's stem when it points its own way.
+- **Scan-only interleave** (P 066, Rimsky p012): the scan's own bar pasted into the render bar, binarized and mapped on staff lines and barlines.
+  - **Rimsky: P(captured) 0.07 → 0.65 (top word)**; placebo, the bar before pasted: 0.16. The onsets are about 2.4 staff spaces apart on both looks, so it is not the spacing. A drawn element of the scan is not separated: pair slurs, a hairpin, displaced second heads, or heavier lines.
+  - P 066: 0.03. The paste is rough (a light, skewed scan), so not settled.
+- **Files:** dev_sheet.py, dev_subclasses.py, stem_split_render.py, stem_split_read.py, scan_bar_paste.py, scan_paste_read.py; logs/dev_subclasses.log, logs/stem_split_read.log, logs/scan_paste_read.log.
+
+### 2026-12-14: Capture: the easy case, round 8 (no training)
+
+
+No training. GPU 4 min (paste_bisect_read 110 s, then 123 s after splitting a window; peak 1.8 GB); same_stem.py peak 0.3 GB. Doc section 17.
+
+- **Same stem over all settled captures, every class** (same_stem.py).
+  - Share of heads that point the writing voice's way, gold stems:
+    - captured head;
+    - other heads of another voice in the same bar;
+    - heads in bars read right, same voice count.
+
+| population | staves | captured head | other heads, same bar | right bars |
+|---|---|---|---|---|
+| held-out | 2-voice | **44%** (51/116) | 33.5% | **3.9%** |
+| held-out | 3+ voice | 62% | 45% | 21% |
+| renders | 3+ voice | **47%** (7/15) | **4.3%** | 31% |
+| scans | 3+ voice | 33% (3/9) | 5.0% | 30% |
+
+  - Dev 2-voice staves never have a same-stem head.
+  - **On dev**, same stem is common in right bars, so it does not mark a bar. Within a captured bar, though, the taken head is the same-stem one far more often than the bar's other heads.
+  - **On held-out**, captures also cluster in bars whose two voices share a direction.
+- **Rimsky p012 bisect** (P(captured) under the scan's prefix: pasted 0.65, render 0.07).
+  - Slurs, hairpin and staff-line weight, found by rule: taken out of the pasted bar 0.66 / 0.66 / 0.74 (all three 0.73); added to the render 0.08 / 0.08 / 0.05 (all three 0.04).
+  - Scan regions copied into the render: upper staff 0.65; lower staff 0.08; the beat-3 chord alone **0.59**; the grace note alone 0.16.
+  - In the scan, voice 2's B5 and the head above it print with their ledger lines as one block over voice 1's stem, and voice 2's up-stem is a faint stub.
+  - Correction to round 7: the "seconds on the other side of the stem" difference was a misreading.
+- **Files:** same_stem.py, paste_bisect.py, paste_bisect_read.py. scanlook_read.read_looks now takes the cases.
+
+## 2026-12-14 Beam groups and graces: root causes (no training)
+Doc: https://claude.ai/artifact/Tqxv6w28PU6E9M7JRv6rpA. Folder scratch/2026-12-14_pr_beam_groups/, code at f6bc9e4,
+default reader (mix1207 + crop_model_own, --no-meter) against the 1210 reader's stored dev reads.
+
+The beam review left 3.2 (graces read in or out of beamed groups, 0.026 pooled scan-only) and 3.3 (beams grouped
+otherwise, 0.019) unknown.
+- Classes on faithful pages, scan-only / both / render-only:
+  - 3.2: 26 / 3 / 2 notes, 0.026 / 0.001 / 0.002;
+  - 3.3: 37 / 6 / 39 notes, 0.019 / 0.002 / 0.013.
+- Pages with no render add 143 3.3 notes (0.035), mostly cross-staff beams.
+- The whole scan charge on all dev pages is 3.2 0.022 and 3.3 0.049.
+
+Named:
+- **Main notes read as graces (8 notes, 0.009) are the beam review's heavy grey beams (3.1).**
+  - Off: beam-only binarize fixes 8 of 8.
+  - On: heavy two-tone beams on the render break 5 of 8, and plain heavy beams 4 of 8, mostly as a gained level.
+  - 1210: fixes 7 of 8 on the stored reads and breaks 0 of 8 under the repro.
+- **Polish 017 (a slashed grace under a double beam, 8 notes, 0.014): off-only causes.**
+  - Bar 23 is fixed by thinning or binarizing the printed beams; whiting out the grace changes nothing.
+  - Bar 21 is fixed by whiting out the grace; beam edits leave it wrong.
+  - Nothing on the render switches it on: heavy beams, a slur below as printed, and stems all break 0.
+
+Not the cause:
+- **Cross-staff groups.** On 243 held-out clean groups they are read wrong 66% of the time, against 6%. Redrawing them on one staff gives 64%, and 1210 gives 67%.
+- The failure is the group or its voice being dropped, in systems that are hard overall: other groups in them are wrong 21% of the time.
+
+Unknown:
+- 087's 32nd and rest groups (0.005): thinning fixes 4 of 7, and 1210 is the same;
+- p14 graces read as main notes (0.003);
+- beams left open and events lost (0.008);
+- Heller's 3+3 secondary beams (render-only).
+
+Labels (mix1207, 350,793 systems):
+- grace inside a beamed group 4.55%, mostly the beamed_graces sets;
+- grace beside 4.53%;
+- rest inside 3.01%;
+- across the staves 3.19%;
+- across a barline 0.17%.
+
+GPU 13.4 min. Peak memory 6.0 GB (scoring, under an 8G cap).
+
+### 2026-12-14 Problem Review: hidden rests (https://claude.ai/artifact/PC2RT5XNJxxwKcdfwm4nje)
+
+Code frozen at f6bc9e4; default reader, `--no-meter`; pinned 12-13 print gold. scratch/2026-12-14_pr_hidden_rests/.
+- Bars where a voice falls silent with no rest drawn: 385 of 2,311 judged scan bars on the 95 faithful dev pages, 53% wrong vs 16% for other bars (renders 38% vs 4.7%). The problem (first mistake on the silent staff): 181 bars, **0.870 pooled [0.425, 1.462]** of 2.250 placed (P 0.560 / V 1.180).
+- Edit test (render, every silence drawn, 58 pages; null pixel-identical, reads 1,440/1,440 equal): fixes 45 of 133 problem bars, 0.126 pooled; breaks 39 of 203 right hidden-rest bars; control bars 5 fixed / 5 broken.
+- Causes (scan points): hocket 0.343 (drawing breaks 24/29; 80% Op.38 p005–007 + Czerny p046, two-voice encoding of one printed figure, needs a ruling); 3+ voices 0.169 (0/16 fixed, unknown cause); late start 0.145 (11/27 fixed); silent voice written first 0.083 (20/25 fixed, confirmed; P(silence) 0.24–0.27); small cells 0.13.
+- Dev gold holds hidden silences on 10.9% of staff-bars (0.4% spelled forward) vs 1.1–1.5% in the main training sets (~50% forwards). No builder draws what its label hides.
+- 4x partial-voice pilot: P(silence) at 1,293 dev silences 0.57 vs plain 0.56 vs default 0.56; at silent-voice-first silences 0.27/0.27/0.27. Exposure did not move it.
+- GPU 27 min; peak memory 4.9 GB (scoring).
+
+## 2026-12-14 Crossing and interleaved voices: root causes (no training)
+Doc: https://claude.ai/artifact/FQfMKdBWcfc2QkzGYQ942T. Folder scratch/2026-12-14_pr_interleaved_voices/, code at f6bc9e4.
+Default reader (mix1207 + crop_model_own, --no-meter). Stored dev reads: scans new.E, stem-fixed renders render.E (95 faithful pages).
+
+Shapes by rule on gold (shapes.py): crossing at an onset, crossing a held note, interleaved, apart. Each is split by
+**partial voice** (a voice silent for part of the bar, no rest drawn).
+- **Crossing alone is not a cause.** With full voices, crossing bars get a wrong-voice head about as often as apart bars:
+  render 1/149 vs 0.1%, held-out 1.6–2.8% vs 1.9%.
+- **The failures need a partial voice.** 39 of the 40 render crossing failures have one. Crossing at an onset with a partial
+  voice is wrong-voice in 44% of render staff-bars (22/50) and 29% of held-out (12/42), against 17–18% for partial voices
+  that stay apart.
+- **The held-out gap is the mix.** Crossing-at-an-onset bars have a partial voice in 60% of dev bars but 14% of held-out.
+  Training has plenty of crossing with a partial voice (44–70% in the augmented sets); base pdmx and held-out have few.
+- **Cost:** crossing and interleaved staff-bars carry 0.515 of 3.02 pooled on scans and 0.378 of 1.41 on renders; 0.364 and
+  0.321 of that are on bars with a partial voice. Wrong-voice heads are 0.077 and 0.123 of it.
+- **On/off, the 40 render failures redrawn** (null 37/40 wrong-voice, control = both voices down an octave):
+  - onset crossings (22): control 15, crossing removed 8, silence drawn 17, both 8. The crossing is causal for about a
+    third; drawing the silence does not help.
+  - interleaved (13): control 11, silence drawn 5, crossing removed 7, both 2. Mostly the hidden-rest problem.
+  - 11 of 39 stay wrong-voice with both edits: unknown.
+- **Unknown, scan-only:** 10 interleaved full-voice bars are wrong-voice on scans, 0 on renders. 6 of them are one Spec 5
+  page (IMSLP853965 p014: a grace figure beamed into voice 2) and 2 are SIBLEY p009 (clef change).
+- **Not measurable on dev:** held-out stems drawn per pitch at a crossing, 14.7% vs 0.5% per voice. Dev renders draw stems
+  per voice.
+- Recommendation: 1 child review, on onset crossings with a partial voice (causes 1 and 3).
+
+GPU 9.7 min (8.1 of them in a full seq_pages pass, stopped as too slow at 2.6 pages a minute). Peak memory 7.1 GB
+(scoring Spec 5 under an 8G cap).
+
+### 2026-12-14: stem loose ends: one dev-gold renderer, render numbers rechecked on stem-fixed reads, shared-beams stem labels (diagnosis; no training)
+
+Times US Eastern. Work: scratch/2026-12-14_stem_loose_ends/ and scratch/dev_renders/. The user approved both tasks at about
+15:20. CPU only: no GPU, no new reads, no repo changes. Follows the stem Solution Review
+(https://claude.ai/artifact/BN4xHWen8ModSmMGmMAcag, scratch/2026-12-14_sr_stem_cue/).
+
+**One dev-gold renderer** (`scratch/dev_renders/`: `render.sh SET OUT [PAGE...]`; README says every dev-gold render uses it, and why).
+- `pitch_stems.py`: the rule of voice_edits.stems_forced "bypitch". `gold_xml.py` and `render_pages.py` take an output folder.
+  `code/` is `git archive 450db04 eval train`. `counts.json` holds the stored bars per system.
+- Check: with the 12-11 Polish gold that the stored renders drew, Polish 003, Polish 005 and Spec 5 31761040752289__195
+  come out **byte-identical** to the multi-voice review's stem-fixed PNGs, with identical layout.json. The gold MusicXML
+  differs only in music21's random part id.
+- The whole dev set was not redrawn. The README points to the stored stem-fixed renders and reads (stem_render/), and
+  notes the six faithful Polish pages whose gold changed in the 12-13 rulings: 022, 055, 057, 066, 070, 087 (slurs, plus
+  one voice-order swap on 022).
+
+**Pitch review's render-side grouping charge, on the stem-fixed reads** (its pitch_charges.py and causes.py copied; its
+scorer and gold of f6bc9e4; 95 faithful pages; paired 95% page bootstrap). The control "nostem" re-reads the same
+voice-number renders with the same 450db04 code as the stem-fixed reads. It reproduces the review's rows exactly
+(difference 0.000 on every row).
+
+| render-side charge | voice-number stems (review) | pitch-convention stems | paired change |
+|---|---|---|---|
+| grouping (mis-paired), pooled | 0.069 [0.038, 0.106] | **0.041** [0.024, 0.064] | **-0.029** [-0.061, +0.000] |
+| grouping, Polish / Spec 5 | 0.054 / 0.085 | 0.025 / 0.056 | -0.028 / -0.029 |
+| of which notes of different onsets paired | 0.028 | 0.014 | -0.014 [-0.033, +0.002] |
+| of which a rest paired with a note | 0.015 | 0.007 | -0.007 [-0.022, +0.003] |
+| undo of pitch charges on pairs at different onsets | 0.052 | 0.029 | |
+| pitch, all axes | 0.134 | 0.105 | -0.029 [-0.067, +0.006] |
+| state / name / accidental | 0.036 / 0.016 / 0.012 | 0.039 / 0.013 / 0.013 | each within ±0.003 |
+
+The Solution Review projected about 0.035. The fall is 42%, all of it in the grouping axis. Grouping charges went from 209 to 125.
+- Not covered by the stored reads: the 44 pages with a cross-staff beam print fix (the review's "all 139 pages" render
+  pitch of 0.152). The stem-fixed set holds only the 95 faithful pages.
+- Not covered either: the review's edit-test reads (clef, grace, degrade, placebo), which drew voice-number stems.
+- Not recomputed, though the stored reads would allow it: its head-level redraw split (scan 0.164 / 0.012 / 0.025) and
+  the 0.87% against 0.15% head rates.
+
+**Other render-based numbers that depend on multi-voice stems** (other_numbers.py, eng/stem_nets.py; pinned scorer; 95
+faithful pages; stem - nostem paired):
+- render_vs_scan (12-11):
+  - clean total on faithful pages: 1.60 (12-11 renders); 1.518 with stems by voice number; **1.400** with stems by pitch.
+    The share of the scan falls from 65% to 57%.
+  - Error kinds that move: beam 0.064 → 0.030 (**-0.034** [-0.065, -0.010]), pitch 0.134 → 0.105 (-0.029 [-0.070,
+    +0.006]), hidden tuplet missed 0.140 → 0.119 (-0.021), hidden tuplet extra 0.050 → 0.036; voice 0.253 → 0.262 and
+    notes missed/extra 0.344 → 0.334, both unresolved.
+  - Its aug and short looks and its all-pages rows have no stem-fixed reads: not recomputed.
+- engraving_vs_music (12-13), by undo:
+  - music / engraving 1.518 / 0.944 → **1.400 / 1.063**.
+  - By kind, music gain: beam 0.064 → 0.030 (-0.034 [-0.065, -0.011]); hidden tuplet 0.200 → 0.162 (-0.038 [-0.101,
+    +0.013]); pitch 0.135 → 0.108; voice 0.260 → 0.277 (+0.017 [-0.099, +0.178]).
+  - The engraving shares grow by the same amounts: pitch +0.073 → +0.100, beam +0.051 → +0.085, hidden tuplet +0.061 → +0.099.
+  - Its all-pages rows (139) are not covered.
+- render_root_causes (12-13), each class's membership fixed (the 12-11 classes):
+  - voices on a staff 0.336 → **0.175** (-0.160 [-0.287, -0.064]; reproduces the multi-voice review);
+  - unknown cause, symptom pitch 0.116 → **0.061** (-0.055 [-0.128, -0.000]);
+  - partial voices 0.413 → 0.416 (+0.004 [-0.126, +0.210]): **unchanged**;
+  - notes between the staves, grace notes, clef change: within ±0.011;
+  - bars outside every class 0.184 → 0.281 (+0.098 [+0.004, +0.190]). Nearly all of it is Spec 5, much of it the one
+    unstable Czerny page.
+  - The table's classification itself (guided decodes) and its edit tests were not redone: they need new GPU reads.
+
+**Shared-beams cross-staff stem labels.**
+- Code (train/seq/shared_beams.py, `across`): the moved notes lose `<stem>`. OLiMPiC's Linearizer writes `stem:` only where
+  `<stem>` is present and differs from the voice's last stem word. So a moved note's label inherits the stem of the run
+  note before it, while Verovio picks the drawn stem.
+- By eye, 20 seeded crops with a moved note (`shared_beams/look/uniform_*.png`), 86 moved notes: 85 drawn as labelled,
+  1 not (pdmx 019805/s1 bar 2: B4 labelled down, drawn up).
+- At scale, all 12,675 samples of the four `*_shared_beams_full_arcs2` sets (`moved_stems.py`). Each label is redrawn by
+  Verovio with the moved notes stemless, and each drawn stem is read from the SVG.
+  - 5,184 samples hold 31,808 moved notes.
+  - The redraw's stem differs from the label on **168 of 31,691 (0.53% [0.46, 0.62])**, in 103 samples (2.0% of the
+    samples with a moved note). It finds no stem on 117 notes.
+  - The redraw's own noise, measured on run notes that keep an explicit stem: 0.25% [0.20, 0.31].
+  - By eye, 10 seeded disagreeing samples: 10 notes really differ in the training crop, the redraw was wrong on 2, and 3 are unclear.
+  - So about 0.4–0.5% of moved notes carry a wrong stem word: about 140 notes in about 100 samples, roughly 0.03% of
+    the mix's samples.
+- Where it happens: the run note before the moved one stems toward the other staff, so Verovio puts the beam between
+  the staves, and the moved note stems toward that beam, the other way from the inherited word.
+- Base rate: in pdmx_xs_rests_arcs2, which shared_beams never touches, 30 of 56,727 samples hold such a group.
+- **Fix (not applied):** keep the moved notes' `<stem>` (delete the removal in `across`), or set each to its run's stem.
+  The label then states what Verovio is told to draw, by construction. Writing Verovio's drawn direction into the
+  label would need the SVG at build time, which is more code for the same result. The size is too small to justify a
+  rebuild of its own: take the fix with the next rebuild of the four sets.
+
+Peak memory: 6.6 GB (pitch_charges, Spec 5); scoring 4.7 GB, undo 6.2 GB, renderer 2.1 GB, shared-beams redraw 1.2 GB.
+Each ran under an 8 GB cap. Scoring ran under score.lock with 4 jobs.
+
+A first scoring pass failed on every page: the frozen scorers had no NW_DATA. Its rows are kept in failed_first_run/; lib.sh now sets NW_DATA.
+
+## 2026-12-14 Solution Review: silent voices the print does not draw (phase 1 draft, no results yet)
+
+Asked for by the user on 2026-12-14 at about 16:50 ET. Doc: https://claude.ai/artifact/6C3ekCuZX9EnjAfc8HRKTy. Folder: scratch/2026-12-14_sr_silent_voices/.
+
+- Covers two Problem Reviews: hidden rests (https://claude.ai/artifact/PC2RT5XNJxxwKcdfwm4nje; causes late start, silent voice written first, both ends or mid-bar, end filled) and crossing/interleaved voices (https://claude.ai/artifact/FQfMKdBWcfc2QkzGYQ942T; onset crossing over a silent voice, interleaving over an unseen silence). Hocket (awaiting a ruling) and 3+ voices are out of scope.
+- Phase 1 only: seven candidates (silence-free target with counting restoring the silence, in two variants; drawn "ghost" rests in training images; failure-shaped training data; the silence placed after the reader; one spelling and voice order; a column-major label; live with it) and ten key questions (Q1-Q10), awaiting the user's review before any answer.
+- No training, no GPU, no repo change. Peak memory: negligible (no heavy step).
+
+### Addendum 2026-12-14 ~17:50 ET: phase 2 (approved by the user ~17:10 ET)
+
+Doc updated in place (same link). Frozen code f6bc9e4 (code/, git archive). Default reader l_system_mix1207_100k, 95 faithful dev pages, the hidden-rests review's first-mistake judge.
+
+- **Onset buckets** (onset_buckets.py; per gold note on multi-voice staves, first-mistake rate, 95% page-resampled intervals): S sequential 0.8% [0.6, 1.2] renders / 1.9% [1.3, 2.6] scans; A after a hidden start silence 8.4% [4.1, 12.7] / 7.0% [2.9, 12.1]; A after a mid silence 2.5% / 2.1%; E before a hidden end silence 9.4% [3.8, 16.1] / 12.8% [4.9, 22.4]. A failures are length/onset errors (renders 18 of 26), not wrong-voice heads (1). E: 6 of 20 scan failures fill the silence with another voice's head, 5 write a drawn rest. In count S still dominates (A+E = 41 of 132 render, 42 of 239 scan first mistakes). Unplaceable departures counted LOUD (35 render, 81 scan).
+- **x-alignment shift test** (arms.py: canonical renderer, notes moved 1.5 interlines in the SVG; null pixel-identical to the stored render on 56/59 pages, 3 changed with the 12-13 gold rulings left out): the reader does not size a silence from alignment. Moving the next head: P(length) 0.58 → 0.57, top-1 changed 1/25, P(next head) 0.79 → 0.52. Moving the partner: nothing changes (0/25).
+- **Ink** (Q9, 239 in-scope silences): a 25% grey rest is already read as a drawn rest (top opener 62%; 82% at full ink); P(print-object:no) 0.45 → 0.21 → 0.10.
+- **Spelling** (question c): P(next head) 0.78 vs 0.78 and P(length) 0.62 vs 0.61, hidden vs forward; continuations differ (49% vs 77% scans) because the hidden rest's staff word is misnamed at 40% of start silences; the reader already writes ~85% of leading silences as forwards.
+- **Q4 headline** (scan reads transformed, paired by page, other pages 0): B +0.011 [0.005, 0.018], gap +0.033 [0.023, 0.043] pooled, both worse.
+- **Counting** (Q3/Q4): stripping silences (A) is uniquely right for 10% of gold voices and breaks 62-65 in-scope read bars; length-free marks (B) 70% unique, and fix 0-3 / break 6 bars on reads; the gap step fixes 1-5 / breaks 3-4.
+- **Q1**: in-scope wrong scan bars 0.364 pooled; the silence's own family (space) 0.014, note missed/extra 0.093, voice 0.048, hidden tuplet 0.063.
+- **Q2** (20-page gold edits): deleting hidden rests +0.535 pooled [0.295, 0.851]; respelling as forwards +0.125 [0.004, 0.344]; drawing them +4.59 [2.54, 6.97]; dropping end silences ~0.
+- **Positions and training** (facts.py): dev start 253 / mid 397 / end 339 stretches, 30% of voices with 2+; the pool and mix sets are not short of start silences with full partners (63-94%); mid silences in training are mostly shared_beams hockets.
+- **Recommendation: candidate 2.8, pairwise alignment** (the next head after a start/mid silence names its partner `with:PITCH`, a certain post-step computes the silence; written only where the rule reproduces gold: 88% of in-scope start/mid silences). Carried on the next base-model run, judged on the A-bucket rate; alone, 2.7. Expected −0.04 pooled [−0.07, 0.00], below seed noise.
+- GPU: 9 runs, 7 min total (gpu_minutes.log). Peak memory: scoring 6.7 GB, probe 4.4 GB, arms 2.4 GB, facts/transforms < 1 GB. No training, no repo change.
+- **Relational onsets** (the user's widening of 2.8, anchors.py on dev gold): after a start silence, a head of another voice sits at the A note's onset 72% of the time (mid: 21%, mostly hockets); `with:PITCH` repairs to gold's onset for 163/243 start and 80/391 mid A notes (93-98% of those with a head); `sync:up/down` only 5-7% (repair cannot see columns); voice/event pointers need counting; anchors on every note add 6.7% to the target. Round trip lossless on 183/195 anchored bars (the rest chain through a partial voice: builders anchor only bars that round-trip). Anchors shorten dev targets by 0.7%.
+- Also published the mechanism into both Problem Reviews (hidden rests section 3a; crossing section 3.2a, where onset crossings fail at sequential notes, 6% per note on renders, while interleaved bars fail at the note after a start silence, 11%).
+
+### 2026-12-14 Problem Review: turn-taking figures (hockets)
+
+Review: https://claude.ai/artifact/XMcAAsZPoJN5gubxuPFDuh. Work in scratch/2026-12-14_pr_turn_taking (code frozen at f6bc9e4).
+Reader: the default (l_system_mix1207_100k + crop_model_own), stored scan reads, edit-test reads `--no-meter`. CPU and 2 GPU minutes; no training.
+
+- **Cost.** Turn-taking bars (rule on dev gold: two voices that never sound together, each sounding in the other's silence, with at least one handoff) cost 0.586 [0.302, 0.944] pooled points (Polish 0.162, Spec 5 1.009), on 419 bars of 61 pages. By kind:
+  - shared beam: 0.173;
+  - two-voice with rests drawn: 0.171;
+  - hidden, across staves: 0.149;
+  - hidden, same staff: 0.093.
+- **Edit test** (clean renders, one condition changed per arm):
+  - Op.38 p005–007, 53 bars, notes moved onto one staff: dropped bars fall from 18 to 3.
+  - Op.38, beamed as one voice: read as drawn in 36 bars, against 1; dropped bars fall to 10.
+  - Op.38, every silence drawn as a rest: worse; wrong onsets go from 7 to 34.
+  - Czerny p046: drawn as one line, 0 of 106 figure notes are missing. With the voices stemmed apart as the scan draws them, 77 are missing; with the chords also taken out, 49; with rests also drawn, 69.
+- **Gold question.** Merging the hidden pairs into one voice:
+  - pooled change −0.024. Czerny p046 (−0.061 on the Spec 5 mean) is all of it, and that page's print draws two voices stemmed apart, so gold is right there.
+  - Op.38 p005–007: unchanged, because the scorer splits voices by staff.
+  - Held-out: 011232 falls from 7.130 to 5.408 (its label splits one printed line); 011207 moves only from 16.711 to 16.460.
+- **Training convention.** Across the staves, training labels write the figure as one voice 6 to 25 times as often as two. For example, the shared_beams sets have 145–170 one-voice bars per 1,000 against 6–7 two-voice. Dev gold always writes two voices. The scorer splits voices by staff, so the conflict costs little.
+- **Unknown causes:** the shared-beam figures (pages never judged) and the drawn-rest pairs that lose a voice.
+- **Recommended child reviews:** shared-beam figures; voices stemmed apart on one staff.
+
+### 2026-12-14 20:05 ET - Problem Review: a figure handed across the staves, rests hidden (child of turn-taking)
+
+Doc: https://claude.ai/artifact/2hgK3EfEjgbWcAtdTETdLR (scratch/2026-12-14_pr_turns_across_staves). Single reader, --no-meter, frozen f6bc9e4.
+
+- Size: 111 dev bars on 21 pages, 0.149 [0.036, 0.312] pooled on scans (Polish 0.011 / Spec 5 0.288); on the 8 faithful pages 0.121 on scans, 0.081 on clean renders. By eye: the lone form (Op.38 p005-008, lone flagged 16ths handed to the treble staff) 59 bars, 0.115; whole beamed groups handed across (Op.102 p005 and 10 others) 43 bars, 0.024; not a figure 9 bars, 0.010.
+- Cause (edit test, Op.38 p005-007, 53 bars, 835 figure notes): the lone flagged note joined to nothing. Drawn under a beam between the staves with the staff change kept, missing notes 191 -> 18, dropped bars 18 -> 2. Staff change removed but note still flagged: 183 missing (drops become timing errors), so the parent's staff-change cause is not a cause. Melody removed: 200. Read noise between near-identical drawings: about 65 notes.
+- Mechanism: never written on the wrong staff. Lost lone notes are skipped (the next bass note written in their place; on the clean render, teacher-forced top-1 is the next bass note at 40 of 155 lone steps) or replaced by a hidden rest with no treble voice following (scans). Written inside the bass voice (training's one-voice form) they are lost 0 of 44 times; layer-1 attention then stays on the bass staff (93% of steps).
+- Training: lone flagged excursions 0.9 per 1,000 training bars (about half false positives by eye) against 30 per 1,000 lone beamed; dev gold 34.8. No held-out instance.
+- Recommendation: 0 child reviews; next step is a Solution Review (synthetic lone flagged cross-staff notes).
+- GPU 7.5 min; peak memory 1.9 GiB (probe).
+
+### 2026-12-14 Problem Review: voices stemmed apart on one staff
+
+Review: https://claude.ai/artifact/7z4yjW2dhGLDiMQZLucVpv (child of the turn-taking review). Work in
+scratch/2026-12-14_pr_stemmed_apart (code frozen at f6bc9e4). Reader: the default, `--no-meter`. 36 GPU minutes; no training.
+
+- **Render fix.** dev_renders/pitch_stems.py now stems apart two voices that take turns. Before, with 3+ voices, every
+  voice but the highest was stemmed down, so Czerny p046's two figure voices drew as one line. On the 139 dev pages only
+  Czerny p046 b0-7 changes. Check pages (Polish 003, 005, Spec 5 195) are byte-identical. Known and left alone: the
+  mean-pitch up voice is wrong in Polish 012 b9 (chords against a figure).
+- **Size.** By rule on gold and then by eye: 22 bars of the form on 3 pages (Czerny p046, Czerny p071, Heller Op.45
+  p048). They cost 0.129 [0.000, 0.375] pooled points on scans, Czerny p046 0.116 of it. 40 more bars are beams across
+  the staves (0.067, for the shared-beam child).
+- **Transfer.** Held-out PDMX pieces in training's same-staff form read well: 136 of 149 instances as drawn, 3.5% of
+  notes missing (Czerny: 73%). Czerny's form differs. It opens off the beat (100%; training 5%), each voice has one beam
+  over 2+ beats (100%; 5%), there are chords on the staff (100%; 2%), and the voices are 2 steps apart (7). Both of the
+  first two occur together in 17 of 4,654 training instances.
+- **On/off (Czerny p046 b0-7, clean render, figure notes missing):**
+  - as drawn: 77 of 106;
+  - training's beams, rests, uncrossing and no chords: 87;
+  - plus an on-beat opening: 20 of 121;
+  - beams by beat + on-beat + no chords: 12 of 121;
+  - dropping any one of those three: 34 to 87;
+  - rests, crossing and spread do not matter.
+- **Unknown cause:** Czerny p046 b8-13 (0.047), where the lone flagged 16ths stemmed up are dropped; and Czerny p071
+  (0.013).
+- **No child reviews.**
+
+## 2026-12-14: Problem Review, shared-beam figures (child of turn-taking)
+
+Doc: https://claude.ai/artifact/RKaygujQVi5ChbzUu8CKKS. Folder: scratch/2026-12-14_pr_turns_shared_beam. Code f6bc9e4 (git archive),
+default reader l_system_mix1207_100k average_100000 + crop_model_own, `--no-meter`, single reader.
+
+- Size: bars with a figure handed between the hands under one beam across the staves cost 0.173 pooled on 148 bars
+  of 33 pages (Op.53 p017 0.067). On the scan, 51 of those bars fail (dropped or timing; 0.110).
+- These pages had no clean render because a MusicXML <beam> belongs to one voice, and gold writes the figure as two voices.
+  The figure written as one cross-staff voice breaks Verovio 6.4's MusicXML import (chords lost). print_beams.py draws
+  the print's beam in MEI instead: 239 of 263 beams fixes drawn, 141 of 148 bars drawn as printed, checked by eye on 9
+  pages. With no fix marked, the render is pixel-identical to the canonical one. Gold and labels are unchanged.
+- Scan against the print render (137 bars judged on both): 38 fail on the scan only (0.075), 9 on both (0.022), 7 on
+  the render only (0.009), and 83 on neither (0.029, charges for slurs and rests). The reader reads the figure right on
+  a clean render: 16 of 139 bars fail there.
+- The canonical render (flags) fails 101 of 139, against 16 for the print render: the print's beam helps the reader.
+- Arms on the 10 pages where print fails:
+  - one_staff (no crossing) fixes 8 and breaks 11;
+  - no_chord fixes 4 of 16 and breaks 1;
+  - scan_tones (Op.53 p017 in the scan's grey and grain) fails 3 of 29 (print 4, scan 29).
+  So contrast and grain are ruled out. The staff gap is ruled out by data (Op.53 9.6 against 10.3 interlines; Op.85 p001
+  at 9.8 fails nothing).
+- Label convention: the reads already write the figure as one voice across the staves (80 of 93 scan bars). The scorer
+  doesn't charge it, and merging gold makes the score worse by 0.020 pooled.
+- Unknown: Op.53 p017 scan-only (25 bars, 0.057; symptom: the alternation of chords and A#3 misread, chord notes
+  dropped) and 13 other scan-only bars (0.019; Op.85 p002 system 0 read off the beat). Not tested: the engraving's shapes
+  (head size, beam thickness, chord-stack spacing). Not read for lack of GPU budget: no_third, wide, up, engraver
+  (renders built).
+- GPU 34.7 min (gpu_minutes.log). Peak memory: 1,847 MiB per read, 300–400 MiB per render page, 2,394 MiB for one
+  early pooled render run (killed).
+
+## 2026-12-14 Solution Review: turn-taking forms the builders never draw (phase 1, no training)
+
+Approved by the user on 2026-12-14 at about 21:00 ET. Covers the across-staves review's causes 3.1/3.2 (lone flagged note on the
+other staff; Op.38, 0.115 pooled) and the stemmed-apart review's 3.1 (beat-straddling figure; Czerny p046 b0-7, 0.069) and 3.2
+(lone flagged 16th stemmed up, unattributed; 0.047): 0.231 pooled in scope. Doc: https://claude.ai/artifact/97P7u5Bpf1MKgeyVUVDT1y.
+Folder: scratch/2026-12-14_sr_turn_forms.
+
+- Solutions listed: shared-beams extension (across flagged, off-beat, beams over beats, third voice kept, lone flagged voice),
+  real-form mining from PDMX and training sources, synthetic figures in synthetic_bars, mix weights, label convention (one voice
+  vs voice per stem group, a choice inside the others), live with it.
+- Eleven key questions (Q1-Q11): real-instance counts, prototype repro on ~200 GPU-read systems, mechanism match, label cost,
+  expected gain against seed noise 0.09-0.15, why exposure differs from the failed 4x partial-voice pilot, the shared_beams
+  Retrospective, guardrails, set size, the sibling rests-drawn review, builder acceptance rates.
+- Phase 1 only: no answers yet; waits for the user's review. No GPU, no training, no repo changes.
+
+### 2026-12-14 — Problem Review: two voices take turns, rests drawn (child of the turn-taking review)
+
+Doc: https://claude.ai/artifact/3fRE39tJKvF6k1CdKe17yL (scratch/2026-12-14_pr_turns_rests_drawn/doc.md). Single reader
+(l_system_mix1207_100k + crop_model_own), `--no-meter`, frozen code f6bc9e4. No training, no repo changes.
+
+- **Size (scans, pooled OMR-NED on the pair voices less the label floor):** 0.171 [0.053, 0.323] on 148 bars of 22 pages.
+  Czerny p046 b8–13 0.060 (6 bars; b0–7 are charged under "hidden, same staff"); 138300 p014 0.027 (24 bars);
+  Czerny p039/p049/p071 0.051 (18 bars); 17 other pages 0.033 (100 bars).
+- **Pairs:** on scans 97 of 132 read as gold, 15 late (timing), 20 dropped — 16 of the dropped on Czerny p046. The parent's
+  "35 a voice missing" lumped timing with dropped; 138300 p014 drops nothing (10 late). Renders: 138300 23 of 24 as gold,
+  Czerny p046 0 of 20. Held-out PDMX renders (land_meter): 285 of 346 pairs as gold (82%), like dev renders off p046 (81%).
+- **Cause 1, graces stemmed down in a voice sharing its staff (138300 p014):** the scan draws the middle voice's grace 32nds
+  stems down; the reader writes them as plain 32nds and the 8th lands a 16th late. Edit `grace_down` on the clean render:
+  as gold 23 → 6 of 24, timing 0 → 18. Teacher-forced p(`grace`) at the first middle-voice grace: 0.00–0.04 (scan,
+  grace_down) vs 0.72–0.93 (null). Training: 0 of 367 graces in a staff-sharing voice are stemmed down.
+- **Cause 2, lone flagged voice beside a busy figure (Czerny p046 b8–13):** the upper voice (one flagged 16th per beat over
+  the lower voice's triplet pairs) is dropped on scan and render. Edit `no_lower`: missing flagged pitches 24 → 8 of 24
+  (the rest late: hidden-triplet counting). `rests_hidden` (17 of 24) and `tuplets_shown` (24 of 24) do not help. Training:
+  2 such bars in 295,608.
+- **Ruled out:** drawn rests (hiding them hurts 138300: 23 → 1 of 24), main-note stem direction, hidden tuplet numbers,
+  rarity of the kind in training (20.65 rests-drawn pairs per 1,000 bars).
+- **Unknown:** Czerny p039/p049/p071 (lower voice lost or late on the renders, 0.051); recommended as 1 child review.
+- GPU 10.3 min (17 holds); peak memory 1.76 GB.
+
+## 2026-12-14 Solution Review: turn-taking forms the builders never draw (phase 1 + phase-2 evidence; no training)
+
+Approved by the user on 2026-12-14 at about 21:00 ET. Phase 1 is not yet reviewed by the user; phase-2 measurements were run
+at the coordinator's request while the user was away, and no solution is chosen. Doc: https://claude.ai/artifact/97P7u5Bpf1MKgeyVUVDT1y.
+Folder: scratch/2026-12-14_sr_turn_forms. In scope: Op.38's lone flagged note across the staves (0.115 pooled), Czerny p046's
+beat-straddling figure (0.069) and lone flagged voice (0.047-0.060, now with on/off evidence from the rests-drawn review);
+candidate addition: graces stemmed down beside another voice (138300 p014, 0.027).
+
+- Real instances (Q1): in 16,875 training-eligible PDMX scores (611,362 bars) the lone flagged form across the staves is written
+  in 166 bars (0.27 per 1,000; 38 pieces, top 3 pieces 52-64%); Czerny's full form in 21 bars (mostly hymn settings). Dev gold:
+  34.8 per 1,000. Mining real scores cannot supply the forms.
+- Prototypes (Q2, Q3): four new shared_beams forms (scratch only) drawn from held-out PDMX scores, 282 crops read by the default
+  reader (meter_reads clean, under 1 GPU minute). Figure notes missing: across_flagged 52.1% [38.7, 63.8] vs existing across
+  20.5% [9.4, 33.3]; offbeat_long 71.3%, czerny 74.2% vs existing same-staff 13.7% [6.5, 23.6]; lone_voice 40.8%. Mechanism
+  matches dev for across_flagged (lone notes skipped: 29 of 89) and the off-beat forms (two voices read as one: 39 of 64,
+  35 of 57); lone_voice loses both voices alike, unlike dev (needs the triplet-pair drawing).
+- Labels (Q4): keep today's conventions (one voice across the staves costs 0.000 on Op.38; two voices on one staff).
+- Supply (Q11): each new form can take 9-42 bars per 1,000 of PDMX, from 511-1,635 scores (existing across: 15 per 1,000).
+- Estimates: dev gain 0.07-0.17 pooled if taught (Spec 5 only), inside one seed's noise: judge on the targeted measure
+  (dev figure notes missing on these bars + held-out prototype cells, about +/-10 points per form). Dose about 2-3k systems a form.
+- Q7 waits on the shared_beams Retrospective (held-out: +28 / +50 points of bars right with the sets).
+- Peak memory 3.4 GB (Q1 count); GPU under 1 minute. No repo changes.
+
+- 2026-12-14 21:30 ET follow-up (stemmed apart): the fixed-stem render costs 0.107 [0.000, 0.321] pooled on the form (Spec 5 0.214), against 0.129 on scans and 0.138 on the old render. Czerny p046 b0–7 now cost 0.069 on the render, the same as on the scan; the old rule charged 0.098 because it drew the two voices as one line. The first scoring run failed (NW_DATA not exported, page charged 100) and was rescored; size.py now stops loudly on an error row.
+
+## 2026-12-14 Retrospective: shared_beams figure sets (cause 3.3, "beam count differs, head right")
+
+Doc: https://claude.ai/artifact/2vEwQgj6v54G8yKGddjYsk (Problem Review QsA41QUjGnYogbyGovQ8vh, Solution Review EnGJcM5d8wrGHRZ4QpZJm1).
+Work: scratch/2026-12-14_retro_shared_beams (README.md). No training; no dev rereads. Code frozen at f6bc9e4.
+
+**Verdict: Keep, with follow-up.** The sets teach the figure on held-out renders. On dev the cause did not move because of them.
+
+Dev method: stored greedy own-crop reads (12-04 layouts), each written by f6bc9e4's page rules with counting off, scored
+with Voicing + whole page on 12-13 Polish print gold and frozen Spec 5 gold. Pooled = mean of the sets; paired page bootstrap.
+Pooled numbers are counting-off numbers, not the headline.
+
+| Reader | Sets | Polish | Spec 5 | Pooled | 3.3 beam units | Op.53 p017 5 bars | Czerny p046 b7 | Shared-beam slice |
+|---|---|---|---|---|---|---|---|---|
+| dpo_control | no | 2.807 | 3.851 | 3.329 | 12 | 162 | 73 | 0.183 |
+| l_system_100k s0 | no | 3.111 | 4.744 | 3.927 | 8 | 160 | 57 | 0.239 |
+| l_system_100k s1 | no | 3.269 | 4.436 | 3.852 | 0 | 218 | 58 | 0.221 |
+| l_system_100k s2 | no | 2.863 | 4.615 | 3.739 | 8 | 149 | 63 | 0.225 |
+| mix1202 | yes | 2.772 | 4.242 | 3.507 | 8 | 126 | 58 | 0.203 |
+| mix1207 | yes | 2.730 | 3.648 | 3.189 | 9 | 146 | 58 | 0.173 |
+| mix1210 | yes | 2.633 | 3.763 | 3.198 | 6 | 143 | 58 | 0.184 |
+
+- The class recount reproduces the review on its own reads (dpo_control beam 4, 11-24 scoring): 28 units, 15 / 3 / 10.
+  Before the sets it was already 0-12, because the extra_beams_dropped rule was removed (11-30) and crop E landed.
+- Shared-beam slice, mix1202 minus s0 / s1 / s2 / dpo: -0.036 [-0.109, +0.034], -0.018 [-0.088, +0.057],
+  -0.022 [-0.098, +0.038], +0.020 [-0.032, +0.081]. No interval excludes 0.
+- Pooled, mix1202 minus s0 / s1 / s2: -0.420 [-0.719, -0.136], -0.345 [-0.612, -0.076], -0.232 [-0.519, +0.055].
+  This is the whole 12-02 mix (+10.1% new data, augmentation fix), not the sets.
+- Czerny p046 bar 7 is about 41 voice units (second voice dropped) for every reader. Op. 53 bar 6 is 5 units under
+  mix1202 alone; the later readers don't keep it.
+
+Held-out: the training builder's `--shared-beams` on 624 held-out PDMX scores gave 396 crops (294 across bars, 469
+same-staff, 880 other). Greedy reads; percentage of bars exactly right:
+
+| Reader | Across | Same staff | Other |
+|---|---|---|---|
+| dpo_control | 2.4 | 0.0 | 49.4 |
+| l_system s0 / s1 / s2 | 4.4 / 4.4 / 3.4 | 0.0 / 0.0 / 0.0 | 55.8 / 51.9 / 52.7 |
+| mix1202 / 1207 / 1210 | 32.7 / 31.6 / 33.7 | 50.1 / 52.0 / 51.4 | 60.2 / 60.5 / 60.0 |
+
+- mix1202 minus s0: across +28.2 [+22.0, +34.8], same staff +50.1 [+43.6, +56.7], other +4.4 [+2.1, +6.7].
+- Later mixes are within +-2 points.
+
+Confounds:
+- No pair differs by the sets alone: mix1202 also has broken beams, accents and the augmentation fix.
+- There is one seed per mix recipe. The seed spread is 0.19 pooled and 149-218 units on Op. 53's bars.
+
+Follow-up:
+- Czerny's form: Problem Review "voices stemmed apart on one staff" (https://claude.ai/artifact/7z4yjW2dhGLDiMQZLucVpv).
+- The non-Op.53 0.106 of the slice: "Problem Review: shared-beam figures" (in progress).
+- The moved-note stem-label fix goes in at the next rebuild.
+
+Resources:
+- GPU: 8.1 min under gpu.lock (held-out reads only).
+- Peak memory: 5.3 GB (ned_costs, Spec 5) under an 8 GB cap; held-out build 1.25 GB.
+- Scoring: about 2 h 10 min at 4 jobs.
+
+## 2026-12-14 Solution Review "turn-taking forms": prep work before the user's review (no training, no choice)
+
+Run at the coordinator's request while the user was away; CPU plus one short GPU read. Doc (updated, still no solution chosen
+and no pilot design): https://claude.ai/artifact/97P7u5Bpf1MKgeyVUVDT1y, version 1797301650-28ff. Folder:
+scratch/2026-12-14_sr_turn_forms (README steps 7-10).
+
+- across_flagged fixed (v3, scratch prototype): runs cut to whole beats, each home beat stays beamed (no single flagged notes
+  left on the home staff), the moved note at most 1 ledger line on the other staff. Diagnosis of the stricter rule over 3,000
+  scores / 8,093 runs: 3,889 had under 2 whole beats and 2,571 needed 3+ ledger lines. v3 draws 43 systems from the 624
+  held-out scores at up to 4 a score (v1: 36 at 1). Read the same way: 52.5% [41.3, 63.0] of figure notes missing (v1 52.1%,
+  existing across form 20.5%); lone notes kept 53, skipped 34, absent 29, other pitch 17 of 133, mostly the dev skip.
+- lone_triplet (new; Czerny p046 b8-13's drawing: drawn rest + beamed triplet-16th pair stemmed down, lone flagged triplet 16th
+  stemmed up): 55.4% [40.2, 67.8] missing on 40 crops. The reader now drops mainly the flagged voice, as on dev: 76 of 91
+  flagged notes missing (84%) against 253 of 503 in the triplet voice (50%); dev: 24 of 24 against 16 of 96. The plain
+  lone_voice form (no triplets) lost both voices alike (33% / 44%).
+- By eye (docs/TRAINING_DATA_CHECKS.md), 20 crops each of across_flagged v3, offbeat_long, czerny, lone_triplet: 0 label
+  mismatches in 76 strips cut cleanly (4 failed cuts are the checking tool's barline count at repeat/double bars). Drawing
+  problems to fix before any set is built: czerny where another voice on the staff stems the same way (014519: bass quarters
+  sit on the form's lower beam, 3 of 17; 3 more crowded); lone_triplet in 20 of 20: the lower voice's rest at the lone note's
+  onset is pushed above the lone note's flag, unlike the dev print. logs/eye_crops.md.
+- GPU: 2 reads, 13 s total under gpu.lock. Peak memory 1.6 GB (reads); whole review peak 3.4 GB (Q1 scan).
+
+## 2026-12-14 Solution Review "turn-taking forms": second prep round (no training, no choice)
+
+Run at the coordinator's request while the user was away. Doc: https://claude.ai/artifact/97P7u5Bpf1MKgeyVUVDT1y, version
+1797302128-e43b. Folder: scratch/2026-12-14_sr_turn_forms (README steps 11-13).
+
+- czerny v2 (scratch prototype) takes a staff only where exactly one other voice sounds during the run (three or more voices
+  refused) and that voice starts no note while the run plays, as Czerny's held bass does. A first rule, refusing only
+  same-direction stems at the same onset, still let neighbouring-onset notes sit on the form's beams (014519, 016415).
+  - Result: 19 systems from 8 of the 624 held-out scores, 011108 alone giving 5 (v1: 37).
+  - Read the same way: 69.4% [60.4, 80.6] of figure notes missing (v1 74.2%); the two voices are read as one in 23 of 35
+    pairs, as on dev.
+  - By eye: 12 strips, 0 label mismatches, no collisions.
+- lone_triplet v3: each of the pair's drawn rests is placed explicitly four steps below the lowest of the lone note and
+  the pair (MusicXML display-step/octave; at 2 steps the rest's hook still touched the lone notehead). Labels unchanged.
+  - By eye: 12 strips, 0 mismatches, rest under the lone note in every strip.
+  - Read: 58.1% [43.0, 70.1] missing. The flagged voice is missed in 78 of 94 notes (83%) and the triplet voice in 276 of
+    515 (54%); dev is 24 of 24 against 16 of 96. The raised rest was not why the busy voice is lost (v2: 84% / 50%).
+- GPU: 2 reads, 13 s under gpu.lock. Peak memory 1.6 GB (reads), builds 1.2 GB.
+
+### 2026-12-14 Problem Review: Czerny turn-taking, lower voice lost (child of "two voices take turns, rests drawn")
+
+Doc: https://claude.ai/artifact/VeH9LRZYvmMJXcUodtfoSM; folder scratch/2026-12-14_pr_czerny_turns/. Reader
+l_system_mix1207_100k + crop_model_own, --no-meter, code f6bc9e4. On/off edits of clean renders, pair outcomes
+(not scored).
+
+- Czerny Op. 821 p039 b8-14, p049 b8-11, p071 b8-14 cost 0.051 pooled on scans. 0.041 of it is one cause: the lower
+  voice falls silent with nothing drawn on its staff (an undrawn silence on the lower staff). Drawing those silences
+  removes the failure: p039 31 -> 0 of 98 pair notes lost (7/7 pairs as gold); p071 20 -> 0 of 362, and drawn as the
+  print draws it (cross-staff chords on one stem and beam) 48 -> 0. p049: b10 fixed, b8-9 not (unknown, 0.004).
+  p071 b11-13 fail on the scan only (unknown, 0.006).
+- The siblings' causes do not apply: no beam spans 2+ beats (beat-straddling); beaming the render's flags (lone flagged
+  note) and showing triplet numbers change nothing beyond noise; removing p039's third voice changes nothing.
+- Probe: at the silence, the reader puts the voice's next pitch on top (p071 b9: B3 0.56 against the hidden rest 0.33,
+  then 0.00).
+- Training has the form in 10.7 bars per 1,000 (mostly the cross_staff_rests sets, 102/1,000) against 37 (Polish dev)
+  and 55 (Spec 5) in dev gold. Held-out clean PDMX: 196 of 448 notes on such staves read (44%), against 96% elsewhere.
+- Same family as the hidden-rests review. No child reviews recommended.
+
+## 2026-12-14: Problem Review, shared-beam figures that fail only on the scan (child of shared-beam figures)
+
+Doc: https://claude.ai/artifact/B2x51hYndoWeGvNnEDkKeQ. Folder: scratch/2026-12-14_pr_shared_beam_scan. Code f6bc9e4 (git
+archive), default reader l_system_mix1207_100k average_100000 + crop_model_own, `--no-meter`, single reader.
+
+- Problem: 31 shared-beam bars (Op.53 p017 25, Op.85 p002 6) fail on the scan and read right on the parent's print
+  render: 0.066 pooled. Cause unknown after the root-cause recipe.
+- Op.53 p017 is bar-local and needs the whole scan bar: a scan bar pasted into the render fails 29 of 29; a render bar
+  in the scan fails 6 of 29 (paper placebo 6, render base 3); either half of a bar from the render reads right (13 of
+  29 against base 8). Thirds of a group are confounded by seam placebos (10-22 fail).
+- No single property switches it, both directions (scan fixes 0, render breaks 0-3): tones, binarization, bar widths,
+  beam-group placement, beam weight (gap, hollow, slab, grow), ink weight, head size, tilt, arcs, pedal marks.
+- Partial parametric repro: the render at the print's bar widths with heavy beams (grown + joined), taller heads and
+  bolder ink breaks 12 of 26 Op.53 bars, mostly with the scan's own missing pitches; 4 of 38 control bars (Op.85
+  p001/p002, Czerny p039); 3 at the render's own spacing; beams alone 8. Not a cause: the reverse on the scan
+  (beams opened, heads shrunk, ink lightened, at either spacing) fails 29 and 28 of 29.
+- Op.85 p002 system 0 (extra triplet group in the melody voice, bars 1-3 off the beat) needs all four scan bars of
+  the system and is a knife-edge: removing arcs or shrinking heads fixes it, removing arcs + pedal marks does not.
+  Bars 4-5 are bar-local; bar 19 depends on its neighbours.
+- Recommendation: no child review. Next: element-level alignment from the MEI's note positions, or a Solution Review
+  on algorithmic heavy-beam dense-figure augmentation (the repro brings back about half the failure).
+- GPU 22.5 min (9 batches). Peak memory 1,772 MiB per read batch (8 GB cap); variant builds 385-451 MiB.

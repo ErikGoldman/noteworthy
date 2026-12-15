@@ -2480,3 +2480,73 @@ No effect.
 **Conclusion:** not place drift. The one-note-off ends sit between chords about 1 il apart, which fits the 1 il end-move dose (3.12).
 
 GPU this round 6 min (118 tonight); peak memory 2.2 GB.
+
+### 2026-12-13 13:10 ET: slurs on clean renders broken down (Problem Review "Slurs on clean renders", https://claude.ai/artifact/FNYkrXEG2BAtuQzZc6epVc)
+
+Asked by the user: "Break down the perfect image slur errors." The default reader (l_system_mix1207_100k) loses 0.103 slur points per page on clean renders of gold (95 faithful dev pages). Work folder: scratch/2026-12-13_clean_slurs/.
+
+Each charge class was undone alone and the pages rescored (`undo_by.py`, `score_arms.sh`, `nets.py`, `split_pages.py`):
+
+| Cause | Measured [95% CI] |
+|---|---|
+| Render does not draw the break arc (42 of 42 such marks missed) | +0.018 [+0.011, +0.026] |
+| Within system, no listed property (not Rimsky) | +0.022 [+0.009, +0.039] |
+| Rimsky Night p011/012 (abbreviations written out, tiny arcs) | +0.008 [+0.000, +0.021] |
+| Crowded (nesting, shared chord, cross-voice) | +0.008 [+0.004, +0.013] |
+| Over a barline | +0.007 [+0.003, +0.012] |
+| Grace-note end | +0.007 [+0.001, +0.014] |
+| A tie inside the slur | +0.006 [+0.001, +0.013] |
+| Over a break, both halves drawn | +0.006 [+0.002, +0.012] |
+| Slur/tie confusion (other) | +0.0015 |
+| Extra | -0.003 |
+| Interactions | +0.012 |
+| Unattributed | +0.011 |
+| All undone together | +0.093 [+0.070, +0.118] |
+
+- **Not mostly shared with scans.** Of 161 within-system clean failures, 98 are read right on the scan. The undrawn break arcs (+0.018) exist only on the render. Grace slurs fail on both (14 of 17).
+- **Ruled out:**
+  - training rarity (property shares similar in training and dev)
+  - cross-staff slurs (none in dev gold)
+  - pairing (6 paired elsewhere and 11 left unpaired of 217)
+- **Unknown:**
+  - why the clean render reads worse than the scan
+  - whether gold's grace slurs follow the print
+  - whether any dev slurs are really phrasing marks
+
+No GPU used. Peak memory 5.0 GB (scoring).
+
+### 2026-12-13 21:45 ET: slur pilots judged: no arm passes (scan-vs-render review, section 8.1)
+
+Three redraw arms were fine-tuned from the default reader: 3,000 steps, lr 3e-5, seed 0. Each rebuilds the stem pilot's flagged scores with the frozen code plus `slur_redraw.py`, against that pilot's plain control. Marks were fixed before training. Folder: scratch/2026-12-13_slur_pilots/.
+
+| Mark (averaged weights) | jitter | tuplets | tieslur |
+|---|---|---|---|
+| (a) own dose test | fail: ends_in_0.5 +0.0 [-0.6, +0.5] pt | pass: tup_arc_2 -23.0 [-35.2, -10.2] pt | fail: ties_1 -8.2 (needs -10), slurs_ends_only -0.3 |
+| (b) dev target class, fixed vs broken | fail: 3 vs 6 | fail: 7 vs 8 (raw 18 vs 9, p 0.12) | fail: 3 vs 4 |
+| (c) no other slur kind worse | pass | one tiny row (refund refused +0.001) | pass |
+| (d) dev pooled, arm minus plain | -0.03 | -0.13 (Polish 2.78 -> 2.56) | -0.01 |
+
+- **Conclusion:** at about 1,100 rebuilt samples, no redraw moves its real dev slur class. The tuplets arm learns the plate arc on synthetic crops. Its Polish total drop is an unplanned single-seed signal within seed noise.
+- **Data:** the lone-rests set is left without redraws, because its builder is not reproducible (dose about 3% smaller). The first tieslur build was set aside: raised ties left the page and were cut off. The redraw now leaves such an arc as drawn (202 ties, logged loudly).
+- **Reader code:**
+  - plain, jitter and tuplets reads loaded byte-identical reader code (`reader_files.py`). The dev.sh hash differs only through train/seq files the reader does not load.
+  - The tieslur reads were made in a frozen copy (`reader_frozen/`, git archive 0080f2a), after the repo reader changed at 18:40. That copy reads plain's control_aug crops identically to the repo.
+- **Cost:** 275 GPU minutes. Peak memory 9.7 GB (training), 5.1 GB (scoring), 2.3 GB (builds).
+
+### 2026-12-14 03:15 ET: tuplets pilot, second seed: the dev gain was noise (scan-vs-render review, section 8.2)
+
+The user approved seed 1 of both tuplets and plain, same recipe and frozen data, read in the frozen reader. All four models are scored on the pinned 12-11 gold (scratch/2026-12-11_sr_skipped_bars/pinned), not f6bc9e4's new Polish gold.
+
+| Dev total, tuplets minus plain | Pooled | Polish | Spec 5 |
+|---|---|---|---|
+| Seed 0 | -0.130 [-0.279, +0.011] | -0.215 | -0.045 |
+| Seed 1 | +0.107 [-0.015, +0.229] | +0.020 | +0.194 |
+| Both seeds | -0.011 [-0.113, +0.082] | -0.097 | +0.075 |
+| Control spread (s1 - s0) | -0.087 | | |
+| Arm spread (s1 - s0) | +0.151 | | |
+
+- **Seed 0's Polish gain:** most of it is on two pages, and seed 1 repeats neither change.
+  - Page 096 (-0.095): slurred three-eighth groups read as triplets, which is right on this page. That is a plausible effect of the arc redraw.
+  - Page 110 (-0.043): a high-variance page (plain scores 6.3 to 9.7 across its four checkpoints).
+- **Verdict:** noise. The tuplets arm stays failed on mark (b).
+- **Cost:** 187 GPU minutes. Peak memory 11.5 GB.
