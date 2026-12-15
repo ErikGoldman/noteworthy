@@ -12052,3 +12052,130 @@ archive), default reader l_system_mix1207_100k average_100000 + crop_model_own, 
 - Recommendation: no child review. Next: element-level alignment from the MEI's note positions, or a Solution Review
   on algorithmic heavy-beam dense-figure augmentation (the repro brings back about half the failure).
 - GPU 22.5 min (9 batches). Peak memory 1,772 MiB per read batch (8 GB cap); variant builds 385-451 MiB.
+
+### 2026-12-14 ~22:20 ET: dev housekeeping: the "spread" system cut, and the Sibley p009 gold check (no training, no GPU)
+
+Folder scratch/2026-12-14_dev_housekeeping/. No repo file changed; no gold edited.
+
+**Where the spread cut lives.** It is not in the scorer. omr_ned.py (whole-page alignment) and scoring.py have no per-system
+cut, so the stored dev reads (new.E) score the same under either cut; nothing was rescored. The cut is in
+scratch/2026-12-11_render_vs_scan/counts.py. That script cut gold into the scan's systems to draw the clean, aug and short renders.
+Where the reading's bar total was not gold's, it spread the difference over the systems. Its out/counts.json (and a copy in
+2026-12-13_pr_engraving_vs_music) feeds every later render-based review: capture, multi-voice staff, beams, beam groups, slur engraving
+and silent voices.
+
+**By eye, the 6 spread pages** (print bars per system, from the dev scans):
+
+| Page | Read | Old cut (spread) | Print | Verdict |
+|---|---|---|---|---|
+| Polish 051 | 7/6/5/5 | 8/6/5/5 | 8/6/5/5 | right, by luck |
+| Polish 060 | 6/6/6/5/5/4 | 7/6/6/5/5/4 | 6/6/6/5/5/5 | systems 1–5 a bar late |
+| Spec 5 p195 | 10/7/7/6/8/9 | 11/7/7/6/8/9 | 10/7/7/6/8/10 | systems 1–5 a bar late |
+| BSG 8NOR p016 | 6/6/6/7/7 | 6/6/6/7/6 | 6/6/6/6/7 | systems 3–4 wrong |
+| Czerny Op. 821 p038 | 2/2/2/2/2 | 2/2/2/1/1 | 8 bars; 2 cross system breaks | no whole-bar cut exists |
+| Czerny Op. 821 p055 | 3/3/3/4/4/3 | 3/3/3/4/3/3 | 3/3/3/3/4/3 | systems 3–4 wrong |
+
+**New rule** (system_cut.py, test_system_cut.py with 6 tests, print_systems.json):
+1. Use the print's by-eye bar counts. They must sum to gold's bars, with one count per read system.
+2. Leave a page out when its print carries a bar across a system break.
+3. Otherwise use the reading's counts, but only when their total is gold's.
+4. Otherwise leave the page out, loudly.
+
+It never spreads. Out: out/counts.json, in the old schema, with systems null for pages left out (only Czerny p038). The old
+counts.json files are left as they were, for the frozen reviews.
+
+**Weight of the miscut pages in 2026-12-11 render_vs_scan** (out/impact_render_vs_scan.md; with the pages left out, not re-rendered):
+- All pages: clean/scan 84% [71, 99] → 88% [74, 103], with Polish 060 and the 4 Spec 5 pages left out.
+- Faithful pages: 65% [54, 79] → 68% [56, 83].
+- aug − clean: +0.09 → +0.10 on all pages, and +0.17 → +0.18 on faithful pages.
+- The reading holds. Czerny p038 (scan 26.9, clean 10.8) weighs most.
+- Re-rendering and re-reading the 4 recuttable pages needs the reader (GPU); that was not done.
+
+Caveat: 133 pages use the reading's own counts, which are not checked by eye. A bar lost in one system and gained in another
+would pass.
+
+**Sibley 034b p009 (Spec 5 dev).** All 16 bars were checked against the print (300-dpi rasterization of the PDF, and a Verovio
+drawing of gold in the print's 4/4/4/4 systems):
+- Notes, rhythm, clef changes (bars 1, 3, 12, 14) and voicing match the print. No mistranscription was found.
+- The 2 "interleaved, wrong-voice on scans, clef change" bars are bars 1 and 12, the same music. The clef change is on the lower
+  staff, and the error is on the upper staff. Their failure is the stacked-third columns (F#4-A#4-C#5, B4-D#5-F#5). There the
+  reader gives the middle head to the down-stem voice, the same case as the captured bars 9–12.
+- Which voice owns a middle head is already settled by the "Gold confirmed by you" convention row: "a middle head both stems
+  pass through, where the print doesn't decide which voice owns it", confirmed as is.
+- One weak new cue: in bars 7, 9 and 10, the middle head's tie bows down, as a lower-voice tie would. This does not reopen the
+  row. Gold follows bar 9 beat 3, where the voices are apart: the lower voice is only the bottom note. Sheet:
+  look/sibley009_stacked_thirds.png.
+
+CPU only; peak memory under 1 GB (no scoring run). GPU 0 min.
+
+- 2026-12-14 ~22:30 ET follow-up (system cut): the canonical renderer (scratch/dev_renders) now uses the corrected cut; pages with no whole-bar cut (Czerny p038) are listed as not drawn. Polish 051/060, p195, p016 and p055 were redrawn (p195 and p055 checked by eye against the print: right) and read by the default reader (GPU 74 s): page OMR-NED on the render, old cut → corrected, p195 1.630 → 1.664, p016 0.799 → 0.799, p055 0.733 → 1.591 (the reader on a correct drawing). Files: scratch/2026-12-14_dev_housekeeping/rerender/; README change log in scratch/dev_renders/.
+
+### Addendum 2026-12-14 ~22:26 ET: resumed with the Czerny form (un-parked by the user ~22:10 ET)
+
+Doc updated in place (section R; same link https://claude.ai/artifact/6C3ekCuZX9EnjAfc8HRKTy, version 1797305171-6a42); the
+Czerny Problem Review (https://claude.ai/artifact/VeH9LRZYvmMJXcUodtfoSM) links back from its cause 4.1. Folder unchanged.
+
+- **Staff gap** (the Czerny review's form: a voice silent with nothing drawn on its staff while the other staff plays;
+  staff_gap.py, matching gaps.py on the 20 faithful-page bars). Dev scans, all 139 pages (gap_size.py, headline pages,
+  floor where there is one): Czerny p039/049/071 0.026 on the gap staves (0.041 by that review's pair measure); turn-forms
+  pages (Op. 38 p005-008, Czerny p046) 0.020; 35 other pages 0.094 [0.045, 0.151], an upper bound (mostly print-fix pages,
+  no floor). Faithful-page edit arm (all hidden rests drawn): gap-staff notes 39 -> 62 of 78, bars right 0 -> 5 of 19.
+- **2.8 does not cover it:** with:PITCH is certain for 3 of 18 gap silences on p039 (14 have no head at the re-entry),
+  6/8 p071, 2/3 p049, 8/33 faithful, 37/90 held-out. Widened with after:PITCH ("start where that head ends"): p039 17/18,
+  held-out 63/90; faithful still 8/33.
+- **Builder prototype** (gap_proto.py: hide drawn start/mid rests of a voice kept to one staff while its staff is otherwise
+  blank and the other staff sounds; held-out PDMX, each system built hidden and drawn with identical draws; default reader,
+  clean look). Gap cell: 148 systems, 1,743 notes on the gap staves: found 47.6% hidden against 95.9% drawn
+  (-48.3 [-54.9, -41.9]); bars all found 16.1% vs 89.9%; controls equal. Layout-unmoved subset 50.5% vs 95.1%. Covered
+  silences (another voice draws on the staff): 74.4% vs 91.0%. The reader skips the silence (e.g. 008482 b2: the bass's
+  hidden quarter read as A1 at 0).
+- **Exposure so far:** the 4x partial-voice pilot's pool held gap bars at 45-176 per 1,000 (sets 1-101); held-out gap-staff
+  notes (44 bars, 374 notes) plain 38.8%, plain_s1 38.8%, partial4x 43.0%: +4.3 [-2.2, +11.8] / [+0.3, +8.2]. Training has
+  the form at 10.7 per 1,000 against 37 (Polish) and 55 (Spec 5) on dev.
+- **Repo builder as a patch** (silent_voices_staff_gap.patch, scratch only): seq/hidden_staff_rests.py plus `--form
+  staff_gap` in build_lone_rest_crops.py (plain/hidden twin, drawn_as_intended filter) and one set in build_seq_data.sh
+  (pdmx_staff_gap_rests_arcs2). On a fresh export of fe3405f: 166 crops from 246 training scores, 456 gap bars per 1,000;
+  two builds byte-identical; the default lone form byte-identical to the unpatched builder (92 files).
+- **Recommendation:** pilot the staff-gap set on top of the approved next-run recipe (_arcs2 sets, UnevenBeamInk 0.25):
+  3,000-step fine-tunes from l_system_mix1207_100k, arms control / gap4 (~4% of samples, ~28 gap bars per 1,000) / gap8
+  (~8%, ~46 per 1,000, dev's level). Primary: the gap cell's hidden copies, pass at >= +8 points over control with the
+  paired interval excluding 0; guardrails: the drawn copies and controls within 2 points, no extra drawn rests, held-out
+  multi-voice bars, the headline on each set. Expected headline -0.03 pooled [-0.05, 0.00] (below seed noise); targeted
+  47.6% -> 55-70%. 2.8 stays parked; widened 2.8 (with:/after:) only if the builder moves the cell < 8 points.
+- GPU: 4 prototype reads, 84 s under gpu.lock. Peak memory: reads 2.6 GB, builds 1.4 GB, analyses < 0.4 GB. No training,
+  no repo change, no commit.
+
+## 2026-12-14 Solution Review "turn-taking forms": recommendation, pilot design, ported builders (no training)
+
+After the user approved phase 1 (about 22:10 ET: no candidates changed, target about 0.12 pooled, graces 2.7 in scope).
+Doc: https://claude.ai/artifact/97P7u5Bpf1MKgeyVUVDT1y, version 1797305643-d231. Folder: scratch/2026-12-14_sr_turn_forms
+(README steps 14-17).
+
+- Recommendation: 2.1 (shared-beams extension) as three forms, across_flagged, beat_straddling (offbeat_long with
+  czerny's held third voice folded in) and lone_triplet, plus 2.7 graces_down, four sets piloted together in one arm.
+  czerny alone is not worth a set: 19 systems from 624 held-out scores (about 510 over 16,871 training scores, a few
+  dozen pieces). Plain lone_voice dropped (lone_triplet replaces it).
+- Q7 from the Retrospective on shared_beams: held-out bars read right about 3% -> 33% (across) and 0% -> 50% (one staff),
+  but the dev shared-beam slice moved -0.036 to +0.020 pooled, no interval excluding 0. So the pilot is judged on the dev
+  bars; held-out cells are diagnostic only.
+- Expected: 0.08-0.19 pooled if the forms carry like the dev arms (Q5 with graces), about 0 if like the shared_beams
+  sets. Low confidence; one seed cannot show it on the headline.
+- Builders: train/seq/turn_forms.py, `build_seq_dataset.py --turn-form FORM`, train/test_turn_forms.py (12 tests), as
+  scratch/2026-12-14_sr_turn_forms/port/turn_forms.patch against fe3405f (applies cleanly; not committed). Full train
+  suite: 686 tests, all pass but test_bookmark (imports seq_predict, missing from the archived train/ tree before and
+  after the patch).
+- Held-out cells of the ported builders (624 held-out scores, 4 systems a score, default reader): across_flagged 55.8%
+  [44.5, 66.3] figure notes missing (43 crops), beat_straddling 77.5% [73.3, 81.1] (136), lone_triplet 49.1% [39.0, 59.2]
+  (68); graces_down 84.6% [80.6, 88.5] of 703 graces missing stemmed down against 21.1% [16.8, 25.5] for the same figures
+  stemmed up (304 crops; mostly written as plain notes, as on 138300 p014). PDMX alone has 5 such systems in 624 scores,
+  so graces_down also adds a seq.beamed_graces figure inside a lower voice's group stemmed down.
+- graces_down's first port took the voice's majority stem; on the held-out read it turned graces leading into
+  up-stemmed groups (019055). Graces now take the stem of the note they lead to.
+- By eye: 12 beat_straddling strips and 8 graces_down crops (2 from the final build), 0 label mismatches; the full
+  20-crop check per set comes before training.
+- Pilot design (waits for the user's go): fine-tune from l_system_mix1207_100k on the approved recipe (_arcs2 sets,
+  UnevenBeamInk 0.25), 3,000 steps, lr 3e-5, seed 0; arm adds the four sets (about 1,500 samples each, a fifth of the
+  mix), control adds the same scores drawn plain. Pass: missing figure notes over Op.38 p005-008, Czerny p046 b0-13 and
+  138300 p014 fall with the interval below 0 and at least two pages better; guardrails per Q8, headline within +0.15.
+  Estimated 1.6 h GPU, 1.5 h CPU.
+- GPU: 6 held-out reads, 137 s under gpu.lock. Peak memory 1.9 GB (builds), reads about 1.5 GB.
