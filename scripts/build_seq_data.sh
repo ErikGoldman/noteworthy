@@ -132,6 +132,10 @@ for name in pdmx_lone_rests pdmx_lone_rests_arcs2; do
   (cd "$ROOT/train" && "$PY" build_lone_rest_crops.py --scores "$NW_DATA/render_scores.txt" \
     --out "$crops/$name" --workers "$NW_RENDER_WORKERS" 2>&1 | grep -v '^\[Warning\]')
 done
+# Systems with a voice's rests hidden where its staff is otherwise blank while the other staff plays, the Czerny form the
+# reader loses (seq.hidden_staff_rests; silent-voices Solution Review, resumed 2026-12-14), from the same builder.
+(cd "$ROOT/train" && "$PY" build_lone_rest_crops.py --form staff_gap --scores "$NW_DATA/render_scores.txt" \
+  --out "$crops/pdmx_staff_gap_rests_arcs2" --workers "$NW_RENDER_WORKERS" 2>&1 | grep -v '^\[Warning\]')
 # v2: tuplet numbers drawn as the scores draw them (2026-11-17). The sets before it, olimpic_written
 # and olimpic_written_dev, are built by this script's history (git log scripts/build_seq_data.sh).
 (cd "$ROOT/train" && "$PY" build_olimpic_written.py "$olimpic/olimpic-1.0-synthetic" "$olimpic/lieder" "$data/olimpic_written_v2")
@@ -170,6 +174,7 @@ done
   "$crops/beams_beamed_graces_arcs2:train" "$crops/pdmx_slurred_graces_arcs2:train" "$crops/beams_slurred_graces_arcs2:train" \
   "$crops/pdmx_cross_staff_rests_arcs2:train" "$crops/beams_cross_staff_rests_arcs2:train" \
   "$crops/pdmx_cross_staff_chords_v2_arcs2:train" "$crops/pdmx_lone_rests_arcs2:train" \
+  "$crops/pdmx_staff_gap_rests_arcs2:train" \
   "$olimpic/olimpic-1.0-scanned:dev")
 (cd "$ROOT/train" && "$PY" find_staff_positions.py "$outer_dev/staff_positions" "$outer_dev/synthetic:dev" \
   "$outer_dev/scanned:dev")

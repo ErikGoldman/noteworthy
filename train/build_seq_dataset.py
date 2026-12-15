@@ -30,7 +30,9 @@ With --interlocking only systems with runs of sixteenths are taken, and a run a 
 whose notes alternate, each holding hidden rests where the other plays, on one staff or across the two
 (seq.interlocking: Czerny's and Mendelssohn's figures); the label follows the print. --shared-beams is its successor
 (seq.shared_beams): one voice's run crossing the staves under one beam, or two voices of a staff each running to the
-barline, both beam levels labelled.
+barline, both beam levels labelled. With --turn-form FORM only systems that can take the form are taken, drawn as the
+dev prints draw turn-taking (seq.turn_forms: a lone flagged note across the staves, a figure straddling the beat behind
+a 16th rest, a lone voice over triplet pairs, graces stemmed down beside another voice); the label follows the print.
 
 With --broken-beams only systems with a group whose second beam can break inside it are taken, and some such groups
 are broken at the middle of the beats they span (seq.broken_beams: 2+2, 3+3, 4+4, as Op. 46 and Heller print them);
@@ -112,6 +114,7 @@ from seq.broken_beams import broken_second_beams
 from seq.interlocking import interlocked
 from seq.long_accents import UnreadAccent, has_accents, with_long_accents
 from seq.shared_beams import shared_beams
+from seq.turn_forms import FORMS as TURN_FORMS, turn_form
 from seq.shared_heads import headless_groups_shown
 from seq.split_triplets import split_triplets
 from seq.note_x import head_x
@@ -212,6 +215,7 @@ class Style:
     split_triplets: bool = False  # triplet groups split across the staves, numbers hidden (seq.split_triplets)
     interlocking: bool = False  # sixteenth runs split between two alternating voices (seq.interlocking)
     shared_beams: bool = False  # sixteenth runs shared across the hands or between two voices (seq.shared_beams)
+    turn_form: str | None = None  # a seq.turn_forms name: turn-taking drawn as the dev prints draw it
     beamed_graces: bool = False  # grace figures inside beamed groups (seq.beamed_graces)
     wide_staff_gaps: bool = False  # staves WIDE_STAFF_SPACING apart, as some scans print them (8 to 11.5 interlines)
     broken_beams: bool = False  # second beams broken inside groups (seq.broken_beams)
@@ -1053,6 +1057,8 @@ def build_score(job: tuple[int, str, Path, int, bool, Style, TupletDrawing, bool
                 continue  # no run of sixteenths to split
             if style.shared_beams and not shared_beams(system.part, rng):
                 continue  # no run of sixteenths to share
+            if style.turn_form and not turn_form(system.part, rng, style.turn_form):
+                continue  # no bar that can take the form
             if style.beamed_graces and not graces_in_beamed_groups(system.part, rng):
                 continue  # no beamed group to hold a grace
             if style.broken_beams and not broken_second_beams(system.part, rng):
@@ -1134,6 +1140,9 @@ def main() -> None:
     ap.add_argument("--shared-beams", action="store_true",
                     help="systems with runs of sixteenths only, a run a bar shared across the staves in one voice or "
                          "between two voices of a staff, both beam levels labelled (seq.shared_beams)")
+    ap.add_argument("--turn-form", choices=sorted(TURN_FORMS),
+                    help="systems that can take the form only, drawn as the dev prints draw that turn-taking "
+                         "(seq.turn_forms)")
     ap.add_argument("--beamed-graces", action="store_true",
                     help="systems with beamed groups only, grace figures put inside some groups (seq.beamed_graces)")
     ap.add_argument("--wide-staff-gaps", action="store_true",
@@ -1172,7 +1181,7 @@ def main() -> None:
     conflicts = pdmx_license_conflicts(DATA / "raw" / "pdmx")
     style = Style(thick_beams=args.thick_beams, round_heads=args.round_heads, marks=args.marks,
                   joined_bars=args.joined_bars, split_triplets=args.split_triplets, interlocking=args.interlocking,
-                  shared_beams=args.shared_beams, beamed_graces=args.beamed_graces,
+                  shared_beams=args.shared_beams, turn_form=args.turn_form, beamed_graces=args.beamed_graces,
                   wide_staff_gaps=args.wide_staff_gaps, broken_beams=args.broken_beams,
                   long_accents=args.long_accents, v_accents=args.v_accents, print_strokes=args.print_strokes,
                   cross_staff_rests=args.cross_staff_rests)
