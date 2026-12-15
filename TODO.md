@@ -8,7 +8,8 @@ The standing rules, decisions and held items below are unchanged.
 ## Next training run (the user, 2026-12-14 22:10 ET)
 
 - Recipe approved: the current mix with the 24 `_arcs2` sets (build_seq_data.sh, from 0080f2a's builders) in place of `_arcs`, UnevenBeamInk kept (0.25), and the shared_beams `<stem>`-in-`across` label fix folded into the rebuild.
-- The turn-forms builder additions (Solution Review https://claude.ai/artifact/97P7u5Bpf1MKgeyVUVDT1y, phase 1 approved the same day) and the silent-voices option (https://claude.ai/artifact/6C3ekCuZX9EnjAfc8HRKTy, un-parked) are piloted on top of it once their designs are approved.
+- Turn-taking forms ADDED (the user, 2026-12-15 ~12:10 ET, after the pilot passed; MULTI_VOICE.md 2026-12-15): the four sets pdmx_turn_across_flagged, pdmx_turn_beat_straddling, pdmx_turn_lone_triplet and pdmx_turn_graces_down, built by build_seq_data.sh, at the pilot's dose. The pilot drew them from size-matched subsets at repeats 10/5/5/2 (scratch/2026-12-14_pilot_turns_gaps/sets.sh and data/fit/); set the full-size weights to give the same share when train_seq.sh moves to the _arcs2 recipe. Not with the staff-gap set: in the pilot both gap doses lost ~110 Op.38 turn-taking notes.
+- Staff-gap silences (pdmx_staff_gap_rests_arcs2, https://claude.ai/artifact/6C3ekCuZX9EnjAfc8HRKTy): NOT added. The 2026-12-15 pilot failed (4% short of its primary; 8% broke two guardrails).
 
 ## Open questions (the user, 2026-11-27)
 

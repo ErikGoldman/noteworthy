@@ -2550,3 +2550,125 @@ The user approved seed 1 of both tuplets and plain, same recipe and frozen data,
   - Page 110 (-0.043): a high-variance page (plain scores 6.3 to 9.7 across its four checkpoints).
 - **Verdict:** noise. The tuplets arm stays failed on mark (b).
 - **Cost:** 187 GPU minutes. Peak memory 11.5 GB.
+
+### 2026-12-15 04:20: articulations on the default reader, Problem Review (https://claude.ai/artifact/K8v19co4e97yJkJbHtkVgp)
+
+Reader l_system_mix1207_100k + counting fix, crop_model_own; code frozen at 6f7cd71. Scratch: `scratch/2026-12-15_pr_articulations/`.
+- **Size:** 0.119 pooled [0.084, 0.162] (cost map 5.2), 446 edits / 470 marks on 86 pages. By form (forms.py, logs/forms.md):
+  Polish 065's stroke marks 0.013 (one page, known form, not re-tested); small grey dots missed 0.0055 measured, up to
+  0.012 estimated; stacked fingering read as staccato 0.0095; Op. 53 p017 16th-chord staccatos 0.0036 (unknown cause);
+  possible gold misses 0.0025; unattributed 0.079 (accent missed 0.021, staccato missed outside slurs 0.016, accent extra
+  0.010, other staccato extras 0.013, tenuto/strong accent/unplaced 0.017).
+- **On/off (--no-meter, staccatos written in the target bar, base to arm):**
+  - Fingering: scan_digits_off 8 to 0 on 041 b17 and on 079 b11; render_digits 0 to 8 and 0 to 4.
+  - Dots: scan_dot_big 055 b9 2 to 5 of 6, 022 b22 1 to 6, 049 b8 0 to 1, 059 b11 1 to 2. scan_dot_near 055 2 to 5 (others move 6 px or less).
+  - Render arms do not reproduce: render_dot_small and render_dot_far still read every dot.
+  - Op. 53 p017: scan_aug_off leaves every bar's count unchanged; the gold render reads gold's staccatos exactly.
+- **FingeringBesideHeads (next run) does not cover** the fingering form: it draws nothing above the staff.
+- **Gold check for the user** (not edited): Polish 022 b20 (portato dots under the 8th run, no gold staccatos) and Polish 067
+  b10 (dots above the first upper chords).
+- **Training counts:** staccatos inside a slur are 4-8% of training staccatos and 22-23% of dev gold's.
+- **Recommended:** 2 child Problem Reviews (accents missed; staccatos missed outside slurs). Solution Review for fingering
+  stacked above the beam first, resuming the 12-04 close-numeral SR. For small dots, find a render repro first.
+- GPU 4 minutes (3 read steps, 211 s). Peak memory 1.7 GB (reads).
+
+### 2026-12-15 — Problem Review: why slur redraws don't transfer (scratch/2026-12-15_pr_slur_transfer)
+
+Doc: https://claude.ai/artifact/82kJFrA3AxVuED5Ltaph1d. Today's reader (l_system_mix1207_100k + crop_model_own + meter),
+slur charge 0.246 pooled (Polish 0.300, Spec 5 0.192), 1,020 charged edits on 118 pages. No training, no repo changes.
+
+- **Pilot noise floor (on/off: arm against seed).** A 3,000-step fine-tune churns as many charged slur items as a second
+  seed: plain_s1 vs plain fixed 110 / broke 104; tuplets_s1 vs tuplets 117 / 155; arms vs plain 95/82 (jitter),
+  105/96 (tieslur), 132/141 (tuplets). Target-class fixes 3-7 per arm against 2-6 between seeds. The pilots could not
+  show transfer at this size. (churn.py, churn.json)
+- **The arms redrew a look the targets lack.** Start ink of losing-start targets on the scan equals controls' (contrast
+  0.57 vs 0.56, thickness 0.138 vs 0.138 il; p 0.11, 0.43). With 12-13's blind look (no end offsets, no tie-like ends),
+  jitter and tieslur trained conditions absent from dev; tuplets' builder arc is not the plate's (full-dose November run
+  19/91 -> 18/91). (pixel_stats.py)
+- **Per-slur deficit.** Targets' weakest mark: scan -1.03 vs render +5.59 nats, median drop 6.6 (controls 0.5); 155/249
+  lose under forcing; a global +1 nat fixes 30, +4 fixes 95. Occlusion: median 13 lifting patches per losing target,
+  spread along the span (controls 0). (margins_gap.py)
+- **Knock-ons.** 94/249 targets (38%) are right under forcing; 12-12 diverge.py: forcing earlier words fixes 63/67.
+- **Dose** (dose_mix.py): 19.1% of 382,500 mix items carry a slur; arms changed 1.1-2.3% of items, each seen ~0.08 times
+  in 3,000 steps. Not the main cause: tuplets passed its own synthetic test at that dose.
+- **Labels** (50 crops by eye): 30 random all consistent; 4/20 edge crops carry inkless slur marks, all in pre-drawn_arcs
+  Verovio sets. Unknown cause (no on/off); _arcs2 is its test.
+- **Scorer pairing:** 0.003 of 0.246 is a slur read right and charged (51 refund-refused edits; 0 paired otherwise).
+- **Cost by cause (estimated split):** mark loses on the scan ~0.115, knock-on ~0.070, extras 0.043 (unknown cause),
+  end on a misread note 0.013, scorer 0.003, no ends 0.003.
+- **Context vs ink (on/off, synth_erase.py + synth_read.py + eval_erase.py):** dev gold drawn as training draws it, 506
+  systems, ~2,500 gold slurs. Slur ink erased: 2 slur starts written of 2,614 (clean), 4 of 2,588 (aug); ties unchanged.
+  First 35% of each arc cut: start mark 97% -> 34%, stop kept; last 35% cut: stop 98% -> 33%, start kept. The reader
+  writes slurs from the arc's ink near each end, never from context; the scan targets' end ink is normal, so the loss
+  comes from elsewhere on the span.
+- **Arm margins (tf_arms.py + arm_margins.py):** targets' weakest-mark margin vs plain: jitter +0.05, tieslur +0.01,
+  tuplets -0.02 nats; seed null +0.03. Winning targets 97-101 of 249 for all. Tuplets lowered controls 0.22 nats.
+- **Direction:** not more redrawn slur data. (1) Solution Review on recovery after early errors (knock-ons, ~0.070).
+  (2) Judge slur training changes on the 249 targets' teacher-forced margins with a seed pair (1 GPU minute).
+  (3) Two child Problem Reviews: the span suppressor on scans (~0.115) and extra slurs (0.043).
+- GPU: about 14 minutes held (gpu_minutes.log; most wall time was waiting for gpu.lock, 04:10-08:22 ET).
+- Peak memory 8.0 GB (dose_mix.py, at its 8G cap; page cache), synth_read 7.1 GB, slur dumps <= 5.3 GB, others < 3 GB.
+
+### 2026-12-15 (morning): what on the scan suppresses slur marks with normal end ink (Problem Review)
+
+[Problem Review](https://claude.ai/artifact/526T3S5a6FJhn7WCfWVtLb), child 1 of [Why slur redraws don't transfer to dev](https://claude.ai/artifact/82kJFrA3AxVuED5Ltaph1d).
+`scratch/2026-12-15_pr_slur_span_ink/`. Reader l_system_mix1207_100k (crop_model_own, meter, counting), code frozen at 6f7cd71.
+Teacher-forced margins (the clean-render reading forced on the scan crop): 249 targets (wrong on the scan, right on the render),
+2,098 controls; the unedited arm matches the parent's margins (median difference 0.000 nats).
+
+**No ink region along the span is the suppressor.** 30 arms each change one ink class in every slur's span (or the whole crop's
+look), with a placebo on the other staff's half; targets' weakest-mark change, losing targets won back of 155:
+
+| arm | targets, mean change [95% CI] | won back | placebo | controls broken of 2,098 |
+|---|---|---|---|---|
+| heads under the arc out | +0.36 [+0.18, +0.56] | 20 | 10 | 59 |
+| end chords' stems out | +0.25 [+0.05, +0.45] | 22 | – | 116 |
+| arc redrawn clean (148) | +0.20 [-0.13, +0.52] | 14 of 98 | – | 74 of 1,379 |
+| whole crop binarized | +0.19 [+0.06, +0.33] | 18 | – | 52 |
+| staff lines out / redrawn straight | +0.08 / +0.05 | 15 / 15 | 12 | 86 / 64 |
+| stems and barlines out | +0.06 | 16 | 9 | 75 |
+| beams out | -0.06 | 19 | 12 | 177 |
+| small marks out | +0.03 | 16 | 6 | 72 |
+| ties inside out (26) | -0.40 [-1.65, +0.70] | 2 of 12 | 0 | 9 of 54 |
+| all but arc and lines out (161) | -0.30 | 20 of 110 | 9 | 404 of 1,462 |
+| arc middle blank | +0.01 | 16 | 7 | 180 |
+
+The deficit is 3 to 3.6 nats on the scan (6.6 against the render). The placebo alone wins back 6 to 12, so most won-back counts are
+boundary noise. Only heads-out beats its placebo, and only on skipped starts (+1.2 nats, 15 of 64; placebo +0.1, 1).
+
+**What the losing mark loses to (155 losing targets; the split of the parent's 0.115 by count, estimated):** start skipped (the next
+token) 64, about 0.047; start read as `tied:start` 40, about 0.030 (12-13 mechanism); stop skipped 37, about 0.027; other 14, about 0.010.
+Skipped starts and stops: unknown cause. Measured not different from controls: arc end offsets, length, thickness, height (small
+p 0.02 differences only), the arc's clearance over heads (0.92 against 0.99 il, p 0.97), heads in span; a blind look (20 against 20) did
+not separate them. Gold correlates: rest inside 51% vs 31%, over a barline 58% vs 40%, tie inside 16% vs 7% (barline and tie
+white-outs do not move the mark).
+
+**Real print against its MuseScore twin** (the 2026-11-25 fine-tunes on 741 OLiMPiC systems, tf_models.py): real scans minus twins
+per target slur +0.28 nats [+0.14, +0.42] and +0.11 [-0.02, +0.24] by seed; losers of today's 155 still losing 98 / 97 against 101 / 99.
+The look as a whole, at that scale, moves them as little as one ink edit. About 100 of the 155 lose under every checkpoint tried
+(dpo_control and the four fine-tunes); about 55 are specific to today's reader.
+
+**Next:** no synthetic repro or training counts (nothing flipped targets and spared controls). One child review proposed, on the
+stable ~100 losers (about 0.05 pooled, estimated): check each against the print and the gold confirmations registry first, then
+force the render's own prefix to separate context from image. GPU held about 5 min; peak memory 3.9 GB (arm builder).
+
+### 2026-12-15 — Problem Review: slur marks that lose under every checkpoint
+
+Doc: https://claude.ai/artifact/Q6wC9bsjx4FEcuGrbb1t37 (child of the span-ink review). Work: scratch/2026-12-15_pr_slur_always_lose/.
+Default reader (l_system_mix1207_100k average_100000, crop_model_own, meter, counting fix), frozen 6f7cd71.
+
+- Stable losers, counted strictly (losing under the default and all 5 other checkpoints): 81 of 155 losing targets, not ~100.
+  They charge **0.017 pooled today** (64 of 81 charged); the parent's count-share estimate was ~0.06.
+- Eye check against the print and the gold-confirmations registry: print agrees 46 (0.0094 charged),
+  print differs 15 (0.0040; gold candidates for the user), already ruled 11 (0.0018; 7 grace slurs removed 12-13 cost nothing today),
+  ambiguous 9 (0.0018, stay charged).
+- Prefix on/off (render / gold / scan's own prefix, scan vs render image), 46 print-agrees: median margin on the scan
+  -4.34 / -3.73 / -4.28, on the render +5.67 / +4.88 / +3.64. The image moves it ~9 nats, the prefix <0.7.
+- Token-order on/off (mark moved past the chord's last head, or after articulations; equal in meaning): 0 of 11 and 0 of 7 losers win;
+  782 of 787 and 420 of 427 winning controls lose. The reader has learned the label order exactly; order is not a cause.
+- Gold candidates: grace slurs not printed (P 022 b3, b9; P 055 b11); P 108 b9-10 extra lower slur; Op. 53 p007 b20 stop note;
+  Heller p041 b5; Op. 19b p013 b4-5/b5-6 end F5 not G5, b6 st2; slurs across a system break split in gold (Op. 38 p005 b15/16,
+  Woodland Sketches p042 b9/10 st2, p015 b6 st2); Op. 67 p012 b1-4 two arcs, gold one.
+- Direction: gold rulings (up to 0.004 + 0.0018). The remaining 0.009 is an unknown cause in the image. 0 child reviews;
+  the stable losers are a small part of the ~0.25 pooled charged on slur edits.
+- GPU 93 s (tf_prefix 71 s, tf_reorder 22 s). Peak memory 1.77 GB (tf_prefix).

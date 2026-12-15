@@ -12179,3 +12179,176 @@ Doc: https://claude.ai/artifact/97P7u5Bpf1MKgeyVUVDT1y, version 1797305643-d231.
   138300 p014 fall with the interval below 0 and at least two pages better; guardrails per Q8, headline within +0.15.
   Estimated 1.6 h GPU, 1.5 h CPU.
 - GPU: 6 held-out reads, 137 s under gpu.lock. Peak memory 1.9 GB (builds), reads about 1.5 GB.
+
+### 2026-12-15 — Cost map of the dev OMR-NED on today's default reader (CPU, no training)
+
+Doc: https://claude.ai/artifact/GL8vVrSubzamwPhGo8iZHH. Folder: `scratch/2026-12-15_cost_map/`.
+
+- **Reads.** The memory note's store `scratch/2026-12-08_full_run_eval/out/new.E` is *not* today's default reader. It predates three adopted changes: the meter model (450db04), counting from the measure start (2f9f99d) and the slur-stop writer (bd9c9c4). The reads were replayed on the CPU at HEAD 6f7cd71 (`replay.py`, the reader's choice, meter pages in order) and written to `out/head.E`. 23 pages differ from new.E.
+- **Headline (Voicing, whole-page, slurs by note, print fixes, gold of 12-13):** Polish 2.659, Spec 5 3.219, **pooled 2.939**.
+  - The stored meter headline was 2.957: today is −0.018 [−0.037, −0.002], from counting and the writer.
+  - new.E on today's gold scores 3.024: −0.085 [−0.185, −0.019], the adopted fixes.
+- **Per-edit dump that adds up.** `costs.py` sums exactly to each page's headline score. The 12-11 `ned_costs.py` lacked the refunds, the measure-rest fill and either-ottava, and does not add up.
+- **By status** (edit-level attribution to the reviews' own slice lists, most specific first):
+
+| status | pooled [95%] | share |
+|---|---|---|
+| in the running pilot | 0.460 [0.201, 0.799] | 15.7% |
+| parked by the user | 0.451 [0.225, 0.757] | 15.4% |
+| explained but unfixed | 0.953 [0.778, 1.158] | 32.4% |
+| unexplained (looked) | 0.165 | 5.6% |
+| unexplained (not studied) | 0.909 [0.713, 1.130] | 30.9% |
+
+- **Largest unexplained chunks:**
+  1. two-voice staves: notes or voices lost, added or written in the other voice, outside every reviewed form — 0.189 [0.117, 0.270];
+  2. articulations, staccato and accent both ways — 0.119 [0.084, 0.162];
+  3. one-voice staves: notes lost near grace runs — 0.069;
+  4. the unexplained-notes leftovers — 0.067;
+  5. shown tuplets — 0.063.
+- **Contexts:**
+  - two-voice staves hold 56% of the points;
+  - hidden tuplet bars 14.8% (Spec 5 mostly);
+  - cross-staff beam bars 15.4%;
+  - first and last bars of a system cost about 1.15 times their share.
+- **Peak memory:** 4.98 GB (Spec 5 scoring and dump, 8 GB cap).
+
+## 2026-12-15 Problem Review: shown tuplets (printed numbers) lost or misgrouped
+
+Doc: https://claude.ai/artifact/Wvpg3Zi6HYY31d7aYjvgKv · folder scratch/2026-12-15_pr_shown_tuplets/
+
+**Question.** Why does the default reader (l_system_mix1207_100k + crop_model_own + meter + counting, the cost map's head.E replay) lose shown tuplets? They cost 0.105 pooled [0.038, 0.198] OMR-NED (Polish 0.107, Spec 5 0.104), and 0.063 of that is the cost map's unexplained "not studied" chunk.
+
+**Method.**
+- Charges split by mode (lost 0.075, number missed 0.013, grouping 0.010, bracket 0.006, hidden 0.002) and by form.
+- 147 scan/render sheets judged blind for the printed number's size, position and enclosure.
+- Scan against render of gold: the scan base reproduces the replay 56/56.
+- On/off arms, read with the frozen 6f7cd71 code, `--no-meter`:
+  - render: small, arc, heads (number placed by the noteheads), no number;
+  - scan: a clean number drawn over the beam;
+  - writer: brackets stripped.
+- Synthetic one-system pages of long numbered runs.
+- Training counts from 1,500 samples per 1207 set.
+
+**Results** (pooled [95% page bootstrap]):
+
+| cause | pooled | evidence |
+|---|---|---|
+| Long irregular runs (9–23 notes: 9:6, 20:16, 23:16 have no token; 11:8, 15:8 never in training) | 0.045 [0.000, 0.126] | Synthetic repro on clean plain-look pages: controls right 11–12/12; runs of 9, 10, 11, 12, 13, 15 and 20 right 0/12 each. 7/7 dev staff-bars fail. |
+| Small number by the noteheads (old plates) | 0.029 [0.007, 0.059] | Scan on-edit (clean number over the beam): 6/6 fail→pass, 0 changes elsewhere. Render heads arm: 11/56 passing bars break, with the scan's symptoms. Render small 0/56, arc 0/56. Blind look: small + heads fail 45%, small + beam side 13%, normal + beam side 0%. |
+| Gold 6 over printed 3s (gold candidates, not edited) | 0.012 [0.002, 0.027] | Polish 060 b31, 076 b19, 081 b21, 095 b11; Trente p016 b7; Op.38 p005 b0. Print shows "3 3" or nothing; no ruling in the confirmations doc. |
+| Writer's bracket (gold cannot record brackets) | 0.006 [0.002, 0.011] | Brackets stripped: all 0.836 page-points vanish, nothing else changes. |
+| Unattributed (number missed on small beam-side numbers, some lost; 13 of 14 pass on render) | 0.012 [0.003, 0.023] | |
+
+- Training (per epoch): 100.5k shown groups. 9+ note groups are 0.36% of training against 2.6% of dev. There are no varied-tuplet-look sets.
+- GPU 29 min. Peak memory 4.4 GB (scoring).
+
+**Next.**
+- Solution Reviews:
+  - long runs: the reader writes the number and span, and counting sets the ratio; or long-run builder sets plus tokens;
+  - old-plate numbers: a builder look with the number by the heads, small, sometimes in an arc.
+- User rulings: the 6 gold candidates; brackets in the writer and gold.
+
+### 2026-12-15 — Solution Review: pitch misreads on scans that a clean drawing reads right
+
+Doc: https://claude.ai/artifact/JDPQcAfs3LF3qqwHAMcoFC (work in scratch/2026-12-15_sr_scan_pitch/). Reader: l_system_mix1207_100k average_100000 + crop_model_own + meter + counting; code frozen at 6f7cd71.
+
+- **In scope after the next run:** about 0.055 pooled, made of sign targets about 0.033 (naturals read as sharps: 25 heads, 0.033 today) and one-step heads about 0.022.
+- **The approved fingering fine-tune:**
+  - signs added or left out −0.006 [−0.009, −0.003];
+  - naturals read as sharps: 21 of 25 still wrong (24 of 25 on its control);
+  - one-step heads −0.0015 [−0.0045, +0.0015].
+- **Print-look naturals repro on the canonical renders:**
+  - Page-wide: breaks 8 of 12 targets (all as the scan misreads) and 128 of 220 control naturals.
+  - Only where the scan's natural is short: 5 of 12 targets (5 of 5 drawn) against 25 of 220 controls (25 of 41 drawn). That is 42% against 11%, partly specific (the beam review's T7, 53% against 17%, was called not specific).
+- **Print-look heads repro:**
+  - Each head's own measured offset and edge: 2 of 9 targets against 86 of 833 controls (10%).
+  - Page-wide: 4 of 9 against 57 of 765 (7%).
+  - Not shown specific; only 9 targets can be drawn (chord heads can't).
+- **Read-time Otsu binarization:**
+  - On the 28 test pages: fixes 24 of 42 one-step heads, but breaks 1.9% of plain controls and 17% of naturals.
+  - On all 139 dev pages, paired against head.E: pooled **+0.626 [+0.318, +0.990]** worse (Polish +1.018 [+0.601, +1.452], 37 of 49 pages worse; Spec 5 +0.234 [−0.179, +0.847]). Ruled out.
+- **Far-threshold and gamma variants:** ruled out on the test pages (3.7% of controls broken; gamma changes bar counts on 9 pages).
+- **Decision:**
+  - No read-time change and no head augmentation.
+  - At most one narrow pilot, waiting for the user's go: `--print-naturals` (prototype in scratch/2026-12-15_sr_scan_pitch/proto/print_naturals.patch), a 4,000-step fine-tune at lr 3e-5 from the default reader, arm against matched control.
+  - Pass: 8 or more extra of the 25 natural targets fixed, with no sharps cost.
+  - Expected −0.010 to −0.025 pooled, below the seed noise; the headline is a guardrail only.
+- **Cost:** 55 GPU minutes. Peak memory 5.2 GB (scoring).
+
+## 2026-12-15 Solution Review: shown tuplets, long runs and old-plate numbers (no training)
+
+Doc: https://claude.ai/artifact/RT4gKnfYNChYkapHu2oqeK (phase 1 drafted 06:49 ET; phase-2 evidence, recommendation and
+pilot design 08:33 ET, before the user's phase-1 review). Problem Review: https://claude.ai/artifact/Wvpg3Zi6HYY31d7aYjvgKv
+(causes 3.1 long irregular runs 0.045, 3.2 small number by the noteheads 0.029; linked back under both). Folder
+scratch/2026-12-15_sr_shown_tuplets/. Code frozen at 6f7cd71; prototypes as port/shown_tuplets.patch; no repo change.
+
+- **Q1, long runs on clean crops.** A prototype `long_runs` builder form drew one numbered run of 9-24 notes into one
+  system of each held-out PDMX score. The default reader read 0 of 480 right (256 lost, 218 other groups). The same
+  spans drawn plain were right 407/505 (81%), 3:2 / 6:4 beats 459/502 (91%), and the rest of each crop read alike
+  (88.6-90.1%). Only 15% of long runs keep every head. The builder drops systems whose label holds a ratio with no
+  token (9:6, 14:8, 17:12, 20:16, 23:16), so the arm held only in-vocabulary ratios.
+- **Q2, old-plate numbers on clean crops** (260 held-out tuplet systems, paired against the plain look). Beamed groups
+  with their number by the heads, small and in an arc: net −20.5 pt (137 right→wrong, 17 fixed; number missed 64, lost
+  37). By the heads at full size: −5.7. Small arc on the beam side: −8.3. The proposed per-score old-plate draw: −10.9
+  on its heads-side groups, +0.6 on its beam-side groups in the same crops. Existing `--varied-tuplet-looks`: −3.6.
+- **Q3, counting (gold-derived oracle).** N = the span's written total, M by bar fill, else the largest power of two
+  under N. Right on 7/7 whole dev long groups (the 8th is a 5-note fragment gold splits across Czerny b6); the
+  convention alone misses 081's 9:6. Sources (4,000 PDMX scores): right on 120/137 run-like long groups (88%), the
+  convention alone 96. Applied to every shown group it gets 29/272 dev groups wrong, so it is for long groups only. The
+  reader would emit the span (tuplet:start/stop), written values and one "shown, counted" mark.
+- **Q4.** Today's dev reads have every head of the run in 5 of 8 long groups. On the bench this falls from 10/12 (9
+  notes) to 0/12 (20).
+- **Q5/Q6.** Training: about 850 9:8 groups a epoch, 0 long 32nd runs, 0 of 9:6/20:16/23:16. Heads-side numbers: 1
+  in 19,361 in the sources, 0 of 950 in the plain look. The sources' run-like long ratios: 11 distinct, 8 of the 14
+  (with dev's) have no token. Appended tokens are cheap mechanically (weights_for_model, checkpoint-sized readers).
+- **Q7, reachable.** 3.1: 0.038 with counting, 0.020 with today's tokens (Czerny b3-b5), 0.006 unreachable (b6
+  fragment). 3.2: 0.013 confirmed (on-edit and heads-arm bars) to 0.019; 0.010 fails on renders too.
+- **Recommendation.** One pilot arm with two orthogonal sets on the approved next-run recipe: the old-plate look
+  (`--old-plate-tuplets`) and long runs with today's tokens (`--long-runs long`). The counted ratio follows only if
+  the held-out long-run cell rises. Expected 0.016 [0, 0.039] pooled for the first pilot, 0.024 [0, 0.058] with
+  counting; the headline cannot show it (seed noise 0.09-0.15), so the pilot is judged on held-out cells and dev slices.
+- **Pilot design (awaiting the go).** Fine-tune from l_system_mix1207_100k, 3,000 steps, lr 3e-5, seed 0. Arm: +1,500
+  long-run crops and +1,500 old-plate systems. Control: the same scores drawn plain.
+  - Pass marks: held-out long cell 0% → ≥30% (control ≤5%); old-plate cell −10.9 → ≥ −4 pt; bench 9-15:8 ≥6/12;
+    dev 3.2 slice interval below 0; Czerny b3-b5 reported.
+  - Guardrails: headline within +0.15; dev shown 3:2/6:4 bars ≤ control + 3 failing; hidden-tuplet points ±0.02.
+  - About 50 GPU min of training.
+- GPU 4.1 min held (9 reads). Peak memory 2.9 GB (reads); builds 1.1 GB.
+
+### 2026-12-15 — Problem Review: notes lost beside grace runs, and the rest of the cost map's one-voice chunk (16 GPU min, no training)
+
+Doc: https://claude.ai/artifact/3toa7mxo27wD8X23Zv6wd1. Folder: `scratch/2026-12-15_pr_grace_losses/`. Reader: the cost map's HEAD replay (l_system_mix1207_100k + crop_model_own, meter, counting fix).
+
+- **Main notes are not lost beside grace runs; the graces are.** Over all 139 dev pages, main notes lost or added beside a run cost 0.001 pooled. The cost map's 5.3 examples (Polish 091 b1's C5, 103 b7's F5) are middle graces of 32nd triples.
+- **Size:** graces lost or in the wrong voice, 0.097 pooled (27 runs). Less the bar-ink attribution (Polish 042), 0.078. With added graces and non-grace notes in grace bars, 0.114 [0.062, 0.174]. Grace value, slash and marks, a further 0.083, were not re-diagnosed.
+- **Causes:**
+
+| cause | pooled | evidence |
+|---|---|---|
+| dense 32nd grace triples (Polish 091, 103, 047: heads touching) | 0.021 | render squeezed to half the head-to-head distance drops one head on 4 of 5 targets (6 of 8 with pitch-charged ones); scan zone pasted into the render fails on 2 of 3; pairs unaffected (1 of 9 controls); but it also breaks 6 of 7 scan-right triples on those pages |
+| graces stemmed against their voice (bar-ink 4.1, 12-14 3.1) | 0.020 | scan zone pasted: 5 of 5 fail, placebo 0 of 5 |
+| unknown: single acciaccatura lost or moved | 0.014 | slash flip: nothing; zone paste 1 of 1 (main note cut) |
+| unknown: 16th grace pair in the lower voice (Sibley 034b p008) | 0.013 | whole-bar and zone pastes read right: not the bar's ink |
+| render fails too | 0.017 | plain render wrong |
+| not judged | 0.013 | |
+
+- **Ruled out:** spacing to the main note (the render already sets runs as tight: median 0.1 interline to move); the slash (0 of 94 controls broken); count alone (render wrong on 3 of 46 triples, 1 of 28 pairs); size (12-14).
+- **Robustness gap with no dev cost:** grace runs drawn with flags instead of beams break 31 of 69 controls.
+- **Training:** 32nd triples are 2.1% of training grace runs, against 13.7% of dev runs, and are always drawn with Verovio's spacing.
+- **Rest of 5.3 (0.037, no grace):** drawn rests 0.014, octave chords added 0.011, chords 0.009, single notes 0.003. Scattered over 21 staff-bars, mostly scan-only; unknown cause, not tested on/off.
+- **Recommendation:** one grace Solution Review, merging dense compact runs into the stems-against-voice direction (builder drawing options, labels unchanged). Up to 0.041 pooled of lost graces, plus up to 0.022 of value charges on IMSLP853965 p14 (pilot slice). No child reviews.
+- **Costs:** 16.4 GPU minutes; peak memory 2.4 GB.
+
+### 2026-12-15 — Solution Review: graces drawn as prints draw them (no training)
+
+[Solution Review](https://claude.ai/artifact/NPZeazBgRvr7rFDMh9p78m) for the grace-losses Problem Review's causes 4.1 (dense 32nd triples, 0.021) and 4.2 (graces stemmed against their voice, 0.020). Default reader, frozen 6f7cd71, `scratch/2026-12-15_sr_graces/`.
+
+- **Dense triples are not spacing.** Each of the 15 Polish 32nd triples (047, 091, 103) was redrawn on the clean render at its scan's own head spacing (0.85-1.45 interline) and stem gap (0.2-1.6). All 15 read right in all four matched arms. The reader starts dropping a head only below about 0.8 interline between heads (dose 0.8: 4 of 8 scan-lost and 3 of 7 scan-right triples broken). That is tighter than any print here, and not specific. The scan's pasted zone still fails, so the cause is in the print's ink (hairline stems, a slur under the run: untested). 4.1 goes back for root cause.
+- **The turn-forms graces_down set does not teach graces stemmed against the voice.** On the bar-ink grace_down repro, pilot_1214_turn_forms reads 27 of 32 wrong and its control 29. It fixes 2 of the 5 Polish 042 staff-bars.
+- **Held-out drawings (624 PDMX systems):**
+  - Compact runs break 60 of 256 runs the plain drawing reads right (+15.9 points [+11.3, +20.5]).
+  - Flagged runs break 235 of 256 (+71 points).
+  - Stems against vs with is unreadable at +5.4 [−5.6, +16.8]: the inserted figures sit inside main-note beams and are read wrong 57% of the time even plain.
+- **Training:** graces stemmed against their voice are 0.29% of graces, flagged multi-grace runs 1.9% of runs, and beamed 32nd triples 1.5%.
+- **Recommendation:** an against-voice grace set alone, with its figure re-placed before a main note of a beside voice and re-checked on held-out systems. Pilot it inside the shown-tuplets pilot, with its plain twin in that pilot's control. Expected −0.010 [0, −0.020] pooled. Pass marks are per cell. Waiting for the user's go.
+- GPU 8.5 min held; peak memory 2.6 GB (reads), 1.2 GB (builds).

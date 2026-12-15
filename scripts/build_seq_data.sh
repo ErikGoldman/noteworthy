@@ -136,6 +136,13 @@ done
 # reader loses (seq.hidden_staff_rests; silent-voices Solution Review, resumed 2026-12-14), from the same builder.
 (cd "$ROOT/train" && "$PY" build_lone_rest_crops.py --form staff_gap --scores "$NW_DATA/render_scores.txt" \
   --out "$crops/pdmx_staff_gap_rests_arcs2" --workers "$NW_RENDER_WORKERS" 2>&1 | grep -v '^\[Warning\]')
+# Turn-taking forms the dev prints draw and the sources almost never do, one set a form (seq.turn_forms; turn-forms
+# Solution Review, 2026-12-14), pdmx style. across_flagged takes up to 8 systems a score: it finds its form in fewer
+# scores than the others, which take the default 4.
+build_crops pdmx_turn_across_flagged --turn-form across_flagged --systems-per-score 8
+for form in beat_straddling lone_triplet graces_down; do
+  build_crops "pdmx_turn_$form" --turn-form "$form"
+done
 # v2: tuplet numbers drawn as the scores draw them (2026-11-17). The sets before it, olimpic_written
 # and olimpic_written_dev, are built by this script's history (git log scripts/build_seq_data.sh).
 (cd "$ROOT/train" && "$PY" build_olimpic_written.py "$olimpic/olimpic-1.0-synthetic" "$olimpic/lieder" "$data/olimpic_written_v2")
@@ -174,7 +181,8 @@ done
   "$crops/beams_beamed_graces_arcs2:train" "$crops/pdmx_slurred_graces_arcs2:train" "$crops/beams_slurred_graces_arcs2:train" \
   "$crops/pdmx_cross_staff_rests_arcs2:train" "$crops/beams_cross_staff_rests_arcs2:train" \
   "$crops/pdmx_cross_staff_chords_v2_arcs2:train" "$crops/pdmx_lone_rests_arcs2:train" \
-  "$crops/pdmx_staff_gap_rests_arcs2:train" \
+  "$crops/pdmx_staff_gap_rests_arcs2:train" "$crops/pdmx_turn_across_flagged:train" \
+  "$crops/pdmx_turn_beat_straddling:train" "$crops/pdmx_turn_lone_triplet:train" "$crops/pdmx_turn_graces_down:train" \
   "$olimpic/olimpic-1.0-scanned:dev")
 (cd "$ROOT/train" && "$PY" find_staff_positions.py "$outer_dev/staff_positions" "$outer_dev/synthetic:dev" \
   "$outer_dev/scanned:dev")

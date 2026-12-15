@@ -1771,3 +1771,172 @@ games and retrained from scratch; about 80 GPU min).
   [-0.120, +0.044]. Single seeds pooled +0.076, -0.218, +0.032.
 - So A1 neither helps nor hurts dev within what three seeds can show; its render fix (chord renders right 13 -> 64
   of 96) stands. Including it in a full run is the user's call.
+
+### 2026-12-15 06:05: two-voice residual Problem Review: half of it lives in the scan's bar ink
+
+Problem Review (https://claude.ai/artifact/SFNFToUwpVafRxPUsgp8p9) of the cost map's largest unexplained chunk: notes and
+voices lost, added or put in the other voice on two-voice staves, outside every reviewed form. It costs 0.189 pooled
+[0.117, 0.270] over 90 staff-bars on 45 pages (default reader l_system_mix1207_100k, meter on, HEAD 6f7cd71;
+scratch/2026-12-15_pr_two_voice_residual/; 37 GPU min).
+- Subtracted as already reviewed: hidden-rest bars on the 44 pages the hidden-rests review could not judge (0.048) and
+  the A1 chord Polish 062 b11 (0.009).
+- Scan-only (the canonical render of the same gold reads them right): 0.102 [0.055, 0.161], 50 staff-bars.
+  - Small graces lost or put in the other voice: 0.041.
+  - One stem read as two voices: 0.032.
+  - A voice's note, rest or line lost: 0.029.
+- On/off edits on the render locate it in the bar's own ink:
+  - The scan's look (strokes 1.5x, taller heads, grey) brings the failure back in 3 of 48 staff-bars.
+  - Pasting the scan's own bar in brings it back in 27 of 32, 12 exactly as the scan reads.
+  - Placebo, the neighbouring bar pasted instead: the target stays right in 26 of 30.
+  - Paste damage on bars the scan reads right: 12 of 46.
+- Which ink is not separated yet: unknown cause, symptom "the scan's bar ink". One child review is recommended: white
+  out fingerings and text, swap noteheads, stems and beams, paste one staff at a time.
+- Wrong on the render too, each small:
+  - grace at a two-voice onset put in the other voice (0.005; gold follows the slur);
+  - a drawn rest of the second voice dropped (0.006);
+  - stemless whole-note chords split into voices (0.005; undecidable from the print, charged by rule);
+  - leftovers (0.015).
+- Graces on 2+-voice staves are missed 3x as often as on 1-voice staves (Polish 13.5% vs 4.3%, Spec 5 9.8% vs 2.9%).
+  Training holds them as often as dev does (43.6% of graces on 2+-voice staves), so the count is not the cause.
+- Gold candidate, not edited: Woodland Sketches p042 b12, lower staff. The print draws the Db4+F4 whole notes stemless
+  beside a stemmed Bb3 half; gold writes one chord of halves.
+
+### 2026-12-15 08:43: bar-ink child Problem Review: the failure is in the staff's glyphs; graces stemmed against their voice confirmed
+
+Child Problem Review (https://claude.ai/artifact/R3oSGBv4kscGwigURL6RUt) of the two-voice residual review's scan-only
+half (0.102 pooled): which ink of the scan's bar, pasted into the canonical render, makes it fail. Default reader
+l_system_mix1207_100k, meter on, HEAD 6f7cd71; scratch/2026-12-15_pr_bar_ink/; 37 GPU min; peak 2.5 GB.
+- 30 judged target staff-bars (the parent's 32, less Polish 065 b12 and Heller Op. 45 p022 b14, whose paste took the
+  wrong bar); 252 control staff-bars on the same pages that scan, render and paste all read right.
+- On/off arms, targets failing (plain paste 23/30, controls broken 69/252):
+  - grey, not binarized: 24/30; controls 50/252. Binarizing is part of the paste's own damage, not the cause.
+  - extras whited out (fingerings, dynamics, text, pedal, hairpins; rule plus 7 by-eye fixes): 24/30 (1 fixed).
+  - only the judged staff pasted: 21/30 (3 fixed).
+  - the scan's glyphs at the render's spacing: 23/30.
+  - the render's glyphs at the scan's spacing: 4/30 (19 fixed, none broken); controls 22/252.
+  - So the failure travels with the glyphs inside the target staff, as the edition draws them.
+- Confirmed: graces stemmed against their voice. Polish 042 draws a 32nd grace pair stems-down, beams hanging into the
+  lower voice, inside an up-stemmed voice; 4 failing staff-bars, 0.019.
+  - Synthetic repro on clean renders (gold graces in up-stemmed voices of two-voice bars given stem down): 28 of 32
+    grace staff-bars read wrong, controls 1 of 572. Graces are dropped or written into the down-stemmed voice, as on
+    the scan.
+  - Training: 83 of about 17,800 graces on 2+-voice staves (0.47%) are stems-down before an up-stemmed main note.
+  - Dev: one edition. Of 25 checked grace staff-bars on the parent's 45 pages only Polish 042 draws it (one repeated
+    figure); the other 94 dev pages were not checked.
+- Unknown cause, symptom "one stem read as two voices" (0.032; judged failures 0.015): in the staff's glyphs, no single
+  drawing in common (touching chord heads, dense repeated beamed chords, a dyad's stem through both heads).
+- Unknown cause, symptom "a voice's note, rest or line lost" (0.029; judged failures 0.021): in the staff's glyphs.
+  Clearest drawing difference Polish 005 b8: one shared F3 head with two stems, upper chords stems-down beamed below.
+  Polish 067 b5 and Woodland p015 b29 fail in every arm, unexplained.
+- Recommended: a Solution Review training on graces stemmed against their voice (algorithmic drawing option, label
+  unchanged), 0.019 expected; and a child Problem Review of the one-stem split by glyph swap (stems, heads, beams).
+- Gold: no new candidates (Polish 067 b5 checked: the render also draws two voices). Woodland p042 b12 still waits for
+  the user.
+
+### 2026-12-15 10:20: glyph-swap child Problem Review: no single glyph class flips the one-stem split or the lost-note row
+
+Child Problem Review (https://claude.ai/artifact/7JXmG7zogNaDxQbWwbuZQi) of the bar-ink review's two unnamed symptoms:
+"one stem read as two voices" (0.032) and "a voice's note, rest or line lost" (0.029). Default reader
+l_system_mix1207_100k, meter on, HEAD 6f7cd71; scratch/2026-12-15_pr_glyph_swap/; 38.5 GPU min; peak 3.2 GB.
+- 19 pages (the parent's, less the grace-only and unplaceable ones): 23 judged targets (one-stem 11, notes 12) and 202
+  control staff-bars. Plain paste fails 9/11 and 10/12, breaks 52 controls. Render glyphs at the scan's spacing fail
+  1/11 and 2/12, breaking 14 controls.
+- Classes: the render's exact, from per-class SVG redraws checked equal to the render pixel for pixel. The scan's by
+  rules (thin vertical stems, ledger rows, straight thick beams, head-ellipse openings), checked by eye on every target.
+- One class swapped at a time, both ways (stem; notehead; beam; flags + rests + accidentals/dots + ledgers together):
+  - the render's class into the scan's paste fixes at most 4 of 19 failing targets (stems: 3 of 9 one-stem targets,
+    Op. 30 p006 b53 and b55, Polish 083 b15);
+  - the scan's class into the render's glyphs breaks targets / controls: stems 40% / 19% (notes row 6 of 10),
+    beams 30% / 15%, small classes 45% / 43%, heads 85% / 57%.
+  - No class flips either row. Stems are the most specific; small classes and heads are not specific.
+- By eye on the stem-sensitive bars: chord stems that barely print (Op. 30 b53, Polish 083 b15), or an up-stem with a
+  down-stem broken into dots (Op. 30 b55).
+- Synthetic repro on clean renders: every stem dashed (0.15 ink / 0.5 staff spaces), 9 pages. Two-voice staff-bars
+  fail 38 of 197, one-voice 5 of 320. But 35 of the 38 are pitches a step off; only 1 splits a voice and 4 lose a
+  note. So it is not the symptom, and stems are not confirmed.
+- Training: no augmentation breaks stems (degrade never thins strokes). The image count of broken stems is unusable
+  (clean OLiMPiC/MuseScore crops score 31-38%).
+- Unplaced: 16 scan-only staff-bars (0.021) are all scan barline-finder miscounts (render matches gold on all 16):
+  missed repeat and light barlines, thick-thin repeats counted twice, system-end courtesy changes. A better finder
+  brings them in.
+- Both rows stay unknown cause. No Solution Review recommended for them. The best-supported option ("chord stems that
+  do not print" in training) is at most 0.012, low confidence. The confirmed direction is still the parent's graces
+  (0.019).
+
+## 2026-12-15: combined pilot, turn-taking forms and staff-gap hidden rests (5 arms, 3,000-step fine-tunes)
+
+The two designs, from the turn-forms Solution Review (section 6) and the silent-voices Solution Review (section R): https://claude.ai/artifact/97P7u5Bpf1MKgeyVUVDT1y and https://claude.ai/artifact/6C3ekCuZX9EnjAfc8HRKTy. Approved by the user on 2026-12-14 at about 22:45 ET.
+Folder: scratch/2026-12-14_pilot_turns_gaps/. The code is frozen at 6f7cd71 (`git archive`, in code/), and sha256 is checked before each arm.
+
+**Setup**
+- Every arm: init runs/l_system_mix1207_100k/average_100000.pt, 3,000 steps, lr 3e-5, warmup 400, batch 10, height 512, `--staff-samples-only`.
+- Recipe: train_seq.sh's sets with the 24 `_arcs2` substitutes, plus pdmx_long_systems_arcs2:2. That weight is the bookmark landing's, about 6% of the mix; `--bookmark` is not used. Plus UnevenBeamInk 0.25 and `--fingering-beside-heads 0.25`.
+- Arms:
+  - control_s0 (seed 0) and control_s1 (seed 1): the recipe plus four matched plain twins.
+  - turn_forms: the twins replaced by the four turn-form sets: across_flagged, beat_straddling (Czerny folded in), lone_triplet, graces_down.
+  - gap4 and gap8: control_s0 plus pdmx_staff_gap_rests_arcs2 at repeat 2 (3.8% of the mix) and repeat 4 (7.3%).
+- **How the twins match.** Each twin is built from the same score and system as its form set, drawn without the form. The form is tried on a copy, so the random stream is unchanged. Pairs are matched by (score, system). Within a pair, the lighter side is listed twice so item counts are equal.
+- Twins are pilot-only scratch builds (build_set.py PLAIN_TWIN=1), so they are not in build_seq_data.sh.
+- Turn-form dose: 5% of draws a form, 20% in all, about 1,500 draws per form. This follows the design's text; its repeat column contradicts that text.
+- Read with frozen seq_pages.py, crop_model_own and `--no-meter` (the new checkpoints have no fitted meter).
+
+**Data checks** (docs/TRAINING_DATA_CHECKS.md; 20 crops per set, logs/eye.md)
+- Label mismatches: 0 of 20 in each of the five new sets.
+- Builds are deterministic: on a 300-score test, the arm sets are byte-identical to the repo command's output.
+- Pairs: across_flagged 2,133, beat_straddling 4,498, lone_triplet 2,426, graces_down 7,799.
+
+**Headline** (OMR-NED Voicing, whole page; paired page bootstrap against control_s0; logs/headline.md)
+
+| arm | Polish | Spec 5 | pooled | pooled vs control_s0 [95%] |
+|---|---|---|---|---|
+| control_s0 | 2.730 | 3.058 | 2.894 | – |
+| control_s1 (seed floor) | 2.820 | 3.064 | 2.942 | +0.048 [−0.072, +0.184] |
+| turn_forms | 2.756 | 2.826 | 2.791 | −0.103 [−0.253, +0.029] (Spec 5 −0.232 [−0.469, −0.026]; Polish +0.026 [−0.157, +0.176]) |
+| gap4 | 2.873 | 3.170 | 3.022 | +0.128 [−0.001, +0.259] |
+| gap8 | 2.592 | 3.105 | 2.849 | −0.045 [−0.208, +0.113] |
+
+No pages were charged 100.
+
+**Turn forms** (measure_turn/results.md)
+- **Decision, PASS.** The pooled count of missing figure notes on scans fell from 236 to 145: −91 [−173, −16]. The seed floor is −3 [−56, +46].
+  - Op.38 p005–008: 201 → 122. Lone notes: 39 → 15.
+  - Czerny b0–7 scan: 25 → 16. Render: 83 → 20, which meets the stretch target.
+  - Czerny b8–13 render: lone voice 24 → 15.
+  - 138300 p014 grace pairs read as gold: render stems down 17 → 5 wrong; scan 10 → 8.
+  - Op.38 p005–007 is 118, so its stretch target of under 80 is not met.
+- **Taught:**
+  - across_flagged −15.4 pt, beat_straddling −29.0, czerny_k8_v2 −24.8 and graces_down −45.5 are all taught.
+  - lone_triplet −12.3 [−19.3, −6.4] falls short of 15 points.
+- **Guardrails:** all hold. These are existing-form cells, shared-beam bars right, turn-taking slices and single-voice bars.
+
+**Staff gap** (measure_gap/results.md)
+- **Primary:** gap-staff notes found on the hidden copies, control_s0 45.8%.
+  - gap4: +7.16 pt [+3.92, +11.03]. It misses +8.
+  - gap8: +10.42 pt [+6.23, +15.35]. It passes.
+  - The seed floor is +1.87 [−0.24, +4.75].
+- **gap8 breaks two guardrails:**
+  - undrawn silences written on the covered cell's drawn copies: +0.02 [+0.01, +0.05];
+  - held-out multi-voice bars wrong: +1.11 pt [+0.50, +1.76].
+- **Verdict:** no dose passes, so pdmx_staff_gap_rests_arcs2 is not added. Next is R.7's widened-2.8 label review.
+- **Side effect seen by the turn-forms judge:** both gap arms lose more Op.38 figure notes. Missing rose by +107 [+54, +170] in gap4 and +115 [+43, +192] in gap8, against 201.
+- Held-out natural gap bars fell (gap4 −3.7 pt, gap8 −5.8 pt; secondary). That is near this measure's seed floor of −4.0. The dev faithful-scan gains (+18 and +13 pt) are within its floor of +14.
+
+**Seed floor** (single seed per arm)
+- control_s1 − control_s0 spans about ±0.13 pooled. A pooled headline change smaller than about 0.15 is not resolved, so turn_forms' −0.103 counts as "not worse", not as a gain.
+- The turn-forms decision (−91) and the gap primary (+10.4) are well outside their floors (−3 and +1.9).
+
+**Cost**
+- GPU: 5.3 h in all. Training 1.6 h (about 20 min an arm), dev reads 1.5 h, measure reads 1.5 h, validation 0.6 h.
+- Peak memory: training 9.6 GB (13G cap), set builds 3.0 GB, scoring 4.7 GB, measure CPU 5.4 GB.
+
+**Decisions the designs left open**
+- These rules were fixed and frozen by hash at 2026-12-15 01:57 ET, before any arm existed (logs/decisions.md, logs/measure_freeze.txt):
+  - the turn-forms pooled count and its PASS rule;
+  - the gap guardrail readings;
+  - the matched-twin control;
+  - the dose reading.
+- The shared_beams `<stem>` label fix (about 140 notes) is not in 6f7cd71. It is identical in every arm.
+
+**Recommendation:** adopt the four turn-form sets in the next training run, and do not add the staff-gap set.
+
+Results sections were added on 2026-12-15 at about 11:55 ET: turn-forms review section 8 (version 1797353584-a9fb) and silent-voices review R.8 (version 1797353646-d00f). Backups are in scratch/backups/2026-12-15/pilot_turns_gaps/.
